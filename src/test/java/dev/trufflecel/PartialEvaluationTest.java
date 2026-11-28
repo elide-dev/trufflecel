@@ -449,8 +449,8 @@ public class PartialEvaluationTest {
       for (Object right : List.of(-1L, 0L, new UInt(-1), new UInt(0), false, "y")) {
         boolean expected =
             Objects.equals(left, right)
-                || left.equals(0L) && right.equals(new UInt(0))
-                || left.equals(new UInt(0)) && right.equals(0L);
+                || (left.equals(0L) && right.equals(new UInt(0)))
+                || (left.equals(new UInt(0)) && right.equals(0L));
         assertEquals(
             expected,
             AttributePattern.of("v").qualify(left).matches(Attribute.of("v").qualify(right)));

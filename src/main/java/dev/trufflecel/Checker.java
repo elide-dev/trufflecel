@@ -229,7 +229,7 @@ final class Checker {
             require(
                 n,
                 expected.accepts(actual.get(i))
-                    || actual.get(i).equals(CelType.NULL) && expected.nullable(),
+                    || (actual.get(i).equals(CelType.NULL) && expected.nullable()),
                 "field type mismatch: " + fields[i]);
         }
         yield WellKnownTypes.mapped(name);
@@ -327,8 +327,8 @@ final class Checker {
       if (namespace) prefix = env.expandAlias(prefix);
       if (namespace
           && (ExtensionFunctions.namespaced(prefix, n.name)
-              || "optional".equals(prefix)
-                  && Set.of("of", "none", "ofNonZeroValue").contains(n.name))) {
+              || ("optional".equals(prefix)
+                  && Set.of("of", "none", "ofNonZeroValue").contains(n.name)))) {
         n.name = prefix + "." + n.name;
         n.children = Arrays.copyOfRange(n.children, 1, n.children.length);
         n.value = false;
@@ -439,9 +439,9 @@ final class Checker {
         require(
             n,
             count == 2
-                && (a.name().equals("type") && b.name().equals("type")
+                && ((a.name().equals("type") && b.name().equals("type"))
                     || a.accepts(b)
-                    || a.isNumeric() && b.isNumeric()
+                    || (a.isNumeric() && b.isNumeric())
                     || a.equals(CelType.NULL)
                     || b.equals(CelType.NULL)),
             "incompatible equality operands");
@@ -452,15 +452,15 @@ final class Checker {
             count == 2
                 && (a.isDyn()
                     || b.isDyn()
-                    || a.isNumeric() && b.isNumeric()
-                    || a.equals(b)
+                    || (a.isNumeric() && b.isNumeric())
+                    || (a.equals(b)
                         && Set.of(
                                 CelType.STRING,
                                 CelType.BYTES,
                                 CelType.BOOL,
                                 CelType.TIMESTAMP,
                                 CelType.DURATION)
-                            .contains(a)),
+                            .contains(a))),
             "incompatible comparison operands");
         return CelType.BOOL;
       case "in":
@@ -484,9 +484,11 @@ final class Checker {
             return CelType.join(a, b);
           boolean valid =
               a.equals(b)
-                  && (a.isNumeric() && (!n.name.equals("%") || !a.equals(CelType.DOUBLE))
-                      || n.name.equals("+") && (a.equals(CelType.STRING) || a.equals(CelType.BYTES))
-                      || (n.name.equals("+") || n.name.equals("-")) && a.equals(CelType.DURATION));
+                  && ((a.isNumeric() && (!n.name.equals("%") || !a.equals(CelType.DOUBLE)))
+                      || (n.name.equals("+")
+                          && (a.equals(CelType.STRING) || a.equals(CelType.BYTES)))
+                      || ((n.name.equals("+") || n.name.equals("-"))
+                          && a.equals(CelType.DURATION)));
           require(n, valid, "no matching overload: " + n.name);
           return a;
         }
@@ -559,7 +561,7 @@ final class Checker {
       "getMilliseconds":
         require(
             n,
-            (count == 1 || count == 2 && CelType.STRING.accepts(b))
+            (count == 1 || (count == 2 && CelType.STRING.accepts(b)))
                 && (a.isDyn() || a.equals(CelType.TIMESTAMP) || a.equals(CelType.DURATION)),
             "invalid date/time function arguments");
         return CelType.INT;

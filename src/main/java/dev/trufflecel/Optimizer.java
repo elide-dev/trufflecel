@@ -192,7 +192,7 @@ final class Optimizer {
       return record(n, min, clean, depth);
     }
     if (n.kind == ExprNode.Kind.COMPREHENSION
-        || n.kind == ExprNode.Kind.MACRO && NESTING.contains(n.name)) {
+        || (n.kind == ExprNode.Kind.MACRO && NESTING.contains(n.name))) {
       nesting++;
       if (env.comprehensionNesting > 0 && nesting > env.comprehensionNesting)
         issue(CelException.Code.RESOURCE_EXHAUSTED, "comprehension nesting limit exceeded", n);
@@ -405,7 +405,7 @@ final class Optimizer {
     // all-constant list, map or select, or a matches call whose receiver threw) that captured the
     // inner node's fresh exception on its own Fold. Dedupe the ancestor by code and message,
     // since the fold-time exception is a fresh instance with no shared identity.
-    if (n instanceof MatchesNode matches && matches.error == error
+    if ((n instanceof MatchesNode matches && matches.error == error)
         || literalConversion(n)
         || alreadyReported(error)) return;
     if (strictPath) issue(error.code(), error.issues().get(0).message(), n);

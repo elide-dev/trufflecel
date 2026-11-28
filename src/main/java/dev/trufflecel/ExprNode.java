@@ -88,7 +88,7 @@ class ExprNode extends CelNode {
             case SELECT, INDEX -> i == 0;
             case BLOCK -> true;
             case CONDITIONAL -> i != 0;
-            case MACRO -> name.equals("bind") || i == 0 && !name.equals("has");
+            case MACRO -> name.equals("bind") || (i == 0 && !name.equals("has"));
             case COMPREHENSION -> i != 2;
             case CALL -> name.equals("dyn") && !customOverloads;
             default -> false;
@@ -156,11 +156,12 @@ class ExprNode extends CelNode {
   @Override
   public boolean hasTag(Class<? extends Tag> tag) {
     return tag == StandardTags.ExpressionTag.class
-        || (rootBody || statement) && tag == StandardTags.StatementTag.class
-        || rootBody && (tag == StandardTags.RootTag.class || tag == StandardTags.RootBodyTag.class)
-        || (kind == Kind.CALL || kind == Kind.BLOCK) && tag == StandardTags.CallTag.class
-        || (kind == Kind.IDENT || kind == Kind.BLOCK_INDEX)
-            && tag == StandardTags.ReadVariableTag.class;
+        || ((rootBody || statement) && tag == StandardTags.StatementTag.class)
+        || (rootBody
+            && (tag == StandardTags.RootTag.class || tag == StandardTags.RootBodyTag.class))
+        || ((kind == Kind.CALL || kind == Kind.BLOCK) && tag == StandardTags.CallTag.class)
+        || ((kind == Kind.IDENT || kind == Kind.BLOCK_INDEX)
+            && tag == StandardTags.ReadVariableTag.class);
   }
 
   @Override
@@ -260,7 +261,7 @@ class ExprNode extends CelNode {
     if (kind == Kind.COMPREHENSION
         || kind == Kind.BLOCK
         || extensionCall
-        || kind == Kind.SELECT && fieldPlan == null
+        || (kind == Kind.SELECT && fieldPlan == null)
         || kind == Kind.OBJECT
         || name.equals("sortBy")) return true;
     for (ExprNode child : children) if (child.escapesContext()) return true;
@@ -579,7 +580,7 @@ class ExprNode extends CelNode {
       String prefix = children[0].qualifiedName();
       if (prefix != null && prefix.startsWith(".")) prefix = prefix.substring(1);
       if (ExtensionFunctions.namespaced(prefix, name)
-          || "optional".equals(prefix) && Set.of("of", "none", "ofNonZeroValue").contains(name)) {
+          || ("optional".equals(prefix) && Set.of("of", "none", "ofNonZeroValue").contains(name))) {
         for (int i = 1; i < children.length; i++) children[i].free(bound, out);
         return;
       }
@@ -1138,7 +1139,7 @@ class ExprNode extends CelNode {
                 frame,
                 ctx,
                 instrumentedSource || isolatedInitializer,
-                instrumentedSource || isolatedInitializer && bindings[0].frameSlot >= 0));
+                instrumentedSource || (isolatedInitializer && bindings[0].frameSlot >= 0)));
         return children[1].execute(frame, ctx);
       } finally {
         bindings[0].clear(frame, ctx);

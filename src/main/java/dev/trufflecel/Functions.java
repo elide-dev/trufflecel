@@ -155,9 +155,9 @@ final class Functions {
                 || v.equals(false)
                 || v.equals("")
                 || v == CelNull.INSTANCE
-                || v instanceof Bytes bytes && bytes.size() == 0
-                || v instanceof List<?> list && list.isEmpty()
-                || v instanceof Map<?, ?> map && map.isEmpty()
+                || (v instanceof Bytes bytes && bytes.size() == 0)
+                || (v instanceof List<?> list && list.isEmpty())
+                || (v instanceof Map<?, ?> map && map.isEmpty())
                 || v.equals(Duration.ZERO)
                 || v.equals(Instant.EPOCH);
         for (ObjectType type : env.runtimeObjectTypes) if (type.accepts(v)) zero = type.isZero(v);

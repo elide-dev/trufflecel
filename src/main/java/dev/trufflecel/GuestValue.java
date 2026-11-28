@@ -302,8 +302,8 @@ final class GuestValue implements TruffleObject {
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   boolean isArrayElementReadable(long index) {
     return index >= 0
-        && (value instanceof List<?> l && index < l.size()
-            || value instanceof Bytes b && index < b.size());
+        && ((value instanceof List<?> l && index < l.size())
+            || (value instanceof Bytes b && index < b.size()));
   }
 
   @ExportMessage

@@ -649,9 +649,9 @@ public final class Environment {
       for (Macro existing : customMacros)
         if (existing.name().equals(macro.name())
             && existing.receiver() == macro.receiver()
-            && (existing.variadic() && macro.variadic()
-                || existing.variadic() == macro.variadic()
-                    && existing.argumentCount() == macro.argumentCount()))
+            && ((existing.variadic() && macro.variadic())
+                || (existing.variadic() == macro.variadic()
+                    && existing.argumentCount() == macro.argumentCount())))
           throw new IllegalArgumentException("duplicate macro signature");
       for (String standard : standardMacros)
         if (Macro.shadows(standard, macro))

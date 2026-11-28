@@ -88,7 +88,7 @@ final class CseOptimizer {
     // Explicit block indexes belong to their lexical owner; do not introduce a nearer block.
     // `has` inspects a selection node's shape and must not receive a wrapper in its place.
     if (root.kind == ExprNode.Kind.BLOCK
-        || root.kind == ExprNode.Kind.MACRO && Set.of("has", "bind").contains(root.name))
+        || (root.kind == ExprNode.Kind.MACRO && Set.of("has", "bind").contains(root.name)))
       return root;
     if (boundary(root)) {
       for (int i = 0; i < root.children.length; i++) root.children[i] = region(root.children[i]);

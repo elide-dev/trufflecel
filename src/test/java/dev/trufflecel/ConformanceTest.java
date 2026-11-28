@@ -150,7 +150,7 @@ public class ConformanceTest {
     } catch (CelException e) {
       // Strict validation reports certain evaluation failures from compile; the corpus expects
       // them at evaluation, or never evaluates the (type-correct) check-only expression.
-      if (strict && (error || flag("check_only") && e.code() != CelException.Code.TYPE)) return;
+      if (strict && (error || (flag("check_only") && e.code() != CelException.Code.TYPE))) return;
       // A check-only expression whose host function name collides with a standard or extension
       // function is statically rejected by the checker (the standard/extension signature is
       // checked instead of the host declaration), but the corpus considers it type-correct under

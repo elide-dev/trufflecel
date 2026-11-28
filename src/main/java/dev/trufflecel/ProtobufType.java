@@ -871,7 +871,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     Object nativeValue = DataLibrary.factory().getUncached().read(v.row(), ordinals.get(f));
     if (nativeValue == Missing.INSTANCE) {
       String nestedName = f.getMessageType().getFullName();
-      if ((nestedName.endsWith("Value") && !nestedName.equals("google.protobuf.ListValue")
+      if (((nestedName.endsWith("Value") && !nestedName.equals("google.protobuf.ListValue"))
               || nestedName.equals("google.protobuf.Any"))
           && WELL_KNOWN.containsKey(nestedName)) return CelNull.INSTANCE;
       ProtobufType nested = graph.get(f.getMessageType());

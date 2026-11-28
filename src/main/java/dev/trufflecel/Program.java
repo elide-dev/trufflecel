@@ -67,7 +67,7 @@ public final class Program {
     boolean frameLocals = hasBindings && truffleSource == null && !body.escapesContext();
     FrameDescriptor frameDescriptor = frameLocals ? new FrameDescriptor() : null;
     if (hasBindings) body.resolveLocals(new ArrayList<>(), frameDescriptor);
-    contextInArguments = truffleSource != null || hasBindings && !frameLocals;
+    contextInArguments = truffleSource != null || (hasBindings && !frameLocals);
     if (contextInArguments)
       body.accept(node -> {
         if (node instanceof ExprNode expression) {

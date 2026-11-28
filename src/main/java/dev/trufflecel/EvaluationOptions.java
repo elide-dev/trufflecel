@@ -47,7 +47,7 @@ public final class EvaluationOptions {
   EvaluationOptions withCancellation(BooleanSupplier additional) {
     Builder builder = copy();
     builder.cancelled =
-        () -> additional.getAsBoolean() || cancelled != null && cancelled.getAsBoolean();
+        () -> additional.getAsBoolean() || (cancelled != null && cancelled.getAsBoolean());
     return builder.build();
   }
 

@@ -375,7 +375,7 @@ final class Parser {
               .contains(name)) {
         boolean two =
             name.startsWith("transform")
-                || Set.of("all", "exists", "existsOne").contains(name) && args.size() == 4;
+                || (Set.of("all", "exists", "existsOne").contains(name) && args.size() == 4);
         int variables = two ? 2 : 1;
         int minimum = variables + 2;
         boolean filtered =
@@ -419,7 +419,7 @@ final class Parser {
                   .name()
                   .equals((prefix.startsWith(".") ? prefix.substring(1) : prefix) + "." + name);
       String function = !receiver && name.startsWith(".") ? name.substring(1) : name;
-      if (!(namespace || macro.receiver() == receiver && macro.name().equals(function))) continue;
+      if (!(namespace || (macro.receiver() == receiver && macro.name().equals(function)))) continue;
       if (macro.variadic() ? count < macro.argumentCount() : count != macro.argumentCount())
         continue;
       // Prefer fixed arity, then a qualified global match, independently of registration order.
@@ -509,7 +509,7 @@ final class Parser {
   }
 
   private String identifier(boolean selector) {
-    if (!(token.kind.equals("IDENT") || selector && token.kind.equals("QUOTED"))
+    if (!(token.kind.equals("IDENT") || (selector && token.kind.equals("QUOTED")))
         || (!selector && RESERVED.contains(token.text))) throw error("expected identifier");
     return take().text;
   }
@@ -687,7 +687,7 @@ final class Parser {
   }
 
   private static boolean asciiLetter(char c) {
-    return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z';
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
   }
 
   private Object string(boolean bytes, boolean raw) {
@@ -743,7 +743,7 @@ final class Parser {
         cp = source.codePointAt(cursor);
         cursor += Character.charCount(cp);
       }
-      if (!Character.isValidCodePoint(cp) || cp >= 0xd800 && cp <= 0xdfff)
+      if (!Character.isValidCodePoint(cp) || (cp >= 0xd800 && cp <= 0xdfff))
         throw error("invalid Unicode scalar");
       if (bytes) {
         if (byteEscape) binary.write(cp);

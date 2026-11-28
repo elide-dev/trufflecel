@@ -256,7 +256,7 @@ public final class CanonicalAst {
 
     Message copy(Message source, int depth, Set<Long> resolving) {
       boolean expression = source.getDescriptorForType().getFullName().equals("cel.expr.Expr");
-      if (expression && ++count > reader.environment.maxAstNodes
+      if ((expression && ++count > reader.environment.maxAstNodes)
           || depth > reader.environment.maxDepth)
         throw Values.error(
             CelException.Code.RESOURCE_EXHAUSTED, "macro source size/depth limit exceeded");

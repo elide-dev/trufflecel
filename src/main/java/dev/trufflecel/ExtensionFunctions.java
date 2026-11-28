@@ -124,7 +124,7 @@ final class ExtensionFunctions {
       case "cel.@mapInsert":
         ok =
             matches(t, CelType.map(CelType.DYN, CelType.DYN), CelType.map(CelType.DYN, CelType.DYN))
-                || t.size() == 3 && CelType.map(CelType.DYN, CelType.DYN).accepts(a);
+                || (t.size() == 3 && CelType.map(CelType.DYN, CelType.DYN).accepts(a));
         result = a;
         break;
       case "sets.contains", "sets.equivalent", "sets.intersects":
@@ -497,8 +497,8 @@ final class ExtensionFunctions {
         if (!Values.numeric(value)) throw Values.overload(name);
         if (value instanceof Double d && d.isNaN()) return d;
         int c =
-            value instanceof Double d && !Double.isFinite(d)
-                    || best instanceof Double e && !Double.isFinite(e)
+            (value instanceof Double d && !Double.isFinite(d))
+                    || (best instanceof Double e && !Double.isFinite(e))
                 ? Functions.compare(value, best)
                 : Values.decimal(value).compareTo(Values.decimal(best));
         if (name.equals("greatest") ? c > 0 : c < 0) best = value;
@@ -611,12 +611,12 @@ final class ExtensionFunctions {
   }
 
   private static boolean space(int c) {
-    return c >= 9 && c <= 13
+    return (c >= 9 && c <= 13)
         || c == 0x20
         || c == 0x85
         || c == 0xa0
         || c == 0x1680
-        || c >= 0x2000 && c <= 0x200a
+        || (c >= 0x2000 && c <= 0x200a)
         || c == 0x2028
         || c == 0x2029
         || c == 0x202f
