@@ -180,11 +180,11 @@ final class Functions {
       case "int":
         if (v instanceof Long) return v;
         if (v instanceof UInt u) {
-          if (u.bits() < 0) throw new ArithmeticException();
+          if (u.bits() < 0) throw Stackless.arithmetic();
           return u.bits();
         }
         if (v instanceof Double d) {
-          if (!Double.isFinite(d) || d >= 0x1p63 || d <= -0x1p63) throw new ArithmeticException();
+          if (!Double.isFinite(d) || d >= 0x1p63 || d <= -0x1p63) throw Stackless.arithmetic();
           return d.longValue();
         }
         if (v instanceof String s) return Long.parseLong(s);
@@ -193,11 +193,11 @@ final class Functions {
       case "uint":
         if (v instanceof UInt) return v;
         if (v instanceof Long l) {
-          if (l < 0) throw new ArithmeticException();
+          if (l < 0) throw Stackless.arithmetic();
           return new UInt(l);
         }
         if (v instanceof Double d) {
-          if (!Double.isFinite(d) || d < 0 || d >= 0x1p64) throw new ArithmeticException();
+          if (!Double.isFinite(d) || d < 0 || d >= 0x1p64) throw Stackless.arithmetic();
           return new UInt(new BigDecimal(d).toBigInteger().longValue());
         }
         if (v instanceof String s) return UInt.parse(s);
@@ -220,7 +220,7 @@ final class Functions {
         if (v instanceof String s) {
           if (Set.of("true", "TRUE", "True", "t", "1").contains(s)) return true;
           if (Set.of("false", "FALSE", "False", "f", "0").contains(s)) return false;
-          throw new IllegalArgumentException("invalid boolean");
+          throw Stackless.illegalArgument("invalid boolean");
         }
         break;
       case "string":
@@ -236,7 +236,7 @@ final class Functions {
                 .decode(ByteBuffer.wrap(b.toByteArray()))
                 .toString();
           } catch (CharacterCodingException e) {
-            throw new IllegalArgumentException("invalid UTF-8", e);
+            throw Stackless.illegalArgument("invalid UTF-8", e);
           }
         }
         if (v instanceof Instant t) return DateTimeFormatter.ISO_INSTANT.format(t);
@@ -383,7 +383,7 @@ final class Functions {
           case "/" -> p.divide(q);
           default -> p.remainder(q);
         };
-    if (r.signum() < 0 || r.bitLength() > 64) throw new ArithmeticException();
+    if (r.signum() < 0 || r.bitLength() > 64) throw Stackless.arithmetic();
     return new UInt(r.longValue());
   }
 
@@ -463,7 +463,7 @@ final class Functions {
     String s = (neg || text.startsWith("+")) ? text.substring(1) : text;
     BigDecimal nanos = BigDecimal.ZERO;
     int i = 0;
-    if (s.isEmpty()) throw new IllegalArgumentException("invalid duration");
+    if (s.isEmpty()) throw Stackless.illegalArgument("invalid duration");
     while (i < s.length()) {
       int start = i;
       while (i < s.length() && digit(s.charAt(i))) i++;
@@ -471,8 +471,8 @@ final class Functions {
       if (i < s.length() && s.charAt(i) == '.') {
         int fraction = ++i;
         while (i < s.length() && digit(s.charAt(i))) i++;
-        if (!whole && i == fraction) throw new IllegalArgumentException("invalid duration");
-      } else if (!whole) throw new IllegalArgumentException("invalid duration");
+        if (!whole && i == fraction) throw Stackless.illegalArgument("invalid duration");
+      } else if (!whole) throw Stackless.illegalArgument("invalid duration");
       String number = s.substring(start, i);
       String unit = null;
       for (String candidate : DURATION_UNITS)
@@ -480,7 +480,7 @@ final class Functions {
           unit = candidate;
           break;
         }
-      if (unit == null) throw new IllegalArgumentException("invalid duration");
+      if (unit == null) throw Stackless.illegalArgument("invalid duration");
       i += unit.length();
       BigDecimal factor =
           new BigDecimal(
@@ -503,13 +503,13 @@ final class Functions {
   static Duration checkedDuration(Duration d) {
     BigDecimal seconds = BigDecimal.valueOf(d.getSeconds()).add(BigDecimal.valueOf(d.getNano(), 9));
     if (seconds.abs().compareTo(new BigDecimal("315576000000.999999999")) > 0)
-      throw new ArithmeticException();
+      throw Stackless.arithmetic();
     return d;
   }
 
   static Instant checkedTimestamp(Instant t) {
     if (t.getEpochSecond() < -62135596800L || t.getEpochSecond() > 253402300799L)
-      throw new ArithmeticException();
+      throw Stackless.arithmetic();
     return t;
   }
 

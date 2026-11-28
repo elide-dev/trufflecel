@@ -93,6 +93,9 @@ public final class EvaluationOptions {
     }
   }
 
+  // Builder validation reports embedder mistakes before evaluation starts, so the stack trace is
+  // the diagnostic. Control, the only part used during evaluation, raises stackless CEL errors.
+  @SuppressWarnings("TruffleStackfulException")
   public static final class Builder {
     private long budget;
     private final Map<String, Function<List<Object>, Object>> functions = new LinkedHashMap<>();

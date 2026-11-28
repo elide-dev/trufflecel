@@ -58,8 +58,9 @@ public final class CelLanguage extends TruffleLanguage<CelLanguage.Scope> {
       LanguageReference.create(CelLanguage.class);
 
   // Embedding boundary: host code compiling a Truffle Source through the Java API runs in the
-  // embedder's entered polyglot Context, and only that Context can initialize this language.
-  @SuppressWarnings("TruffleHostInterop")
+  // embedder's entered polyglot Context, and only that Context can initialize this language. A
+  // non-CEL source is an embedder mistake, reported with its stack trace.
+  @SuppressWarnings({"TruffleHostInterop", "TruffleStackfulException"})
   static CelLanguage current(com.oracle.truffle.api.source.Source source) {
     if (!"cel".equals(source.getLanguage()))
       throw new IllegalArgumentException("Expected a CEL source");

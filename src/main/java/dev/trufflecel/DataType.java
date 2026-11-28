@@ -9,6 +9,8 @@ public final class DataType implements ObjectType {
   private final Schema schema;
   private final Map<String, CelType> fields;
 
+  // Embedder schema binding, validated when the adapter is created and before compilation.
+  @SuppressWarnings("TruffleStackfulException")
   public DataType(String name, Schema schema) {
     this.name = Objects.requireNonNull(name);
     this.schema = Objects.requireNonNull(schema);

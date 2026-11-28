@@ -318,7 +318,7 @@ final class ExtensionFunctions {
       switch (name) {
         case "@sortByAssociatedKeys":
           if (((List<?>) a).size() != ((List<?>) args[1]).size())
-            throw new IllegalArgumentException("Sort key count differs from list size");
+            throw Stackless.illegalArgument("Sort key count differs from list size");
           return sortBy(new ArrayList<>((List<?>) a), new ArrayList<>((List<?>) args[1]), ctx);
         case "cel.@mapInsert":
           var merged = HostCollections.numericKeyMap();
@@ -348,7 +348,7 @@ final class ExtensionFunctions {
           {
             long count = (Long) a;
             if (count < 0 || count > 1_000_000)
-              throw new IllegalArgumentException("range limit exceeded");
+              throw Stackless.illegalArgument("range limit exceeded");
             ctx.charge(count);
             var out = new ArrayList<Object>((int) count);
             for (long i = 0; i < count; i++) out.add(i);
@@ -374,7 +374,7 @@ final class ExtensionFunctions {
         case "flatten":
           {
             int depth = args.length == 1 ? 1 : index(args[1]);
-            if (depth < 0) throw new IllegalArgumentException("negative depth");
+            if (depth < 0) throw Stackless.illegalArgument("negative depth");
             var out = new ArrayList<Object>();
             flatten((List<?>) a, depth, out, 0, ctx);
             return List.copyOf(out);
@@ -492,7 +492,7 @@ final class ExtensionFunctions {
   private static Object math(String name, Object[] a, EvalContext ctx) {
     if (name.equals("greatest") || name.equals("least")) {
       List<?> values = a.length == 1 && a[0] instanceof List<?> l ? l : Arrays.asList(a);
-      if (values.isEmpty()) throw new IllegalArgumentException("empty extrema");
+      if (values.isEmpty()) throw Stackless.illegalArgument("empty extrema");
       Object best = values.get(0);
       for (Object value : values) {
         ctx.tick();
@@ -522,8 +522,7 @@ final class ExtensionFunctions {
       boolean unsigned = v instanceof UInt;
       long x = unsigned ? ((UInt) v).bits() : (Long) v, y = 0;
       if (a.length > 1) y = a[1] instanceof UInt u ? u.bits() : (Long) a[1];
-      if (name.startsWith("bitShift") && y < 0)
-        throw new IllegalArgumentException("negative offset");
+      if (name.startsWith("bitShift") && y < 0) throw Stackless.illegalArgument("negative offset");
       long r =
           switch (name) {
             case "bitAnd" -> x & y;
@@ -557,7 +556,7 @@ final class ExtensionFunctions {
   private static int offset(String s, Object index) {
     int i = index(index);
     int length = s.codePointCount(0, s.length());
-    if (i < 0 || i > length) throw new IllegalArgumentException("string index out of range");
+    if (i < 0 || i > length) throw Stackless.illegalArgument("string index out of range");
     return s.offsetByCodePoints(0, i);
   }
 
@@ -744,7 +743,7 @@ final class ExtensionFunctions {
         out.append(c);
         continue;
       }
-      if (++i == s.length()) throw new IllegalArgumentException("unterminated format");
+      if (++i == s.length()) throw Stackless.illegalArgument("unterminated format");
       if (s.charAt(i) == '%') {
         out.append('%');
         continue;
@@ -754,7 +753,7 @@ final class ExtensionFunctions {
         int start = ++i;
         while (i < s.length() && Character.isDigit(s.charAt(i))) i++;
         precision = Integer.parseInt(s.substring(start, i));
-        if (precision > 1000) throw new IllegalArgumentException("precision limit");
+        if (precision > 1000) throw Stackless.illegalArgument("precision limit");
       }
       c = s.charAt(i);
       Object v = values.get(arg++);
@@ -793,7 +792,7 @@ final class ExtensionFunctions {
           if (v instanceof Double d && d == 0.0 && Double.doubleToRawLongBits(d) < 0)
             part = "-" + part;
         }
-      } else throw new IllegalArgumentException("unknown format clause");
+      } else throw Stackless.illegalArgument("unknown format clause");
       ctx.charge(part.length());
       out.append(part);
       if (out.length() > 1_000_000)

@@ -413,4 +413,32 @@ public class BoundaryTest {
         List.of(Instant.ofEpochSecond(1)),
         Cel.compile("[1].map(x, google.protobuf.Timestamp{seconds:x})").evaluate());
   }
+
+  @Test
+  public void guestInputFailuresAreStacklessButKeepTheirTypeAndMessage() {
+    // Boundary handlers translate these JDK types into CEL errors by type and message.
+    var address = assertThrows(IllegalArgumentException.class, () -> NetworkValue.parse("1.2.3"));
+    assertEquals("invalid IPv4", address.getMessage());
+    assertEquals(0, address.getStackTrace().length);
+    var duration = assertThrows(IllegalArgumentException.class, () -> Functions.duration("1x"));
+    assertEquals("invalid duration", duration.getMessage());
+    assertEquals(0, duration.getStackTrace().length);
+    var range =
+        assertThrows(ArithmeticException.class, () -> Functions.checkedTimestamp(Instant.MAX));
+    assertNull(range.getMessage());
+    assertEquals(0, range.getStackTrace().length);
+    Iterator<?> entries = ((Map<?, ?>) Values.in(Map.of("k", 1L))).entrySet().iterator();
+    entries.next();
+    var exhausted = assertThrows(NoSuchElementException.class, entries::next);
+    assertEquals(0, exhausted.getStackTrace().length);
+    assertEquals(
+        CelException.Code.INVALID_ARGUMENT,
+        assertThrows(CelException.class, () -> call("bool", "maybe")).code());
+  }
+
+  @Test
+  public void embedderConfigurationErrorsKeepTheirStackTrace() {
+    var error = assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().maxDepth(0));
+    assertTrue(error.getStackTrace().length > 0);
+  }
 }

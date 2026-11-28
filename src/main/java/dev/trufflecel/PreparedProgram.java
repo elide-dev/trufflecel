@@ -37,6 +37,8 @@ public final class PreparedProgram {
   }
 
   /** Instantiate with instrumentation in an entered Polyglot context; initializes CEL if needed. */
+  // Host instantiation: a mismatched source is an embedder mistake, reported before evaluation.
+  @SuppressWarnings("TruffleStackfulException")
   public Program instantiate(com.oracle.truffle.api.source.Source truffleSource) {
     if (!source.contentEquals(truffleSource.getCharacters()))
       throw new IllegalArgumentException("Source text differs from the prepared expression");

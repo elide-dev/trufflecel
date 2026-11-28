@@ -4,6 +4,8 @@ import java.util.*;
 
 /** An immutable qualified CEL variable path. Map keys and list indices are typed qualifiers. */
 public record Attribute(String variable, List<Object> qualifiers) {
+  // Embedder-facing validation. Evaluation only builds attributes from parsed, non-empty names.
+  @SuppressWarnings("TruffleStackfulException")
   public Attribute {
     if (Objects.requireNonNull(variable).isEmpty())
       throw new IllegalArgumentException("empty variable");
@@ -23,6 +25,9 @@ public record Attribute(String variable, List<Object> qualifiers) {
     return new Attribute(variable, path);
   }
 
+  // Embedder-facing validation: EvalContext.qualify drops unsupported qualifiers before qualifying,
+  // so evaluation never reaches this throw.
+  @SuppressWarnings("TruffleStackfulException")
   static Object normalize(Object qualifier) {
     if (qualifier instanceof Byte || qualifier instanceof Short || qualifier instanceof Integer)
       return ((Number) qualifier).longValue();

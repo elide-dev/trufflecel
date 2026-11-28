@@ -150,7 +150,7 @@ final class Values {
 
             @Override
             public Entry<Object, Object> next() {
-              if (!hasNext()) throw new NoSuchElementException();
+              if (!hasNext()) throw Stackless.noSuchElement();
               int position = cursor++ * 2;
               return new SimpleImmutableEntry<>(entries[position], entries[position + 1]);
             }

@@ -79,6 +79,7 @@ java_library(
         "Program.java",
         "Re2Regex.java",
         "Regex.java",
+        "Stackless.java",
         "TraceEvent.java",
         "TraceListener.java",
         "TracedProgram.java",

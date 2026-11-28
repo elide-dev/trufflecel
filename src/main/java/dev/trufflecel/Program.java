@@ -216,6 +216,8 @@ public final class Program {
     return new PartialResult(this, activation, options, result);
   }
 
+  // Host API misuse, reported before evaluation resumes; the stack trace is the diagnostic.
+  @SuppressWarnings("TruffleStackfulException")
   public PartialResult advanceEvaluation(PartialResult previous, Map<Attribute, ?> values) {
     if (Objects.requireNonNull(previous).program != this)
       throw new IllegalArgumentException("partial result belongs to another program");

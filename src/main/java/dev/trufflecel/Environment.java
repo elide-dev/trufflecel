@@ -47,6 +47,9 @@ public final class Environment {
       this(id, receiver, binding, false, false);
     }
 
+    // Embedder registration errors keep their stack trace: signatures are built only by Builder,
+    // before compilation, and never during evaluation.
+    @SuppressWarnings("TruffleStackfulException")
     public FunctionOverload {
       if (Objects.requireNonNull(id).isEmpty())
         throw new IllegalArgumentException("empty overload id");
@@ -354,6 +357,9 @@ public final class Environment {
     return new Builder(this);
   }
 
+  // Builder validation reports embedder configuration mistakes before any program exists, so the
+  // stack trace is the diagnostic; no builder method runs during evaluation.
+  @SuppressWarnings("TruffleStackfulException")
   public static final class Builder {
     private final Map<String, CelType> variables = new LinkedHashMap<>();
     private final Map<String, Object> constants = new LinkedHashMap<>();

@@ -172,6 +172,8 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
         null, extensionDefinitions(roots, extensions, limits), limits, 100, 8 * 1024 * 1024);
   }
 
+  // Adapter construction from embedder descriptors, before any environment or program exists.
+  @SuppressWarnings("TruffleStackfulException")
   private static List<ProtoPlan.Type> extensionDefinitions(
       List<Descriptor> roots, List<FieldDescriptor> extensions, Limits limits) {
     for (FieldDescriptor extension : extensions)
@@ -330,6 +332,8 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     return context(snapshot(message));
   }
 
+  // Host activation building: a foreign message is an embedder mistake, reported before evaluation.
+  @SuppressWarnings("TruffleStackfulException")
   public Activation context(Value value) {
     if (!accepts(value))
       throw new IllegalArgumentException("context descriptor differs from adapter");
@@ -344,6 +348,8 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
   }
 
   /** Use a distinct CEL type name when registering several projections in one environment. */
+  // Host projection setup from an embedder field mask, before any environment or program exists.
+  @SuppressWarnings("TruffleStackfulException")
   public Masked mask(String name, FieldMask mask) {
     if (!name.matches("[A-Za-z_][A-Za-z_0-9]*(\\.[A-Za-z_][A-Za-z_0-9]*)*"))
       throw new IllegalArgumentException("invalid masked type name: " + name);
@@ -454,6 +460,8 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
       return context(snapshot(message));
     }
 
+    // Host activation building: a foreign value is an embedder mistake, reported before evaluation.
+    @SuppressWarnings("TruffleStackfulException")
     public Activation context(Object value) {
       if (!accepts(value))
         throw new IllegalArgumentException("context belongs to a different projection");
@@ -931,7 +939,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
         Object value = entry.getValue();
         if (value == CelNull.INSTANCE && !f.isRepeated() && nullableMessage(f)) continue;
         if (f.getContainingOneof() != null && !oneofs.add(f.getContainingOneof()))
-          throw new IllegalArgumentException("Multiple oneof fields");
+          throw Stackless.illegalArgument("Multiple oneof fields");
         if (f.isMapField()) {
           var entries = new ArrayList<Object>();
           for (var item : ((Map<?, ?>) value).entrySet()) {
@@ -1101,7 +1109,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
           fields = Map.of("paths", List.of(((String) value).split(",")));
       default -> {
         if (!WELL_KNOWN.containsKey(name))
-          throw new IllegalArgumentException("Expected protobuf " + name);
+          throw Stackless.illegalArgument("Expected protobuf " + name);
         fields = Map.of("value", value);
       }
     }
@@ -1167,7 +1175,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
           ByteString payload = ByteString.EMPTY;
           int itemTag;
           while ((itemTag = input.readTag()) != 12) {
-            if (itemTag == 0) throw new java.io.IOException("Unterminated MessageSet item");
+            if (itemTag == 0) throw invalidWire("Unterminated MessageSet item");
             if (itemTag == 16) typeId = input.readUInt32();
             else if (itemTag == 26) payload = input.readBytes();
             else {
@@ -1175,8 +1183,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
               boolean unused = input.skipField(itemTag);
             }
           }
-          if (typeId <= 0 || typeId > 536870911)
-            throw new java.io.IOException("Invalid MessageSet type id");
+          if (typeId <= 0 || typeId > 536870911) throw invalidWire("Invalid MessageSet type id");
           output.writeByteArray(typeId, nestedWire(typeId, payload.toByteArray(), true, depth));
         } else if (kind == 2) {
           byte[] payload = nestedWire(number, input.readByteArray(), ingest, depth);
@@ -1204,8 +1211,13 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
       output.flush();
       return buffer.toByteArray();
     } catch (java.io.IOException e) {
-      throw new ContractViolation("Invalid protobuf wire data: " + e.getMessage());
+      throw invalidWire(e.getMessage());
     }
+  }
+
+  /** Corrupt wire input; malformed MessageSet framing reports like a codec failure. */
+  private static ContractViolation invalidWire(String detail) {
+    return new ContractViolation("Invalid protobuf wire data: " + detail);
   }
 
   private ProtobufType groupType(int number) {

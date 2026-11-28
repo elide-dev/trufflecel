@@ -139,6 +139,9 @@ public abstract class PojoType<T> implements ObjectType {
     private final int maxDepth;
     private int remaining, depth;
 
+    // Only the public snapshot(value, maxDepth, maxNodes) can pass nonpositive limits; construct()
+    // uses fixed positive limits. The stack trace diagnoses the embedder call.
+    @SuppressWarnings("TruffleStackfulException")
     public SnapshotContext(int maxDepth, int maxNodes) {
       if (maxDepth < 1 || maxNodes < 1)
         throw new IllegalArgumentException("positive snapshot limits required");

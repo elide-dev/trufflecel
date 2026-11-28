@@ -8,6 +8,8 @@ public record AttributePattern(String variable, List<Object> qualifiers) {
     ANY
   }
 
+  // Embedder-facing validation of unknown patterns, which are built only by host callers.
+  @SuppressWarnings("TruffleStackfulException")
   public AttributePattern {
     if (Objects.requireNonNull(variable).isEmpty())
       throw new IllegalArgumentException("empty variable");

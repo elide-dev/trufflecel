@@ -145,6 +145,9 @@ public final class CelException extends RuntimeException {
     column = first.column();
   }
 
+  // Only the public List<Issue> constructor can pass no issues; internal errors always carry one,
+  // so this guards embedder misuse and the stack trace is the diagnostic.
+  @SuppressWarnings("TruffleStackfulException")
   private static String describe(List<Issue> issues) {
     if (issues.isEmpty()) throw new IllegalArgumentException("at least one issue is required");
     var text = new StringBuilder(issues.get(0).toString());

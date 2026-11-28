@@ -11,6 +11,9 @@ final class EvaluationState {
   final PartialState partial;
   final Map<String, Function<List<Object>, Object>> functions;
 
+  // Built by Program before the call target runs: an unknown late-bound id is an embedder option
+  // mistake reported before evaluation, so the stack trace is the diagnostic.
+  @SuppressWarnings("TruffleStackfulException")
   EvaluationState(Environment environment, EvaluationOptions options) {
     budget = options.budget == 0 ? environment.budget : options.budget;
     control = options.control();
