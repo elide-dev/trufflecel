@@ -3,6 +3,7 @@ package dev.trufflecel;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 final class Parser {
   private record Token(String kind, String text, Object value, int offset) {}
@@ -29,21 +30,20 @@ final class Parser {
   private static final Set<String> EXPRESSION_ENDS = Set.of(",", ")", "]", "}", "EOF");
   private final String source;
   private final Environment env;
-  private final int baseOffset;
+  // Document index of each source index and the source end; null when they coincide.
+  private final int @Nullable [] offsets;
   private int cursor, depth, consumedEnd;
   private Token token;
   private List<CelException.Issue> issues;
 
   Parser(String source, Environment env) {
-    this(source, env, 0);
+    this(source, env, null);
   }
 
-  Parser(String source, Environment env, int baseOffset) {
-    if (baseOffset < 0 || baseOffset > Integer.MAX_VALUE - source.length())
-      throw new IllegalArgumentException("invalid source base offset");
+  Parser(String source, Environment env, int @Nullable [] offsets) {
     this.source = source;
     this.env = env;
-    this.baseOffset = baseOffset;
+    this.offsets = offsets;
     token = next();
   }
 
@@ -526,14 +526,14 @@ final class Parser {
 
   private Token take() {
     Token result = token;
-    consumedEnd = cursor + baseOffset;
+    consumedEnd = locate(cursor);
     token = next();
     return result;
   }
 
   private CelException error(String message) {
     return new CelException(
-        CelException.Code.SYNTAX, message, token == null ? cursor + baseOffset : token.offset);
+        CelException.Code.SYNTAX, message, token == null ? locate(cursor) : token.offset);
   }
 
   // Nesting limits are resource controls, categorized like the other configured limits. They are
@@ -544,9 +544,13 @@ final class Parser {
 
   private Token next() {
     Token next = nextRaw();
-    return baseOffset == 0
+    return offsets == null
         ? next
-        : new Token(next.kind, next.text, next.value, next.offset + baseOffset);
+        : new Token(next.kind, next.text, next.value, offsets[next.offset]);
+  }
+
+  private int locate(int index) {
+    return offsets == null ? index : offsets[index];
   }
 
   private Token nextRaw() {
@@ -664,8 +668,7 @@ final class Parser {
       cursor += op.length();
       return new Token(op, op, null, start);
     }
-    throw new CelException(
-        CelException.Code.SYNTAX, "unexpected character: " + c, cursor + baseOffset);
+    throw new CelException(CelException.Code.SYNTAX, "unexpected character: " + c, locate(cursor));
   }
 
   private boolean followedBy(char expected) {

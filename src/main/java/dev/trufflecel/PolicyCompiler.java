@@ -240,11 +240,11 @@ public final class PolicyCompiler {
       var expression =
           value instanceof ConfigurationData.Expression located
               ? located
-              : new ConfigurationData.Expression(string(value), 0);
+              : new ConfigurationData.Expression(string(value), null);
       String source = expression.text();
       try {
         environment.checkSource(source);
-        ExprNode parsed = new Parser(source, environment, expression.offset()).parse();
+        ExprNode parsed = new Parser(source, environment, expression.offsets()).parse();
         environment.checkDepth(parsed);
         ExprNode rewritten = rewrite(parsed, variables, Set.of());
         rewritten.checkedType =

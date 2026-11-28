@@ -4,12 +4,18 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 
 public final class ParserRecoveryTest {
+  private static int[] shifted(String source) {
+    int[] offsets = new int[source.length() + 1];
+    for (int i = 0; i < offsets.length; i++) offsets[i] = i + 17;
+    return offsets;
+  }
+
   @Test
   public void embeddedExpressionsRetainOriginalSourceOffsets() {
     Environment env = Cel.newBuilder().build();
     String expression = "[1].map(x, x + 1)";
     ExprNode plain = new Parser(expression, env).parse();
-    ExprNode embedded = new Parser(expression, env, 17).parse();
+    ExprNode embedded = new Parser(expression, env, shifted(expression)).parse();
     var left = Ast.preorder(Ast.snapshot(plain));
     var right = Ast.preorder(Ast.snapshot(embedded));
     for (int i = 0; i < left.size(); i++)
@@ -22,14 +28,13 @@ public final class ParserRecoveryTest {
       CelException normal =
           assertThrows(CelException.class, () -> new Parser(invalid, env).parse());
       CelException shifted =
-          assertThrows(CelException.class, () -> new Parser(invalid, env, 17).parse());
+          assertThrows(
+              CelException.class, () -> new Parser(invalid, env, shifted(invalid)).parse());
       assertEquals(normal.issues().size(), shifted.issues().size());
       for (int i = 0; i < normal.issues().size(); i++)
         assertEquals(
             invalid, normal.issues().get(i).offset() + 17, shifted.issues().get(i).offset());
     }
-    assertThrows(IllegalArgumentException.class, () -> new Parser("1", env, -1));
-    assertThrows(IllegalArgumentException.class, () -> new Parser("1", env, Integer.MAX_VALUE));
   }
 
   @Test

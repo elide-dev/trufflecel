@@ -80,8 +80,8 @@ optional helpers do not enlarge the functions allowed in user expressions.
 
 Policy block scalars preserve original newlines and leading spaces, including
 CEL line comments. Runtime and compile diagnostics retain policy-document source
-locations. For quoted YAML scalars, columns after an escape refer to the decoded
-expression; use block scalars when exact document columns are needed. Each embedded
+locations. Plain and quoted YAML scalars compile their YAML-decoded value, and
+diagnostics map through line folding and escapes to exact document columns. Each embedded
 expression and the combined AST retain configured size,
 nesting and evaluation limits. Invariant declarations can be read as data with
 `PolicyCompiler.invariants`; compilation does not prove them. Formal verification
