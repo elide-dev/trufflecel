@@ -87,7 +87,7 @@ public class ConformanceTest {
     conforms(false, false, false, true);
   }
 
-  private Program plan(Environment env, String source, boolean check, boolean canonical) {
+  private static Program plan(Environment env, String source, boolean check, boolean canonical) {
     if (!canonical) return check ? env.compile(source) : env.parse(source);
     var parsed = CanonicalAst.parse(env, source);
     return CanonicalAst.program(env, check ? CanonicalAst.check(env, parsed) : parsed);

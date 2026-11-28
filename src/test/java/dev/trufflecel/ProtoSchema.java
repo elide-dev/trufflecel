@@ -52,7 +52,7 @@ public final class ProtoSchema {
     return new Adapter(name, schemas.get(name)).construct(new LinkedHashMap<>(fields));
   }
 
-  private CelType scalarType(Field f) {
+  private static CelType scalarType(Field f) {
     return switch (f.scalar) {
       case 1, 2 -> CelType.DOUBLE;
       case 4, 6, 7, 13 -> CelType.UINT;
@@ -78,7 +78,7 @@ public final class ProtoSchema {
     return f.repeated ? CelType.list(scalarType(f)) : scalarType(f);
   }
 
-  private Object defaultValue(Field f) {
+  private static Object defaultValue(Field f) {
     if (f.map) return Map.of();
     if (f.repeated) return List.of();
     if (f.message != null && !f.message.isEmpty()) {

@@ -616,7 +616,7 @@ final class Checker {
       bind(n, expected.parameters().get(i), parameter(actual, i), bindings);
   }
 
-  private CelType substitute(CelType type, Map<String, CelType> bindings) {
+  private static CelType substitute(CelType type, Map<String, CelType> bindings) {
     if (type.name().startsWith("$")) return bindings.getOrDefault(type.name(), CelType.UNBOUND);
     return new CelType(
         type.name(), type.parameters().stream().map(t -> substitute(t, bindings)).toList());
@@ -635,7 +635,7 @@ final class Checker {
     if (issues.size() < CelException.MAX_ISSUES && !issues.contains(issue)) issues.add(issue);
   }
 
-  private CelException failure(ExprNode n, String message) {
+  private static CelException failure(ExprNode n, String message) {
     return new CelException(List.of(n.issue(CelException.Code.TYPE, message)));
   }
 }

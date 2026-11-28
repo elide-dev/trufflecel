@@ -256,7 +256,8 @@ public final class PolicyCompiler {
       }
     }
 
-    private ExprNode rewrite(ExprNode node, Map<String, String> variables, Set<String> bound) {
+    private static ExprNode rewrite(
+        ExprNode node, Map<String, String> variables, Set<String> bound) {
       if (node.kind == ExprNode.Kind.SELECT
           && !bound.contains("variables")
           && node.children[0].kind == ExprNode.Kind.IDENT

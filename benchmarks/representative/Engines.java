@@ -128,7 +128,7 @@ final class Engines implements AutoCloseable {
     }
   }
 
-  private Environment environmentForMode(Environment.Builder builder) {
+  private static Environment environmentForMode(Environment.Builder builder) {
     if (Boolean.getBoolean("trufflecel.benchmark.regexOnly")) builder.truffleRegexOnly(100000);
     return builder.build();
   }
