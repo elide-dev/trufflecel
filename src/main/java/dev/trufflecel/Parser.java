@@ -89,6 +89,14 @@ final class Parser {
     }
   }
 
+  // Parsing builds detached trees before any call target exists.
+  private ExprNode entryExpression(String end, boolean optional) {
+    com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
+    ExprNode entry = entryExpression(end);
+    entry.optionalEntry = optional;
+    return entry;
+  }
+
   private int nodeCount;
 
   private ExprNode created(ExprNode node) {
@@ -208,8 +216,7 @@ final class Parser {
                 boolean optional = accept("?");
                 ExprNode key = expression(0);
                 expect(":");
-                ExprNode entry = entryExpression("}");
-                entry.optionalEntry = optional;
+                ExprNode entry = entryExpression("}", optional);
                 entries.add(key);
                 entries.add(entry);
               } catch (CelException failure) {
@@ -257,8 +264,7 @@ final class Parser {
               String field = identifier(true);
               if (names.contains(field)) throw error("duplicate field: " + field);
               expect(":");
-              ExprNode entry = entryExpression("}");
-              entry.optionalEntry = optional;
+              ExprNode entry = entryExpression("}", optional);
               names.add(field);
               values.add(entry);
             } catch (CelException failure) {
@@ -281,6 +287,7 @@ final class Parser {
   }
 
   private ExprNode call(String name, boolean receiver, int offset, ArrayList<ExprNode> args) {
+    com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
     if (issues != null)
       return node(ExprNode.Kind.CALL, name, receiver, offset, args.toArray(ExprNode[]::new));
     if (env.macros) {
@@ -475,8 +482,7 @@ final class Parser {
     if (!accept(end))
       do {
         boolean optional = accept("?");
-        ExprNode entry = entryExpression(end);
-        entry.optionalEntry = optional;
+        ExprNode entry = entryExpression(end, optional);
         result.add(entry);
         if (accept(end)) break;
         expect(",");

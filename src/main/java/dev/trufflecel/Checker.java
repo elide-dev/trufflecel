@@ -68,6 +68,8 @@ final class Checker {
   }
 
   private CelType checkNode(ExprNode n, Map<String, CelType> locals) {
+    // Resolves @CompilationFinal node state in place, before any call target exists.
+    com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
     if (n.extensionSelect) {
       env.libraryPolicy.library("proto.getExt", CelType.DYN, n.offset);
     }
@@ -328,6 +330,7 @@ final class Checker {
   }
 
   private CelType call(ExprNode n, Map<String, CelType> locals) {
+    com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
     if (Boolean.TRUE.equals(n.value)) {
       String prefix = n.children[0].qualifiedName();
       if (prefix != null && prefix.startsWith(".")) prefix = prefix.substring(1);

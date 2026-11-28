@@ -68,19 +68,24 @@ public final class Program {
     FrameDescriptor frameDescriptor = frameLocals ? new FrameDescriptor() : null;
     if (hasBindings) body.resolveLocals(new ArrayList<>(), frameDescriptor);
     contextInArguments = truffleSource != null || (hasBindings && !frameLocals);
-    if (contextInArguments)
-      body.accept(node -> {
-        if (node instanceof ExprNode expression) {
-          expression.boundaryReads = true;
-          expression.instrumentedSource = truffleSource != null;
-        }
-        return true;
-      });
+    if (contextInArguments) readContextFromArguments(body, truffleSource != null);
     body.rootBody = true;
     target =
         new ExpressionRoot(
                 body, environment, contextInArguments, language, truffleSource, frameDescriptor)
             .getCallTarget();
+  }
+
+  // Plans @CompilationFinal flags on a tree before its call target exists.
+  private static void readContextFromArguments(ExprNode body, boolean instrumentedSource) {
+    com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
+    body.accept(node -> {
+      if (node instanceof ExprNode expression) {
+        expression.boundaryReads = true;
+        expression.instrumentedSource = instrumentedSource;
+      }
+      return true;
+    });
   }
 
   public String source() {
@@ -154,6 +159,8 @@ public final class Program {
   // The ordinary entry keeps its existing virtual context and allocation behavior. Observable
   // execution uses an independent target whose caller owns the context, including its cost.
   synchronized RootCallTarget controlledTarget() {
+    // Plans a fresh copy for its own call target; no compiled code has folded the copy's flags.
+    com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
     if (controlledTarget == null) {
       if (contextInArguments) controlledTarget = target;
       else {
@@ -174,6 +181,8 @@ public final class Program {
   }
 
   synchronized RootCallTarget traceTarget() {
+    // Plans a fresh copy for its own call target; no compiled code has folded the copy's flags.
+    com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
     if (traceTarget == null) {
       var original = (ExpressionRoot) target.getRootNode();
       ExprNode body = com.oracle.truffle.api.nodes.NodeUtil.cloneNode(original.body).restoreTrace();

@@ -138,6 +138,8 @@ public final class PolicyCompiler {
 
     Rule rule(
         Map<String, Object> data, Map<String, String> outer, boolean insideAggregate, int depth) {
+      // Compiles a detached policy tree before any call target exists.
+      com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
       if (depth > environment.maxDepth)
         throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "policy nesting limit exceeded");
       keys(data, "id", "description", "variables", "match", "aggregate");
@@ -267,27 +269,30 @@ public final class PolicyCompiler {
         return new ExprNode(ExprNode.Kind.IDENT, name, null, node.offset);
       }
       if (node.kind == ExprNode.Kind.COMPREHENSION) {
-        node.children[0] = rewrite(node.children[0], variables, bound);
-        node.children[1] = rewrite(node.children[1], variables, bound);
+        rewriteChild(node, 0, variables, bound);
+        rewriteChild(node, 1, variables, bound);
         String[] names = (String[]) node.value;
         var body = new HashSet<>(bound);
         body.addAll(Arrays.asList(names));
-        node.children[2] = rewrite(node.children[2], variables, body);
-        node.children[3] = rewrite(node.children[3], variables, body);
+        rewriteChild(node, 2, variables, body);
+        rewriteChild(node, 3, variables, body);
         var result = new HashSet<>(bound);
         result.add(names[0]);
-        node.children[4] = rewrite(node.children[4], variables, result);
+        rewriteChild(node, 4, variables, result);
       } else if (node.kind == ExprNode.Kind.MACRO && !node.name.equals("has")) {
-        node.children[0] = rewrite(node.children[0], variables, bound);
+        rewriteChild(node, 0, variables, bound);
         var inner = new HashSet<>(bound);
         inner.addAll(Arrays.asList((String[]) node.value));
-        for (int i = 1; i < node.children.length; i++)
-          node.children[i] = rewrite(node.children[i], variables, inner);
+        for (int i = 1; i < node.children.length; i++) rewriteChild(node, i, variables, inner);
       } else {
-        for (int i = 0; i < node.children.length; i++)
-          node.children[i] = rewrite(node.children[i], variables, bound);
+        for (int i = 0; i < node.children.length; i++) rewriteChild(node, i, variables, bound);
       }
       return node;
+    }
+
+    private static void rewriteChild(
+        ExprNode node, int index, Map<String, String> variables, Set<String> bound) {
+      node.setChildBeforeAdoption(index, rewrite(node.children[index], variables, bound));
     }
 
     void validate(ExprNode optimized) {

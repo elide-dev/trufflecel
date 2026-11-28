@@ -148,7 +148,8 @@ final class Optimizer {
   /** Replace annotated subtrees with their prebuilt results; used for uninstrumented targets. */
   static ExprNode rewrite(ExprNode node) {
     if (node.fold != null) return new Folded(node);
-    for (int i = 0; i < node.children.length; i++) node.children[i] = rewrite(node.children[i]);
+    for (int i = 0; i < node.children.length; i++)
+      node.setChildBeforeAdoption(i, rewrite(node.children[i]));
     return node;
   }
 
@@ -290,7 +291,7 @@ final class Optimizer {
     int min = NO_IDENTIFIERS;
     boolean clean = true;
     for (int i = from; i < to; i++) {
-      n.children[i] = analyze(n.children[i], depth, nesting);
+      n.setChildBeforeAdoption(i, analyze(n.children[i], depth, nesting));
       min = Math.min(min, minDepth);
       clean &= pure;
     }
@@ -521,7 +522,6 @@ final class Optimizer {
       super(Kind.CONSTANT, "", original.fold.value(), original.offset);
       sourceRange(original.sourceStart, original.sourceEnd);
       copyLocation(original);
-      optionalEntry = original.optionalEntry;
       statement = original.statement;
       checkedType = original.checkedType;
       this.original = original;
@@ -559,7 +559,6 @@ final class Optimizer {
       super(Kind.CALL, original.name, original.value, original.offset, original.children);
       sourceRange(original.sourceStart, original.sourceEnd);
       copyLocation(original);
-      optionalEntry = original.optionalEntry;
       statement = original.statement;
       checkedType = original.checkedType;
       canonicalId = original.canonicalId;

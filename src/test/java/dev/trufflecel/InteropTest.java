@@ -298,6 +298,17 @@ public class InteropTest {
   }
 
   @Test
+  public void hostFunctionsAreNotUnwrappedAsHostData() {
+    // A host method is a host object without a local Java object (asHostObject is isolated).
+    try (Context context = Context.newBuilder("cel").allowHostAccess(HostAccess.ALL).build()) {
+      var bindings = context.getBindings("cel");
+      Value method = context.asValue(new ArrayList<>()).getMember("size");
+      assertTrue(method.canExecute());
+      assertThrows(IllegalArgumentException.class, () -> bindings.putMember("f", method));
+    }
+  }
+
+  @Test
   public void hostTemporalBindings() {
     try (Context context =
         Context.newBuilder("cel").option("engine.WarnInterpreterOnly", "false").build()) {

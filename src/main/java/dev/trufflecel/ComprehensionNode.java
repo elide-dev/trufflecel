@@ -11,8 +11,7 @@ final class ComprehensionNode extends ExprNode {
 
   ComprehensionNode(String[] names, int offset, ExprNode... children) {
     super(Kind.COMPREHENSION, "", names, offset, children);
-    bindings = new WriteNode[names[2].isEmpty() ? 2 : 3];
-    for (int i = 0; i < bindings.length; i++) bindings[i] = new WriteNode(names[i], offset, offset);
+    bindings = bindingWriters(names, names[2].isEmpty() ? 2 : 3, offset);
   }
 
   void resolveComprehensionLocals(ArrayList<String> locals) {

@@ -91,7 +91,8 @@ final class CseOptimizer {
         || (root.kind == ExprNode.Kind.MACRO && Set.of("has", "bind").contains(root.name)))
       return root;
     if (boundary(root)) {
-      for (int i = 0; i < root.children.length; i++) root.children[i] = region(root.children[i]);
+      for (int i = 0; i < root.children.length; i++)
+        root.setChildBeforeAdoption(i, region(root.children[i]));
       return root;
     }
     nestedRegions(root);
@@ -108,7 +109,7 @@ final class CseOptimizer {
   private void nestedRegions(ExprNode node) {
     for (int i = 0; i < node.children.length; i++) {
       ExprNode child = node.children[i];
-      if (boundary(child)) node.children[i] = region(child);
+      if (boundary(child)) node.setChildBeforeAdoption(i, region(child));
       else nestedRegions(child);
     }
   }
@@ -173,7 +174,8 @@ final class CseOptimizer {
         }
         return new Index(node, index);
       }
-      for (int i = 0; i < node.children.length; i++) node.children[i] = replace(node.children[i]);
+      for (int i = 0; i < node.children.length; i++)
+        node.setChildBeforeAdoption(i, replace(node.children[i]));
       return node;
     }
   }
@@ -204,7 +206,6 @@ final class CseOptimizer {
       super(Kind.BLOCK, "cel.block", null, root.offset, children);
       this.original = original;
       checkedType = root.checkedType;
-      optionalEntry = root.optionalEntry;
       copyLocation(root);
       sourceRange(root.sourceStart, root.sourceEnd);
     }
@@ -236,7 +237,6 @@ final class CseOptimizer {
       this.original = original;
       checkedType = original.checkedType;
       macroCall = original.macroCall;
-      optionalEntry = original.optionalEntry;
       copyLocation(original);
       sourceRange(original.sourceStart, original.sourceEnd);
     }

@@ -57,6 +57,9 @@ public final class CelLanguage extends TruffleLanguage<CelLanguage.Scope> {
   private static final LanguageReference<CelLanguage> LANGUAGE =
       LanguageReference.create(CelLanguage.class);
 
+  // Embedding boundary: host code compiling a Truffle Source through the Java API runs in the
+  // embedder's entered polyglot Context, and only that Context can initialize this language.
+  @SuppressWarnings("TruffleHostInterop")
   static CelLanguage current(com.oracle.truffle.api.source.Source source) {
     if (!"cel".equals(source.getLanguage()))
       throw new IllegalArgumentException("Expected a CEL source");
@@ -66,6 +69,9 @@ public final class CelLanguage extends TruffleLanguage<CelLanguage.Scope> {
 
   private static final ContextReference<Scope> CONTEXT = ContextReference.create(CelLanguage.class);
 
+  // Embedding boundary: the direct Java API also runs without a Context, and Context.getCurrent()
+  // is the supported probe for whether host code has entered one.
+  @SuppressWarnings("TruffleHostInterop")
   @CompilerDirectives.TruffleBoundary
   static Scope currentScope() {
     try {

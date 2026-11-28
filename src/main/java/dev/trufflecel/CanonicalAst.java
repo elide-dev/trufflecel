@@ -504,6 +504,8 @@ public final class CanonicalAst {
     }
 
     ExprNode expression(Message expr, int depth) {
+      // Decodes a detached tree before any call target exists.
+      com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
       if (++count > Math.min(environment.maxAstNodes, environment.maxSourceLength)
           || depth > environment.maxDepth)
         throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "AST size/depth limit exceeded");

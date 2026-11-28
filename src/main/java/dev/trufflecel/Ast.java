@@ -508,6 +508,8 @@ public final class Ast {
   }
 
   private static ExprNode lower(Node node, int defaultOffset) {
+    // Builds a detached tree before any call target exists.
+    com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
     ExprNode[] children =
         node.children.stream().map(child -> lower(child, defaultOffset)).toArray(ExprNode[]::new);
     Object value = node.value instanceof List<?> names ? names.toArray(String[]::new) : node.value;
@@ -532,9 +534,7 @@ public final class Ast {
     result.errorColumn = node.column;
     if (node.kind == Kind.MACRO && !node.name.equals("has")) {
       String[] names = (String[]) value;
-      result.bindings = new WriteNode[names.length];
-      for (int i = 0; i < names.length; i++)
-        result.bindings[i] = new WriteNode(names[i], sourceOffset, sourceOffset);
+      result.bindings = ExprNode.bindingWriters(names, names.length, sourceOffset);
     }
     return result;
   }
