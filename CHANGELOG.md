@@ -1,5 +1,60 @@
 # Changelog
 
+## [0.16.0](https://github.com/elide-dev/trufflecel/compare/v0.15.0...v0.16.0) (2026-11-28)
+
+
+### Features
+
+* API reference with elide-dev/doclet, -javadoc.jar and GitHub Pages ([#216](https://github.com/elide-dev/trufflecel/issues/216)) ([5b14df4](https://github.com/elide-dev/trufflecel/commit/5b14df498a5784424f26254976a26dda199ac1cb))
+* null-mark production packages with JSpecify ([aa70282](https://github.com/elide-dev/trufflecel/commit/aa702820ad839f30f86704a1d345ae44b15b68b9))
+* **release:** publish -javadoc.jar ([5b14df4](https://github.com/elide-dev/trufflecel/commit/5b14df498a5784424f26254976a26dda199ac1cb))
+
+
+### Bug Fixes
+
+* bound numeric-key map construction under the evaluation budget ([#206](https://github.com/elide-dev/trufflecel/issues/206)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* cap list concatenation result size to bound exponential-growth DoS ([#204](https://github.com/elide-dev/trufflecel/issues/204)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* charge shared POJO snapshot nodes once per construct call ([#193](https://github.com/elide-dev/trufflecel/issues/193)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* charge transformMapEntry per-entry ticks in CostEstimator ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* classify host divide-by-zero as DIVIDE_BY_ZERO, not OVERFLOW ([#197](https://github.com/elide-dev/trufflecel/issues/197)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* clear code-scanning findings in host conversion and AST limit tests ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* compare protobuf equality under a single extension registry ([#199](https://github.com/elide-dev/trufflecel/issues/199)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* compare sibling protobuf values independent of operand order ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* compile decoded YAML flow scalars with mapped policy locations ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* construct native ARRAY fields from list values regardless of element signedness ([#207](https://github.com/elide-dev/trufflecel/issues/207)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* convert leaves nested in polyglot-bound host containers ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* convert polyglot-bound host Map/List/arrays under default access ([#190](https://github.com/elide-dev/trufflecel/issues/190)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* decay same-name arity-mismatched custom types to dyn in CelType.join ([#187](https://github.com/elide-dev/trufflecel/issues/187)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* Detail bug-fix train with integration and review fixes ([#215](https://github.com/elide-dev/trufflecel/issues/215)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* estimate string and bytes concatenation as unbounded ([#195](https://github.com/elide-dev/trufflecel/issues/195)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* gate CSE export through LibraryPolicy for cel.block/cel.index ([#198](https://github.com/elide-dev/trufflecel/issues/198)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* honor environment maxAstNodes/maxDepth in canonical AST import ([#202](https://github.com/elide-dev/trufflecel/issues/202)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* keep missing-ancestor errors on paths disjoint from deep unknowns ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* normalize bare Java null in non-unsigned ARRAY construct path ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* normalize bare Java null in unsigned ARRAY construct path ([#188](https://github.com/elide-dev/trufflecel/issues/188)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* preserve policy source locations for multi-line quoted YAML scalars ([#203](https://github.com/elide-dev/trufflecel/issues/203)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* **processor:** reject duplicate @CelPojo type names at compile time ([#191](https://github.com/elide-dev/trufflecel/issues/191)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* raise stackless exceptions on guest paths and scope host-only validation ([aa70282](https://github.com/elide-dev/trufflecel/commit/aa702820ad839f30f86704a1d345ae44b15b68b9))
+* refine plan-time host overload matching through ObjectType adapters ([#208](https://github.com/elide-dev/trufflecel/issues/208)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* reject field selection and has() on constructor-only well-known types ([#201](https://github.com/elide-dev/trufflecel/issues/201)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* reject non-interchangeable duplicate partial resolutions ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* reject trailing separators in iteration-variable names when unparsing ([aa70282](https://github.com/elide-dev/trufflecel/commit/aa702820ad839f30f86704a1d345ae44b15b68b9))
+* remap opaque dyn args in legacy host-overload accepts gate ([#189](https://github.com/elide-dev/trufflecel/issues/189)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* report no source section for synthetic (-1,-1) bindings ([#192](https://github.com/elide-dev/trufflecel/issues/192)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* resolve container-qualified bindings for unchecked parsed eval ([#196](https://github.com/elide-dev/trufflecel/issues/196)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* resolve equivalent Long/UInt attribute keys independent of map order ([#205](https://github.com/elide-dev/trufflecel/issues/205)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* resolve Truffle node static-analysis findings ([aa70282](https://github.com/elide-dev/trufflecel/commit/aa702820ad839f30f86704a1d345ae44b15b68b9))
+* reuse an AST's configured limits when editing and freezing ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* round half away from zero without lossy double addition in math.round ([#200](https://github.com/elide-dev/trufflecel/issues/200)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* size transformMapEntry entries in the macro binder scope ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* surface Unknown for deep partial-eval patterns with missing ancestors ([#194](https://github.com/elide-dev/trufflecel/issues/194)) ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+* walk the container only for unchecked root references ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+
+
+### Performance Improvements
+
+* keep missing-read carries off the compiled SELECT/INDEX fast path ([874f861](https://github.com/elide-dev/trufflecel/commit/874f861635897e2dc645d0593ebe00facd478cbb))
+
 ## [0.15.0](https://github.com/elide-dev/trufflecel/compare/v0.14.0...v0.15.0) (2026-11-28)
 
 
