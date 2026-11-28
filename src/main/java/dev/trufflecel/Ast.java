@@ -241,6 +241,9 @@ public final class Ast {
 
   private final Node root;
   private final String source;
+  // Structural limits this tree was accepted under; its editors validate edits against them.
+  private final int maxNodes;
+  private final int maxDepth;
 
   private Ast(Node root, String source, int maxNodes, int maxDepth) {
     validate(root, maxNodes, maxDepth);
@@ -254,10 +257,17 @@ public final class Ast {
     }
     this.root = assign(root, new long[] {next});
     this.source = source;
+    this.maxNodes = maxNodes;
+    this.maxDepth = maxDepth;
   }
 
   public static Ast of(Node root) {
     return new Ast(root, "", 100_000, 256);
+  }
+
+  /** Construct an owned tree with explicit limits, mirroring {@link #parse(Environment,String)}. */
+  public static Ast of(Node root, int maxNodes, int maxDepth) {
+    return new Ast(root, "", maxNodes, maxDepth);
   }
 
   /** Parse without type checking; configured syntax, expansion and structural limits apply. */
@@ -306,17 +316,24 @@ public final class Ast {
     return prepare(environment).instantiate();
   }
 
-  /** Editors are thread-confined; frozen snapshots share only immutable nodes. */
+  /**
+   * Editors are thread-confined; frozen snapshots share only immutable nodes. Edits and frozen
+   * snapshots are validated against the structural limits the source tree was accepted under.
+   */
   public static final class Editor {
     private Node root;
+    private final int maxNodes;
+    private final int maxDepth;
 
     private Editor(Ast ast) {
       root = ast.root;
+      maxNodes = ast.maxNodes;
+      maxDepth = ast.maxDepth;
     }
 
     public Editor replace(long id, Node replacement) {
       Objects.requireNonNull(replacement);
-      validate(replacement, 100_000, 256);
+      validate(replacement, maxNodes, maxDepth);
       boolean[] found = {false};
       Node edited =
           rewrite(
@@ -327,7 +344,7 @@ public final class Ast {
                 return replacement;
               });
       if (!found[0]) throw new IllegalArgumentException("unknown expression id: " + id);
-      validate(edited, 100_000, 256);
+      validate(edited, maxNodes, maxDepth);
       root = edited;
       return this;
     }
@@ -335,13 +352,13 @@ public final class Ast {
     /** Bottom-up replacement, validating each completed edit before retaining it. */
     public Editor transform(UnaryOperator<Node> transform) {
       Node edited = rewrite(root, Objects.requireNonNull(transform));
-      validate(edited, 100_000, 256);
+      validate(edited, maxNodes, maxDepth);
       root = edited;
       return this;
     }
 
     public Ast freeze() {
-      return Ast.of(root);
+      return Ast.of(root, maxNodes, maxDepth);
     }
   }
 

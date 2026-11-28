@@ -587,4 +587,147 @@ public class PartialEvaluationTest {
               .code());
     }
   }
+
+  @Test
+  public void mixedLongUIntQualifierKeysAreOrderIndependent() {
+    // A non-negative Long qualifier and a UInt with equal bits are semantically the same qualifier
+    // (Attribute.same/prefixOf). Attribute's record equality uses List.equals, which disagrees and
+    // lets the two typings coexist as distinct map keys in a single resolve() call. resolve() must
+    // collapse the duplicate deterministically so the caller's iteration order cannot silently
+    // pick a winner.
+    var activation = PartialActivation.of(Map.of(), AttributePattern.of("data").wildcard());
+    var longKey = Attribute.of("data").qualify(1L);
+    var uintKey = Attribute.of("data").qualify(new UInt(1));
+
+    // Record equality still treats the two typings as distinct keys in a caller's outer map (this
+    // is exactly what lets both keys reach resolve() in one call), even though same()/prefixOf()
+    // treat them as the same qualifier.
+    assertNotEquals(longKey, uintKey);
+    assertTrue(longKey.prefixOf(uintKey));
+    assertTrue(uintKey.prefixOf(longKey));
+    // A negative Long and a UInt with the same low bits stay distinct: same() requires the Long to
+    // be non-negative, so neither covers the other.
+    var negLong = Attribute.of("data").qualify(-1L);
+    var maxUint = Attribute.of("data").qualify(new UInt(-1));
+    assertFalse(negLong.prefixOf(maxUint));
+    assertFalse(maxUint.prefixOf(negLong));
+    // Distinct qualifier values or variables are never equivalent under same().
+    assertFalse(longKey.prefixOf(Attribute.of("data").qualify(2L)));
+    assertFalse(longKey.prefixOf(Attribute.of("data").qualify(new UInt(2))));
+    assertFalse(longKey.prefixOf(Attribute.of("other").qualify(new UInt(1))));
+
+    var program = Cel.compile("data[1]");
+    // Equivalent keys with the same value collapse into one resolution regardless of caller order.
+    var longFirst = new LinkedHashMap<Attribute, Object>();
+    longFirst.put(longKey, "A");
+    longFirst.put(uintKey, "A");
+    var uintFirst = new LinkedHashMap<Attribute, Object>();
+    uintFirst.put(uintKey, "A");
+    uintFirst.put(longKey, "A");
+    assertEquals("A", program.partialEvaluate(activation.resolve(longFirst)).value());
+    assertEquals("A", program.partialEvaluate(activation.resolve(uintFirst)).value());
+    // A plain HashMap has arbitrary iteration order; the outcome must still collapse identically.
+    assertEquals(
+        "A", program.partialEvaluate(activation.resolve(new HashMap<>(longFirst))).value());
+
+    // Equivalent keys with conflicting values must not silently let caller order pick a winner:
+    // both call orders fail identically (and a plain HashMap with arbitrary order fails too).
+    var longFirstConflict = new LinkedHashMap<Attribute, Object>();
+    longFirstConflict.put(longKey, "A");
+    longFirstConflict.put(uintKey, "B");
+    var uintFirstConflict = new LinkedHashMap<Attribute, Object>();
+    uintFirstConflict.put(uintKey, "B");
+    uintFirstConflict.put(longKey, "A");
+    assertThrows(IllegalArgumentException.class, () -> activation.resolve(longFirstConflict));
+    assertThrows(IllegalArgumentException.class, () -> activation.resolve(uintFirstConflict));
+    var conflictHashOrder = new HashMap<Attribute, Object>(longFirstConflict);
+    assertThrows(IllegalArgumentException.class, () -> activation.resolve(conflictHashOrder));
+
+    // A rejected resolve leaves the original activation usable for the documented single-key path.
+    assertEquals("A", program.partialEvaluate(activation.resolve(Map.of(longKey, "A"))).value());
+    assertEquals("A", program.partialEvaluate(activation.resolve(Map.of(uintKey, "A"))).value());
+  }
+
+  @Test
+  public void equivalentQualifierKeysAcrossSuccessiveCallsCollapseDeterministically() {
+    // Cross-call same-equivalent keys still replace via prefixOf removal (the documented
+    // incremental pattern); the in-call conflict check now applies symmetrically within each call.
+    var activation = PartialActivation.of(Map.of(), AttributePattern.of("data").wildcard());
+    var longKey = Attribute.of("data").qualify(1L);
+    var uintKey = Attribute.of("data").qualify(new UInt(1));
+    var program = Cel.compile("data[1]");
+
+    // Each later call supersedes the prior equivalent entry: the final value is the last call's
+    // value, regardless of which caller order was used to supply the first and second keys.
+    var longThenUint = activation.resolve(Map.of(longKey, "A")).resolve(Map.of(uintKey, "B"));
+    var uintThenLong = activation.resolve(Map.of(uintKey, "B")).resolve(Map.of(longKey, "A"));
+    assertEquals("B", program.partialEvaluate(longThenUint).value());
+    assertEquals("A", program.partialEvaluate(uintThenLong).value());
+
+    // A sibling key with a different qualifier value stays independent of the equivalent-key
+    // collapse and is reachable through its own expression.
+    var withSibling =
+        activation
+            .resolve(Map.of(longKey, "P"))
+            .resolve(Map.of(Attribute.of("data").qualify(2L), "Q"));
+    assertEquals("P", Cel.compile("data[1]").partialEvaluate(withSibling).value());
+    assertEquals("Q", Cel.compile("data[2]").partialEvaluate(withSibling).value());
+    // The UInt-typed supply still resolves a Long-typed index expression through same().
+    assertEquals(
+        "P",
+        Cel.compile("data[1]").partialEvaluate(activation.resolve(Map.of(uintKey, "P"))).value());
+  }
+
+  @Test
+  public void equivalentQualifierKeysRejectNonInterchangeableValues() {
+    // Values.equal treats 1 == 1u, -0.0 == 0.0 and [1] == [1u] as equal, but type(), overload
+    // dispatch and map iteration observe the difference. Collapsing such duplicates would keep
+    // whichever entry the caller's map happened to list first, so both orders must be rejected.
+    var activation = PartialActivation.of(Map.of(), AttributePattern.of("data").wildcard());
+    var longKey = Attribute.of("data").qualify(1L);
+    var uintKey = Attribute.of("data").qualify(new UInt(1));
+    Object[][] conflicts = {
+      {1L, new UInt(1)},
+      {-0.0, 0.0},
+      {List.of(1L), List.of(new UInt(1))},
+      {List.of(1L), List.of(1L, 2L)},
+      {orderedMap(1L, "a", 2L, "b"), orderedMap(2L, "b", 1L, "a")},
+      {Map.of(1L, "a"), Map.of(new UInt(1), "a")},
+      {OptionalValue.of(1L), OptionalValue.of(new UInt(1))},
+      {OptionalValue.of(1L), OptionalValue.none()},
+      // Different kinds never stand in for each other.
+      {orderedMap(1L, "a"), List.of(1L, "a")},
+      {OptionalValue.of(1L), 1L},
+      {List.of(1L), 1L},
+    };
+    for (Object[] pair : conflicts) {
+      var first = new LinkedHashMap<Attribute, Object>();
+      first.put(longKey, pair[0]);
+      first.put(uintKey, pair[1]);
+      var reversed = new LinkedHashMap<Attribute, Object>();
+      reversed.put(uintKey, pair[1]);
+      reversed.put(longKey, pair[0]);
+      assertThrows(IllegalArgumentException.class, () -> activation.resolve(first));
+      assertThrows(IllegalArgumentException.class, () -> activation.resolve(reversed));
+    }
+
+    // Representation-identical values still collapse, whatever container implementations hold them.
+    var program = Cel.compile("type(data[1]) == list && data[1][0] == 1 && data[1][1].x == 2u");
+    var same = new LinkedHashMap<Attribute, Object>();
+    same.put(longKey, List.of(1L, orderedMap("x", new UInt(2))));
+    same.put(uintKey, new ArrayList<>(List.of(1L, new HashMap<>(Map.of("x", new UInt(2))))));
+    assertEquals(true, program.partialEvaluate(activation.resolve(same)).value());
+    var empty = new LinkedHashMap<Attribute, Object>();
+    empty.put(longKey, OptionalValue.none());
+    empty.put(uintKey, OptionalValue.none());
+    assertEquals(
+        false,
+        Cel.compile("data[1].hasValue()").partialEvaluate(activation.resolve(empty)).value());
+  }
+
+  private static Map<Object, Object> orderedMap(Object... entries) {
+    var map = new LinkedHashMap<Object, Object>();
+    for (int i = 0; i < entries.length; i += 2) map.put(entries[i], entries[i + 1]);
+    return map;
+  }
 }

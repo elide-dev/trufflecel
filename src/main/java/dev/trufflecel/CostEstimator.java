@@ -132,6 +132,12 @@ public final class CostEstimator {
           if (hostFunctions.contains(node.name)) yield unknown("host function: " + node.name);
           if (!FIXED_CALLS.contains(node.name))
             yield unknown("function cost is not modeled: " + node.name);
+          // Runtime '+' charges proportionally to operand lengths when both operands are String
+          // or both are Bytes (Functions.apply, commit 86fb114); the operand lengths are not
+          // bounded by node data alone, so an unfoldable concatenation must not be certified as a
+          // finite per-node tick. Constant-folded concatenations return earlier via node.fold.
+          if (maybeTextConcat(node))
+            yield unknown("string/bytes concatenation length is not bounded");
           yield children(node, 1);
         }
         case CONDITIONAL -> {
@@ -172,6 +178,21 @@ public final class CostEstimator {
       return base;
     }
 
+    // Whether a binary '+' could feed the runtime's length-proportional String/Bytes charge. The
+    // charge fires only when both operands are String or both are Bytes, so reporting unbounded
+    // is required unless each operand is provably something else. A typed numeric/list/timestamp/
+    // duration operand keeps the existing flat charge; dyn and untyped operands are conservative.
+    // The checker requires every '+' CALL to have exactly two arguments, so node.children[0]/[1]
+    // are always present here.
+    private static boolean maybeTextConcat(ExprNode node) {
+      return node.name.equals("+") && maybeText(node.children[0]) && maybeText(node.children[1]);
+    }
+
+    private static boolean maybeText(ExprNode operand) {
+      CelType type = operand.checkedType.unwrapped();
+      return type.isDyn() || type.equals(CelType.STRING) || type.equals(CelType.BYTES);
+    }
+
     private long macro(ExprNode node) {
       if (node.name.equals("has")) return children(node, 1);
       String[] names = (String[]) node.value;
@@ -188,6 +209,13 @@ public final class CostEstimator {
       // and optFlatMap bypass HostCollections.range entirely so they pay no snapshot charge.
       long snapshot = optional ? 0 : size;
       long result = plus(1, plus(range, plus(snapshot, times(size, body))));
+      // transformMapEntry merges each step's entry map through NumericKeyMap.mergeEntries, which
+      // charges one tick per entry. A map literal bounds that count; otherwise the entries
+      // expression is sized in the macro's binder scope, so an iteration variable never borrows
+      // the caller bound of a shadowed activation name and leaves the maximum absent instead.
+      if (node.name.equals("transformMapEntry"))
+        result =
+            plus(result, times(size, scopedSize(node.children[node.children.length - 1], names)));
       // Runtime sortBy charges each comparison. n² conservatively bounds the JDK sort's
       // comparisons without assuming input order or a particular TimSort merge schedule.
       return node.name.equals("sortBy") ? plus(result, times(size, size)) : result;
@@ -197,6 +225,15 @@ public final class CostEstimator {
       scopes.push(Set.copyOf(Arrays.asList(names)));
       try {
         return cost(node);
+      } finally {
+        scopes.pop();
+      }
+    }
+
+    private long scopedSize(ExprNode node, String[] names) {
+      scopes.push(Set.copyOf(Arrays.asList(names)));
+      try {
+        return size(node);
       } finally {
         scopes.pop();
       }

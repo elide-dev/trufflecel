@@ -321,11 +321,11 @@ final class ExtensionFunctions {
             throw new IllegalArgumentException("Sort key count differs from list size");
           return sortBy(new ArrayList<>((List<?>) a), new ArrayList<>((List<?>) args[1]), ctx);
         case "cel.@mapInsert":
-          var merged = HostCollections.<Object>map();
-          HostCollections.mergeEntries(merged, (Map<?, ?>) a);
-          HostCollections.mergeEntries(
-              merged, args.length == 2 ? (Map<?, ?>) args[1] : Map.of(args[1], args[2]));
-          return HostCollections.freezeMap(merged);
+          var merged = HostCollections.numericKeyMap();
+          merged.mergeEntries((Map<?, ?>) a, ctx);
+          merged.mergeEntries(
+              args.length == 2 ? (Map<?, ?>) args[1] : Map.of(args[1], args[2]), ctx);
+          return merged.freeze();
         case "sets.contains":
           return containsAll((List<?>) a, (List<?>) args[1], ctx);
         case "sets.equivalent":
@@ -538,10 +538,12 @@ final class ExtensionFunctions {
       case "sqrt" -> Math.sqrt(d);
       case "ceil" -> Math.ceil(d);
       case "floor" -> Math.floor(d);
-      case "round" ->
-          Double.isFinite(d) && Math.abs(d) < 0x1p52
-              ? Math.copySign(Math.floor(Math.abs(d) + 0.5), d)
-              : d;
+      case "round" -> {
+        if (!Double.isFinite(d) || Math.abs(d) >= 0x1p52) yield d;
+        double floorAbs = Math.floor(Math.abs(d));
+        double frac = Math.abs(d) - floorAbs;
+        yield Math.copySign(floorAbs + (frac >= 0.5 ? 1 : 0), d);
+      }
       case "trunc" -> d < 0 ? Math.ceil(d) : Math.floor(d);
       case "isNaN" -> Double.isNaN(d);
       case "isInf" -> Double.isInfinite(d);

@@ -70,6 +70,49 @@ public final class AstValidationTest {
                     0, Ast.Kind.CONSTANT, "", 1L, List.of(), false, -1, false, excessive)));
   }
 
+  @Test
+  public void explicitLimitsApplyToEditsAndFreezing() {
+    Ast.Node deep = ONE;
+    for (int i = 0; i < 280; i++) deep = Ast.Node.list(deep);
+    // A tree accepted under explicit limits above the defaults stays editable under those limits.
+    Ast relaxed = Ast.of(deep, 100_000, 300);
+    // Compare shapes by id and kind: record equals on a 281-deep tree recurses through
+    // ObjectMethods frames and can overflow the stack under coverage instrumentation.
+    assertEquals(shape(relaxed), shape(relaxed.editor().freeze()));
+    Ast.Node leaf = relaxed.nodes().get(relaxed.nodes().size() - 1);
+    Ast edited = relaxed.editor().replace(leaf.id(), Ast.Node.literal(2L)).freeze();
+    assertEquals(2L, edited.nodes().get(edited.nodes().size() - 1).value());
+    Ast.Node overLimit = ONE;
+    for (int i = 0; i < 25; i++) overLimit = Ast.Node.list(overLimit);
+    Ast.Node tooDeep = overLimit;
+    long leafId = leaf.id();
+    Ast.Editor replaceEditor = relaxed.editor();
+    assertThrows(CelException.class, () -> replaceEditor.replace(leafId, tooDeep));
+    Ast.Editor transformEditor = relaxed.editor();
+    assertThrows(
+        CelException.class, () -> transformEditor.transform(n -> n.id() == leafId ? tooDeep : n));
+    // Stricter explicit limits are retained by the editor rather than widened to the defaults.
+    Ast strict = Ast.of(Ast.Node.list(ONE), 3, 2);
+    long strictLeaf = strict.root().children().get(0).id();
+    Ast.Node nested = Ast.Node.list(ONE);
+    Ast.Editor strictReplace = strict.editor();
+    assertThrows(CelException.class, () -> strictReplace.replace(strictLeaf, nested));
+    Ast.Editor strictTransform = strict.editor();
+    assertThrows(
+        CelException.class,
+        () -> strictTransform.transform(n -> n.id() == strictLeaf ? nested : n));
+    assertEquals(
+        2L,
+        strict
+            .editor()
+            .replace(strictLeaf, Ast.Node.literal(2L))
+            .freeze()
+            .root()
+            .children()
+            .get(0)
+            .value());
+  }
+
   private static Ast.Node macro(String name, Object names, Ast.Node... children) {
     return new Ast.Node(0, Ast.Kind.MACRO, name, names, List.of(children), false, -1);
   }
@@ -181,5 +224,27 @@ public final class AstValidationTest {
     assertEquals(
         CelType.list(CelType.INT), parameterized.compile(Cel.newBuilder().build()).evaluate());
     assertThrows(IllegalArgumentException.class, parameterized::unparse);
+  }
+
+  @Test
+  public void astOfAppliesExplicitDepthAndNodeLimits() {
+    Ast.Node deep = ONE;
+    for (int i = 0; i < 10; i++) deep = Ast.Node.list(deep);
+    Ast.Node deepTree = deep;
+    // 11-deep nesting exceeds 5 but fits 20.
+    assertThrows(CelException.class, () -> Ast.of(deepTree, 100_000, 5));
+    Ast.of(deepTree, 100_000, 20);
+    Ast.Node[] elements = new Ast.Node[50];
+    Arrays.fill(elements, ONE);
+    Ast.Node wide = Ast.Node.list(elements);
+    // 51 nodes exceed 10 but fit 100.
+    assertThrows(CelException.class, () -> Ast.of(wide, 10, 256));
+    Ast.of(wide, 100, 256);
+  }
+
+  private static List<String> shape(Ast ast) {
+    return ast.nodes().stream()
+        .map(n -> n.id() + ":" + n.kind() + ":" + n.children().size())
+        .toList();
   }
 }

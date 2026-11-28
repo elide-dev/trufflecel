@@ -109,13 +109,32 @@ public class BoundaryTest {
   }
 
   @Test
+  public void joinDecaysArityMismatchedCustomTypesToDyn() {
+    var pair1 = new CelType("pair", List.of(CelType.INT));
+    var pair2 = new CelType("pair", List.of(CelType.INT, CelType.INT));
+    assertEquals(CelType.DYN, CelType.join(pair1, pair2));
+    assertEquals(CelType.DYN, CelType.join(pair2, pair1));
+    assertFalse(pair1.accepts(pair2));
+    assertFalse(pair2.accepts(pair1));
+    var even = new CelType("even", List.of(CelType.STRING, CelType.INT));
+    var odd = new CelType("even", List.of(CelType.INT));
+    assertEquals(CelType.DYN, CelType.join(even, odd));
+    assertEquals(CelType.DYN, CelType.join(odd, even));
+    assertEquals(CelType.list(CelType.DYN), CelType.join(CelType.list(pair1), CelType.list(pair2)));
+    var same1 = new CelType("pair", List.of(CelType.INT, CelType.STRING));
+    var same2 = new CelType("pair", List.of(CelType.INT, CelType.INT));
+    assertEquals(
+        new CelType("pair", List.of(CelType.INT, CelType.DYN)), CelType.join(same1, same2));
+  }
+
+  @Test
   public void activationAndDebugScopeContracts() throws Exception {
     var context = new EvalContext.Scoped(env, Map.of("x", 1L));
     context.push("x", 2L);
     context.push("y", 3L);
     assertEquals(2L, context.getLocal(0));
-    assertEquals(1L, context.getRoot(".x"));
-    assertThrows(CelException.class, () -> context.getRoot("missing"));
+    assertEquals(1L, context.getRoot(".x", true));
+    assertThrows(CelException.class, () -> context.getRoot("missing", false));
     assertThrows(CelException.class, () -> context.charge(-1));
     var scope = new CelNode.DebugScope(context.visibleBindings());
     var interop = InteropLibrary.getUncached();
@@ -235,6 +254,41 @@ public class BoundaryTest {
   }
 
   @Test
+  public void constructorOnlyWellKnownTypesRejectFieldSelectionAtCheckTime() {
+    for (Environment env :
+        List.of(
+            Cel.newBuilder().build(),
+            Cel.newBuilder().validation(Environment.Validation.STRICT).build())) {
+      for (String expr :
+          List.of(
+              "timestamp(1).seconds",
+              "duration('1s').nanos",
+              "google.protobuf.Timestamp{seconds: 1}.seconds",
+              "google.protobuf.Duration{nanos: 5}.nanos",
+              "google.protobuf.FieldMask{paths: ['a','b']}.paths",
+              "has(google.protobuf.Duration{nanos: 5}.nanos)",
+              "has(google.protobuf.FieldMask{paths: ['a']}.paths)")) {
+        assertEquals(
+            expr,
+            CelException.Code.TYPE,
+            assertThrows(CelException.class, () -> env.compile(expr)).code());
+      }
+    }
+    var deferred = Cel.newBuilder().build();
+    assertEquals(1L, deferred.compile("timestamp(1).getSeconds()").evaluate());
+    assertEquals(1L, deferred.compile("duration('1s').getSeconds()").evaluate());
+    assertEquals(
+        java.time.Instant.ofEpochSecond(1),
+        deferred.compile("google.protobuf.Timestamp{seconds: 1}").evaluate());
+    assertEquals("a,b", deferred.compile("google.protobuf.FieldMask{paths: ['a','b']}").evaluate());
+    var deferredFieldOnTimestamp = deferred.parse("timestamp(1).seconds");
+    assertThrows(CelException.class, deferredFieldOnTimestamp::evaluate);
+    var deferredFieldOnTimestampLiteral =
+        deferred.parse("google.protobuf.Timestamp{seconds: 1}.seconds");
+    assertThrows(CelException.class, deferredFieldOnTimestampLiteral::evaluate);
+  }
+
+  @Test
   public void runtimeFallbacksRejectMismatchedOperands() {
     for (Object[] arguments :
         List.of(
@@ -269,7 +323,10 @@ public class BoundaryTest {
         CelException.Code.RESOURCE_EXHAUSTED,
         assertThrows(CelException.class, () -> Values.in(many)).code());
     assertThrows(
-        CelException.class, () -> HostCollections.mergeEntries(new HashMap<>(), Map.of(1.5, 1L)));
+        CelException.class,
+        () ->
+            HostCollections.numericKeyMap()
+                .mergeEntries(Map.of(1.5, 1L), new EvalContext(env, Map.of())));
     assertEquals(
         false,
         NetworkValue.apply(

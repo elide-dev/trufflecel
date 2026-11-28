@@ -173,4 +173,137 @@ public class CostEstimatorTest {
       assertFalse(source, CostEstimator.estimate(dynamic, source).maximum().isPresent());
     }
   }
+
+  @Test
+  public void dynamicStringBytesConcatenationIsNotCertifiedAsFinite() {
+    // Runtime '+' charges x.length() + y.length() for String operands and x.size() + y.size()
+    // for Bytes operands (Functions.apply, commit 86fb114); without static length bounds the
+    // charge is unbounded, so an unfoldable concatenation must not be certified as a finite
+    // per-node tick. Constant-folded concatenations are excluded via node.fold in cost().
+    var env =
+        Cel.newBuilder()
+            .variable("s", CelType.STRING)
+            .variable("b", CelType.BYTES)
+            .variable("xs", CelType.list(CelType.STRING))
+            .build();
+    for (String source :
+        List.of(
+            "s + s",
+            "b + b",
+            "s + 'literal'",
+            "cel.bind(a, s, a + a)",
+            "dyn(s) + dyn(s)",
+            "xs.map(i, i + s)")) {
+      var estimate = CostEstimator.estimate(env, source, Map.of("xs", 4L));
+      assertFalse(source + ": " + estimate, estimate.maximum().isPresent());
+      assertFalse(source + ": " + estimate, estimate.unknowns().isEmpty());
+      assertTrue(
+          source + ": " + estimate,
+          estimate.unknowns().stream().anyMatch(reason -> reason.contains("concatenation")));
+    }
+  }
+
+  @Test
+  public void concatenationBoundsCoverActualChargedOperations() {
+    // The estimator contract (docs/TOOLING.md): maximum() is a conservative upper bound of
+    // actualCost(), or absent when the work cannot be bounded. String/bytes concatenation over
+    // dynamic operands grows with host-provided lengths, so a finite per-node estimate would be
+    // unsound; the sound estimate is an absent maximum. Numeric, list and constant-folded '+'
+    // remain a valid finite flat upper bound.
+    var env =
+        Cel.newBuilder()
+            .variable("s", CelType.STRING)
+            .variable("b", CelType.BYTES)
+            .variable("x", CelType.INT)
+            .variable("xs", CelType.list(CelType.INT))
+            .build();
+    var bindings =
+        Map.<String, Object>of(
+            "s",
+            "a".repeat(1000),
+            "b",
+            new Bytes(new byte[1000]),
+            "x",
+            3L,
+            "xs",
+            List.of(1, 2, 3, 4));
+    // Dynamic concat: absent maximum; runtime charge grows with operand length.
+    var estimate = CostEstimator.estimate(env, "cel.bind(a, s, a + a + a + a)", Map.of("xs", 4L));
+    assertFalse(estimate.toString(), estimate.maximum().isPresent());
+    var actual =
+        env.compile("cel.bind(a, s, a + a + a + a)")
+            .evaluateWithDetails(bindings, EvaluationOptions.newBuilder().build());
+    assertTrue("actual=" + actual.actualCost(), actual.actualCost() > 100);
+    // Non-text concat: finite flat maximum that bounds the runtime charge.
+    for (String source : List.of("'ab' + 'cd' + 'ef'", "xs + xs", "[1, 2] + [3]", "dyn(x) + 1")) {
+      var nonText = CostEstimator.estimate(env, source, Map.of("xs", 4L));
+      var result =
+          env.compile(source).evaluateWithDetails(bindings, EvaluationOptions.newBuilder().build());
+      assertTrue(source + ": " + nonText, nonText.maximum().isPresent());
+      assertTrue(
+          source + ": actual=" + result.actualCost() + ", estimate=" + nonText,
+          result.actualCost() <= nonText.maximum().getAsLong());
+    }
+  }
+
+  @Test
+  public void transformMapEntryBoundsCoverPerEntryCharges() {
+    // The runtime charges one tick per entry merged by transformMapEntry, so a step that returns
+    // several entries must raise the static maximum, and an entries expression without a static
+    // size must leave it absent rather than certify an undercount.
+    var env =
+        Cel.newBuilder()
+            .variable("xs", CelType.list(CelType.INT))
+            .variable("e", CelType.map(CelType.INT, CelType.INT))
+            .build();
+    var bindings =
+        Map.<String, Object>of("xs", List.of(1L, 2L, 3L, 4L), "e", Map.of(10L, 1L, 20L, 2L));
+    for (String source :
+        List.of(
+            "xs.transformMapEntry(i, v, {v: i})",
+            "xs.transformMapEntry(i, v, {v: i, v + 100: i, v + 200: i})",
+            "xs.transformMapEntry(i, v, v > 2, {v: i, v + 100: i})")) {
+      var estimate = CostEstimator.estimate(env, source, Map.of("xs", 4L));
+      var result =
+          env.compile(source).evaluateWithDetails(bindings, EvaluationOptions.newBuilder().build());
+      assertTrue(source + ": " + estimate, estimate.maximum().isPresent());
+      assertTrue(
+          source + ": actual=" + result.actualCost() + ", estimate=" + estimate,
+          result.actualCost() <= estimate.maximum().getAsLong());
+    }
+    // A host-bound entries map is bounded only by an explicit caller size guarantee.
+    String source = "xs.transformMapEntry(i, v, e)";
+    var unbounded = CostEstimator.estimate(env, source, Map.of("xs", 1L));
+    assertFalse(unbounded.toString(), unbounded.maximum().isPresent());
+    var bounded = CostEstimator.estimate(env, source, Map.of("xs", 1L, "e", 2L));
+    var single = Map.<String, Object>of("xs", List.of(1L), "e", Map.of(10L, 1L, 20L, 2L));
+    var result =
+        env.compile(source).evaluateWithDetails(single, EvaluationOptions.newBuilder().build());
+    assertTrue(bounded.toString(), bounded.maximum().isPresent());
+    assertTrue(
+        "actual=" + result.actualCost() + ", estimate=" + bounded,
+        result.actualCost() <= bounded.maximum().getAsLong());
+  }
+
+  @Test
+  public void transformMapEntryIgnoresShadowedActivationBounds() {
+    // The iteration variable v shadows an activation map also named v; v's caller bound must not
+    // size the entries each step merges, since the local map's size is not statically bounded.
+    var env =
+        Cel.newBuilder()
+            .variable("xs", CelType.list(CelType.map(CelType.INT, CelType.INT)))
+            .variable("v", CelType.map(CelType.INT, CelType.INT))
+            .build();
+    String source = "xs.transformMapEntry(i, v, v)";
+    var estimate = CostEstimator.estimate(env, source, Map.of("xs", 1L, "v", 0L));
+    assertFalse(estimate.toString(), estimate.maximum().isPresent());
+    assertTrue(
+        estimate.toString(), estimate.unknowns().stream().anyMatch(u -> u.contains("local")));
+    var result =
+        env.compile(source)
+            .evaluateWithDetails(
+                Map.of("xs", List.of(Map.of(1L, 1L, 2L, 2L, 3L, 3L)), "v", Map.of()),
+                EvaluationOptions.newBuilder().build());
+    assertEquals(3, ((Map<?, ?>) result.value()).size());
+  }
 }

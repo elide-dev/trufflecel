@@ -468,6 +468,121 @@ public final class AstInterchangeTest {
     CanonicalAst.ast(ENV, withTiny);
   }
 
+  /**
+   * Importing a navigable tree must honor the importing environment's configured limits, exactly as
+   * {@link CanonicalAst#parse}, {@link CanonicalAst#check}, {@link CanonicalAst#program} and {@link
+   * Ast#parse} already do. Previously {@link CanonicalAst#ast} wrapped the snapshot with {@link
+   * Ast#of(dev.trufflecel.Ast.Node)}, whose 100,000-node/256-depth caps silently clamped imports
+   * below the documented environment bounds.
+   */
+  @Test
+  public void canonicalAstImportHonorsEnvironmentDepthAboveDefaults() {
+    Environment relaxed = Cel.newBuilder().maxDepth(300).build();
+    StringBuilder source = new StringBuilder("1");
+    for (int i = 0; i < 280; i++) source.append(" + 1");
+    String deepSource = source.toString();
+    Message parsed = CanonicalAst.parse(relaxed, deepSource);
+    // The other import APIs already honor the environment; this anchors the divergence.
+    assertEquals(281L, program(relaxed, parsed).evaluate());
+    check(relaxed, parsed);
+    Ast.parse(relaxed, deepSource);
+    // A 281-deep tree exceeds Ast.of's hardcoded 256 but fits the environment's 300.
+    Ast imported = ast(relaxed, parsed);
+    assertEquals(281L, relaxed.compile(imported.unparse()).evaluate());
+    assertEquals(281L, relaxed.compile(unparse(relaxed, parsed)).evaluate());
+  }
+
+  /**
+   * A tree imported under relaxed environment limits must remain editable under those limits: the
+   * editor reuses the configured bounds for replacement, transformation and freezing rather than
+   * falling back to the 100,000-node/256-depth defaults, while still rejecting edits that exceed
+   * them.
+   */
+  @Test
+  public void canonicalAstImportEditsUnderEnvironmentLimitsAboveDefaults() {
+    Environment relaxed = Cel.newBuilder().maxDepth(300).build();
+    StringBuilder source = new StringBuilder("1");
+    for (int i = 0; i < 280; i++) source.append(" + 1");
+    Ast imported = ast(relaxed, CanonicalAst.parse(relaxed, source.toString()));
+    // Freezing an unedited snapshot keeps the 281-deep tree.
+    assertEquals(imported.nodes(), imported.editor().freeze().nodes());
+    Ast.Node deepest = imported.root();
+    while (!deepest.children().isEmpty()) deepest = deepest.children().get(0);
+    // A size-preserving replacement of the deepest leaf.
+    Ast replaced = imported.editor().replace(deepest.id(), Ast.Node.literal(2L)).freeze();
+    assertEquals(282L, replaced.compile(relaxed).evaluate());
+    // A size-preserving transformation over the whole tree.
+    Ast transformed =
+        imported
+            .editor()
+            .transform(node -> node.kind() == Ast.Kind.CONSTANT ? Ast.Node.literal(2L) : node)
+            .freeze();
+    assertEquals(562L, transformed.compile(relaxed).evaluate());
+    // Edits are re-frozen under the same limits, so a frozen edit is itself editable.
+    assertEquals(282L, replaced.editor().freeze().compile(relaxed).evaluate());
+    // Edits that genuinely exceed the configured depth are still rejected.
+    Ast.Node tooDeep = Ast.Node.literal(1L);
+    for (int i = 0; i < 20; i++) tooDeep = Ast.Node.list(tooDeep);
+    Ast.Node overLimit = tooDeep;
+    long leaf = deepest.id();
+    Ast.Editor editor = imported.editor();
+    CelException replaceFailure =
+        assertThrows(CelException.class, () -> editor.replace(leaf, overLimit));
+    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, replaceFailure.code());
+    Ast.Editor transformEditor = imported.editor();
+    CelException transformFailure =
+        assertThrows(
+            CelException.class,
+            () -> transformEditor.transform(node -> node.id() == leaf ? overLimit : node));
+    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, transformFailure.code());
+  }
+
+  @Test
+  public void canonicalAstImportRejectsDeepTreeUnderDefaultEnvironment() {
+    Environment relaxed = Cel.newBuilder().maxDepth(300).build();
+    Environment defaults = Cel.newBuilder().build();
+    StringBuilder source = new StringBuilder("1");
+    for (int i = 0; i < 280; i++) source.append(" + 1");
+    Message parsed = CanonicalAst.parse(relaxed, source.toString());
+    CelException failure = assertThrows(CelException.class, () -> ast(defaults, parsed));
+    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, failure.code());
+  }
+
+  @Test
+  public void canonicalAstImportHonorsEnvironmentNodeCountAboveDefaults() {
+    Environment wide = Cel.newBuilder().maxAstNodes(200_000).maxSourceLength(500_000).build();
+    StringBuilder source = new StringBuilder("[");
+    for (int i = 0; i < 100_000; i++) {
+      if (i > 0) source.append(",");
+      source.append("1");
+    }
+    source.append("]");
+    // Ast.parse is environment-aware (100,001 nodes fit 200,000); it produces the payload.
+    Ast parsed = Ast.parse(wide, source.toString());
+    Message canonical = CanonicalAst.parsed(parsed);
+    // 100,001 nodes exceed Ast.of's hardcoded 100,000 but fit the environment's 200,000.
+    Ast imported = CanonicalAst.ast(wide, canonical);
+    assertEquals(100_001, imported.nodes().size());
+    // The same payload imports and evaluates through program(), which already honored the env.
+    assertEquals(100_000, ((List<?>) CanonicalAst.program(wide, canonical).evaluate()).size());
+  }
+
+  @Test
+  public void canonicalAstImportRejectsWideTreeUnderDefaultEnvironment() {
+    Environment wide = Cel.newBuilder().maxAstNodes(200_000).maxSourceLength(500_000).build();
+    Environment defaults = Cel.newBuilder().build();
+    StringBuilder source = new StringBuilder("[");
+    for (int i = 0; i < 100_000; i++) {
+      if (i > 0) source.append(",");
+      source.append("1");
+    }
+    source.append("]");
+    Message canonical = CanonicalAst.parsed(Ast.parse(wide, source.toString()));
+    CelException failure =
+        assertThrows(CelException.class, () -> CanonicalAst.ast(defaults, canonical));
+    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, failure.code());
+  }
+
   private static Message source(Message parsed, Map<Long, Message> macros) {
     return parsed.toBuilder()
         .setField(

@@ -65,7 +65,7 @@ jobs:
       - name: Analyze
         # Findings are reported, not enforced: code scanning tracks them against the baseline and flags new ones on PRs.
         run: >-
-          python3 tools/trufflecheck/report.py --remote --no-probe --log build/reports/trufflecheck
+          python3 tools/trufflecheck/report.py --no-probe --log build/reports/trufflecheck
           --output build/reports/trufflecheck.md --sarif build/reports/trufflecheck.sarif
       - name: Upload SARIF to code scanning
         # Fork pull requests get a read-only token; their results remain in the artifact below.

@@ -125,8 +125,15 @@ public final class DataType implements ObjectType {
             f.kind() == Field.Kind.EXACT
                 ? new ExactNumber(new java.math.BigDecimal(u.toBigInteger()))
                 : u.bits();
-      else if (f.kind() == Field.Kind.ARRAY && unsignedElement(f) && value instanceof List<?> list)
-        value = toUnsignedArray(list, f.constraints().element());
+      else if (f.kind() == Field.Kind.ARRAY && value instanceof List<?> list)
+        value =
+            unsignedElement(f)
+                ? toUnsignedArray(list, f.constraints().element())
+                : new DataArray(
+                    list.stream()
+                        .map(item ->
+                            item == null || item == CelNull.INSTANCE ? DataNull.INSTANCE : item)
+                        .toArray());
       row[i] = value == CelNull.INSTANCE ? DataNull.INSTANCE : value;
     }
     try {
@@ -140,7 +147,7 @@ public final class DataType implements ObjectType {
     boolean exact = element.kind() == Field.Kind.EXACT;
     var nativeValues = new ArrayList<Object>(list.size());
     for (Object item : list) {
-      if (item == CelNull.INSTANCE) nativeValues.add(DataNull.INSTANCE);
+      if (item == null || item == CelNull.INSTANCE) nativeValues.add(DataNull.INSTANCE);
       else if (item instanceof UInt u)
         nativeValues.add(
             exact ? new ExactNumber(new java.math.BigDecimal(u.toBigInteger())) : u.bits());

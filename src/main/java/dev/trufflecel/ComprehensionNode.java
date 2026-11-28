@@ -33,7 +33,7 @@ final class ComprehensionNode extends ExprNode {
   Object executeComprehension(VirtualFrame frame, EvalContext ctx) {
     Object range = children[0].execute(frame, ctx);
     Attribute rangeAttribute = ctx.attribute();
-    if (range == PartialState.MISSING) return ctx.consume(range);
+    if (observe && range instanceof PartialState.Missing) return ctx.consume(range);
     if (range instanceof Unknown) return range;
     Object accumulator = children[1].execute(frame, ctx);
     Attribute accumulatorAttribute = ctx.attribute();

@@ -2,12 +2,14 @@ package dev.trufflecel;
 
 import java.util.*;
 import java.io.StringWriter;
+import org.jspecify.annotations.Nullable;
 import org.snakeyaml.engine.v2.api.Dump;
 import org.snakeyaml.engine.v2.api.DumpSettings;
 import org.snakeyaml.engine.v2.api.Load;
 import org.snakeyaml.engine.v2.api.LoadSettings;
 import org.snakeyaml.engine.v2.api.StreamDataWriter;
 import org.snakeyaml.engine.v2.api.lowlevel.Compose;
+import org.snakeyaml.engine.v2.common.ScalarStyle;
 import org.snakeyaml.engine.v2.nodes.*;
 
 /** Shared bounded, data-only YAML handling for host configuration tools. */
@@ -52,7 +54,11 @@ final class ConfigurationData {
     return output.toString();
   }
 
-  record Expression(String text, int offset) {}
+  /**
+   * A policy expression and, for each UTF-16 index of {@code text} plus its end, the policy
+   * document index that produced it; {@code offsets} is null for expressions without a document.
+   */
+  record Expression(String text, int @Nullable [] offsets) {}
 
   /** Preserve expression block scalars before YAML folding changes CEL comments or literals. */
   static Map<String, Object> policy(String yaml) {
@@ -74,16 +80,17 @@ final class ConfigurationData {
       int start = offsets[node.getStartMark().orElseThrow().getIndex()];
       int end = offsets[node.getEndMark().orElseThrow().getIndex()];
       var style = scalar.getScalarStyle();
-      if (style == org.snakeyaml.engine.v2.common.ScalarStyle.FOLDED
-          || style == org.snakeyaml.engine.v2.common.ScalarStyle.LITERAL) {
+      if (style == ScalarStyle.FOLDED || style == ScalarStyle.LITERAL) {
         int newline = yaml.indexOf('\n', start);
         start = newline < 0 ? end : newline + 1;
         text = yaml.substring(start, end);
-      } else if (style == org.snakeyaml.engine.v2.common.ScalarStyle.SINGLE_QUOTED
-          || style == org.snakeyaml.engine.v2.common.ScalarStyle.DOUBLE_QUOTED) {
-        start++;
-      } else text = yaml.substring(start, end);
-      return new Expression(text, start);
+        int[] located = new int[text.length() + 1];
+        for (int i = 0; i < located.length; i++) located[i] = start + i;
+        return new Expression(text, located);
+      }
+      // Flow scalars keep their YAML-decoded value as the CEL source: folding, escapes and quote
+      // doubling are part of CEL string literals and decide where CEL line comments end.
+      return new Expression(text, flowOffsets(yaml, start, end, style, text.length()));
     }
     if (node instanceof MappingNode mapping) {
       var result = object(value);
@@ -108,6 +115,63 @@ final class ConfigurationData {
       return result;
     }
     return value;
+  }
+
+  /**
+   * Maps each UTF-16 index of a decoded plain or quoted flow scalar, plus its end, to the document
+   * index that produced it. This follows YAML 1.2 line folding (trailing whitespace and a line
+   * break become one space, or a line feed per following empty line, and continuation indentation
+   * is dropped), quote doubling in single-quoted scalars, and escapes in double-quoted scalars.
+   */
+  private static int[] flowOffsets(String yaml, int start, int end, ScalarStyle style, int length) {
+    boolean quoted = style != ScalarStyle.PLAIN, escapes = style == ScalarStyle.DOUBLE_QUOTED;
+    int index = quoted ? start + 1 : start, limit = quoted ? end - 1 : end, count = 0;
+    // Decoding never lengthens a flow scalar; unmatched entries still name a scalar position.
+    int[] map = new int[limit - index + 1];
+    Arrays.fill(map, limit);
+    while (index < limit) {
+      int from = index;
+      char c = yaml.charAt(index);
+      boolean escapedBreak = escapes && c == '\\' && lineBreak(yaml.charAt(index + 1));
+      if (escapedBreak) index++;
+      else while (space(yaml.charAt(index))) index++;
+      if (lineBreak(yaml.charAt(index))) {
+        int folded = count;
+        for (index = lineEnd(yaml, index); ; index = lineEnd(yaml, index)) {
+          while (space(yaml.charAt(index))) index++;
+          if (!lineBreak(yaml.charAt(index))) break;
+          map[count++] = index;
+        }
+        if (count == folded && !escapedBreak) map[count++] = from;
+      } else if (index > from) {
+        while (from < index) map[count++] = from++;
+      } else if (escapes && c == '\\') {
+        char escape = yaml.charAt(index + 1);
+        int digits = escape == 'x' ? 2 : escape == 'u' ? 4 : escape == 'U' ? 8 : 0;
+        int units =
+            escape == 'U'
+                ? Character.charCount(Integer.parseInt(yaml, index + 2, index + 10, 16))
+                : 1;
+        for (int i = 0; i < units; i++) map[count++] = from;
+        index += 2 + digits;
+      } else {
+        map[count++] = index;
+        index += quoted && !escapes && c == '\'' ? 2 : 1;
+      }
+    }
+    return Arrays.copyOf(map, length + 1);
+  }
+
+  private static boolean space(char c) {
+    return c == ' ' || c == '\t';
+  }
+
+  private static boolean lineBreak(char c) {
+    return c == '\n' || c == '\r';
+  }
+
+  private static int lineEnd(String yaml, int index) {
+    return index + (yaml.startsWith("\r\n", index) ? 2 : 1);
   }
 
   private static EvalContext context() {

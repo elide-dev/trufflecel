@@ -4,10 +4,30 @@ import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 
 /** Attribute metadata is per evaluation and never stored in program or caller values. */
 final class PartialState {
-  static final Object NONE = new Object();
-  static final Object MISSING = new Object();
+  /**
+   * Result of {@link #override} when no resolution or pattern applies. An enum constant, like
+   * {@link CelNull#INSTANCE}, so identity comparison is its value equality.
+   */
+  enum NoOverride {
+    NONE
+  }
+
+  static final NoOverride NONE = NoOverride.NONE;
 
   record Slot(Object value, Attribute attribute) {}
+
+  /**
+   * A failed attribute read carried through later SELECT/INDEX hops while its path may still reach
+   * an unknown pattern. Only the final read decides: an overlapping path becomes an {@link Unknown}
+   * (via {@link #consume}, or directly for presence tests), a disjoint one rethrows {@code error}.
+   */
+  record Missing(CelException error) {
+    @TruffleBoundary
+    static Missing attribute(Attribute path) {
+      return new Missing(
+          Values.error(CelException.Code.UNDECLARED, "no value for attribute: " + path));
+    }
+  }
 
   private final PartialActivation activation;
   Attribute attribute;
@@ -42,12 +62,34 @@ final class PartialState {
     return unknown == null ? NONE : unknown;
   }
 
+  /**
+   * Carries a failed read at {@code path} (a missing root, map key, list index or message field)
+   * when a deeper unknown pattern overlaps it, so deep patterns with missing ancestors surface an
+   * {@link Unknown} for resolve-and-retry instead of a hard error. The carry is not yet an Unknown:
+   * later hops re-test their complete path and rethrow {@code error} once it leaves every pattern,
+   * so a missing ancestor never masks a disjoint sibling. A presence test is itself the final read
+   * and yields the Unknown directly. Without overlap, or when a resolution supplies (or has
+   * supplied) an ancestor of the path, the original failure is thrown.
+   */
+  @TruffleBoundary(transferToInterpreterOnException = false)
+  Object missing(Attribute path, CelException error, boolean presence) {
+    if (path != null && !resolved(path))
+      for (AttributePattern pattern : activation.patterns)
+        if (pattern.intersects(path))
+          return presence ? Unknown.of(path.toString()) : new Missing(error);
+    throw error;
+  }
+
+  private boolean resolved(Attribute path) {
+    for (Attribute candidate : activation.resolutions.keySet())
+      if (candidate.prefixOf(path)) return true;
+    return false;
+  }
+
   @TruffleBoundary
   Object consume(Object value) {
     Attribute path = attribute;
-    if (path == null || value instanceof Unknown) return value;
-    for (Attribute resolved : activation.resolutions.keySet())
-      if (resolved.prefixOf(path)) return value;
+    if (path == null || value instanceof Unknown || resolved(path)) return value;
     for (AttributePattern pattern : activation.patterns)
       if (pattern.intersects(path)) return Unknown.of(path.toString());
     return value;

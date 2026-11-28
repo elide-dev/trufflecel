@@ -9,7 +9,10 @@ invitation or an employer affiliation to participate.
 Read the [README](README.md), [Bazel guide](docs/BAZEL.md), and
 [code of conduct](CODE_OF_CONDUCT.md). Use the pinned Bazel and GraalVM versions
 from the repository. Local development does not require BuildBuddy credentials;
-use `--config=local` for local execution.
+use `--config=local` for local execution. If you have an organization BuildBuddy key
+(in `user.bazelrc` or `~/.bazelrc`; see the [Bazel guide](docs/BAZEL.md)), drop
+`--config=local` from the commands below so they run on RBE, except
+`//tools:coverage`, which reads the local coverage report.
 
 Open an [issue](https://github.com/elide-dev/trufflecel/issues) for a bug or to
 discuss a substantial API or architecture change. Small fixes can go straight

@@ -117,6 +117,8 @@ class ExprNode extends CelNode {
   }
 
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal boolean boundaryReads;
+  // Unchecked root reads resolve against container-qualified bindings; checked reads are exact.
+  @com.oracle.truffle.api.CompilerDirectives.CompilationFinal private boolean containerLookup;
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal private int localSlot = -1;
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal private boolean frameLocalReads;
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal private boolean countResult;
@@ -124,6 +126,12 @@ class ExprNode extends CelNode {
 
   ExprNode() {
     this(Kind.CONSTANT, "", null, 0);
+  }
+
+  // The checker plans names before any call target exists, so no compiled code has folded it.
+  @SuppressWarnings("TruffleCompilationFinalWrite")
+  void containerLookup(boolean enabled) {
+    containerLookup = enabled;
   }
 
   ExprNode sourceRange(int start, int end) {
@@ -661,7 +669,9 @@ class ExprNode extends CelNode {
                   ? (frameLocalReads
                       ? ctx.readStored(frame.getAuxiliarySlot(localSlot))
                       : ctx.getLocal(localSlot))
-                  : boundaryReads ? ctx.getRootBoundary(name) : ctx.getRoot(name),
+                  : boundaryReads
+                      ? ctx.getRootBoundary(name, containerLookup)
+                      : ctx.getRoot(name, containerLookup),
               frame);
       case SELECT -> select(frame, ctx, false);
       case INDEX -> {
@@ -690,7 +700,9 @@ class ExprNode extends CelNode {
                   && (Boolean.TRUE.equals(value) || a instanceof OptionalValue)
               ? OptionalValue.of(override)
               : override;
-        if (a == PartialState.MISSING) throw missingAttribute(parent);
+        // Only observed (partial) evaluation produces Missing; plain compiled code folds this out.
+        if (observe && a instanceof PartialState.Missing missing)
+          yield carry(ctx, path, missing.error(), b, false);
         if (a instanceof Unknown u) yield b instanceof Unknown v ? u.merge(v) : u;
         if (b instanceof Unknown u) yield u;
         if (error != null) throw error;
@@ -703,9 +715,11 @@ class ExprNode extends CelNode {
           Object result = Values.index(a, b);
           yield optional ? OptionalValue.of(result) : result;
         } catch (CelException e) {
-          if (optional
-              && (e.code() == CelException.Code.NO_SUCH_KEY || e.code() == CelException.Code.INDEX))
-            yield OptionalValue.none();
+          if (e.code() != CelException.Code.NO_SUCH_KEY && e.code() != CelException.Code.INDEX)
+            throw e;
+          if (optional) yield OptionalValue.none();
+          // A missing key or index under a deep unknown pattern is carried, not yet unknown.
+          if (observe) yield carry(ctx, path, e, null, false);
           throw e;
         }
       }
@@ -749,7 +763,8 @@ class ExprNode extends CelNode {
   private Object select(VirtualFrame frame, EvalContext ctx, boolean presence) {
     Object operand = children[0].execute(frame, ctx);
     Attribute parent = ctx.attribute();
-    Object override = ctx.attributeRead(ctx.qualify(parent, name), presence);
+    Attribute path = ctx.qualify(parent, name);
+    Object override = ctx.attributeRead(path, presence);
     if (presence) ctx.attribute(null);
     if (override != PartialState.NONE)
       return !presence
@@ -757,19 +772,34 @@ class ExprNode extends CelNode {
               && (Boolean.TRUE.equals(value) || operand instanceof OptionalValue)
           ? OptionalValue.of(override)
           : override;
-    if (operand == PartialState.MISSING) throw missingAttribute(parent);
+    // A missing ancestor overlapped some pattern; re-test this hop's complete path so that a
+    // disjoint sibling restores the ancestor's failure. Only observed evaluation produces Missing.
+    if (observe && operand instanceof PartialState.Missing missing)
+      return carry(ctx, path, missing.error(), null, presence);
     if (fieldRead != null && fieldRead.accepts(operand))
       return presence ? fieldRead.has(operand) : fieldRead.read(operand);
-    return selectValue(ctx, presence, operand);
+    return selectValue(ctx, presence, operand, path);
+  }
+
+  /**
+   * Carries or rethrows a failed read at this hop, located where it first occurred; see {@link
+   * PartialState#missing}. An unknown index key leaves no qualifiable path and propagates instead.
+   * Kept off the compiled fast path: it runs only for missing reads.
+   */
+  @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary(
+      transferToInterpreterOnException = false)
+  private Object carry(
+      EvalContext ctx, Attribute path, CelException error, Object key, boolean presence) {
+    if (key instanceof Unknown) return key;
+    return ctx.missing(path, located(error), presence);
+  }
+
+  private CelException located(CelException error) {
+    return error.at(errorOffset, canonicalId, errorLine, errorColumn, errorOffsetEncoding);
   }
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-  private static CelException missingAttribute(Attribute attribute) {
-    return Values.error(CelException.Code.UNDECLARED, "no value for attribute: " + attribute);
-  }
-
-  @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-  private Object selectValue(EvalContext ctx, boolean presence, Object operand) {
+  private Object selectValue(EvalContext ctx, boolean presence, Object operand, Attribute path) {
     if (operand instanceof Unknown) return operand;
     if (extensionSelect) {
       for (ObjectType type : ctx.environment.runtimeObjectTypes)
@@ -790,13 +820,20 @@ class ExprNode extends CelNode {
       boolean present = map.containsKey(name);
       if (presence) return present;
       if (lifted) return present ? OptionalValue.of(map.get(name)) : OptionalValue.none();
-      if (!present) throw Values.error(CelException.Code.NO_SUCH_KEY, "no such key: " + name);
+      if (!present)
+        return ctx.missing(
+            path,
+            located(Values.error(CelException.Code.NO_SUCH_KEY, "no such key: " + name)),
+            false);
       return map.get(name);
     }
     for (ObjectType type : ctx.environment.runtimeObjectTypes)
       if (type.accepts(operand)) {
         if (!type.fields().containsKey(name))
-          throw Values.error(CelException.Code.NO_SUCH_FIELD, "no such field: " + name);
+          return ctx.missing(
+              path,
+              located(Values.error(CelException.Code.NO_SUCH_FIELD, "no such field: " + name)),
+              presence);
         if (presence) return type.has(operand, name);
         if (lifted)
           return type.has(operand, name)
@@ -1109,7 +1146,7 @@ class ExprNode extends CelNode {
     }
     Object range = children[0].execute(frame, ctx);
     Attribute rangeAttribute = ctx.attribute();
-    if (range == PartialState.MISSING) return ctx.consume(range);
+    if (observe && range instanceof PartialState.Missing) return ctx.consume(range);
     if (range instanceof Unknown) return range;
     String[] variables = (String[]) value;
     if (name.equals("optMap") || name.equals("optFlatMap")) {
@@ -1130,7 +1167,7 @@ class ExprNode extends CelNode {
     boolean sorting = name.equals("sortBy");
     boolean mapping = name.equals("map") || name.startsWith("transform");
     boolean filtering = name.equals("filter");
-    var mapped = mapResult ? HostCollections.<Object>map() : null;
+    var mapped = mapResult ? HostCollections.numericKeyMap() : null;
     var sortKeys = sorting ? HostCollections.list() : null;
     long index = 0;
     var result =
@@ -1183,10 +1220,10 @@ class ExprNode extends CelNode {
               continue;
             }
           }
-          if (name.equals("transformMap")) HostCollections.put(mapped, key, predicate);
+          if (name.equals("transformMap")) mapped.put(key, predicate);
           else if (name.equals("transformMapEntry")) {
             if (!(predicate instanceof Map<?, ?> entries)) throw Values.overload(name);
-            HostCollections.mergeEntries(mapped, entries);
+            mapped.mergeEntries(entries, ctx);
           } else if (countResult) count++;
           else HostCollections.add(result, predicate);
           continue;
@@ -1218,7 +1255,7 @@ class ExprNode extends CelNode {
       case "all" -> true;
       case "exists" -> false;
       case "exists_one", "existsOne" -> count == 1;
-      case "transformMap", "transformMapEntry" -> HostCollections.freezeMap(mapped);
+      case "transformMap", "transformMapEntry" -> mapped.freeze();
       case "sortBy" -> {
         // The canonical expansion evaluates keys before dispatching the list-only sort overload.
         // Keep its key-error/unknown precedence for dynamic and unchecked receivers.
@@ -1267,7 +1304,7 @@ class ExprNode extends CelNode {
 
   @com.oracle.truffle.api.nodes.ExplodeLoop
   private Object map(VirtualFrame frame, EvalContext ctx) {
-    var map = HostCollections.<Object>map();
+    var map = HostCollections.numericKeyMap();
     Unknown unknown = null;
     CelException error = null;
     for (int i = 0; i < children.length; i += 2) {
@@ -1301,15 +1338,13 @@ class ExprNode extends CelNode {
         if (!o.present()) continue;
         v = o.value();
       }
-      if (!Values.validKey(k))
-        throw Values.error(CelException.Code.INVALID_ARGUMENT, "invalid map key");
-      if (Values.key(map, k) != null)
-        throw Values.error(CelException.Code.INVALID_ARGUMENT, "duplicate map key");
-      HostCollections.put(map, k, v);
+      // NumericKeyMap.putLiteral preserves map-literal error semantics ("invalid map key" /
+      // "duplicate map key") while detecting cross-type Long/UInt duplicates in O(1) per entry.
+      map.putLiteral(k, v);
     }
     if (unknown != null) return unknown;
     if (error != null) throw error;
-    return HostCollections.freezeMap(map);
+    return map.freeze();
   }
 
   @com.oracle.truffle.api.nodes.ExplodeLoop

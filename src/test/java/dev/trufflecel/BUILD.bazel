@@ -172,6 +172,8 @@ java_test(
     deps = [
         ":test_support",
         "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
         "@maven//:junit_junit",
         "@maven//:org_graalvm_polyglot_polyglot",
         "@maven//:org_graalvm_truffle_truffle_api",
@@ -210,6 +212,19 @@ java_test(
     name = "canonicalAst",
     srcs = ["CanonicalAstTest.java"],
     test_class = "dev.trufflecel.CanonicalAstTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "containerResolution",
+    srcs = ["ContainerResolutionTest.java"],
+    test_class = "dev.trufflecel.ContainerResolutionTest",
     deps = [
         ":test_support",
         "//:trufflecel",
@@ -309,6 +324,19 @@ java_test(
         "//:trufflecel",
         "//:trufflecel-protobuf",
         "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "hostOverloadAdapter",
+    srcs = ["HostOverloadAdapterTest.java"],
+    test_class = "dev.trufflecel.HostOverloadAdapterTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+        "@maven//:org_graalvm_polyglot_polyglot",
+        "@maven//:org_graalvm_truffle_truffle_api",
     ],
 )
 
@@ -682,6 +710,75 @@ java_test(
         "//:trufflecel",
         "//:trufflecel-protobuf",
         "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "getOverloadRepro",
+    srcs = ["GetOverloadReproTest.java"],
+    test_class = "dev.trufflecel.GetOverloadReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "deepPatternRepro",
+    srcs = ["DeepPatternReproTest.java"],
+    test_class = "dev.trufflecel.DeepPatternReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "hostDivideByZeroRepro",
+    srcs = ["HostDivideByZeroReproTest.java"],
+    test_class = "dev.trufflecel.HostDivideByZeroReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "foreignEqualBug",
+    srcs = ["ForeignEqualBugTest.java"],
+    test_class = "dev.trufflecel.ForeignEqualBugTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "quotedFoldRepro",
+    srcs = ["QuotedFoldReproTest.java"],
+    test_class = "dev.trufflecel.QuotedFoldReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "numericKeyDoSRegression",
+    srcs = ["NumericKeyDoSRegressionTest.java"],
+    test_class = "dev.trufflecel.NumericKeyDoSRegressionTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
         "@maven//:junit_junit",
     ],
 )

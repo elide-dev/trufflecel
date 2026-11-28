@@ -212,14 +212,7 @@ public final class CelLanguage extends TruffleLanguage<CelLanguage.Scope> {
     @CompilerDirectives.TruffleBoundary
     void writeMember(String name, Object value) throws UnsupportedTypeException {
       try {
-        Object toUnwrap = value;
-        try {
-          Object hostObject = env.asHostObject(value);
-          if (hostObject instanceof byte[] b) toUnwrap = b;
-        } catch (ClassCastException e) {
-          // Not a host object; unwrap the original value.
-        }
-        values.put(name, GuestValue.unwrap(toUnwrap, 0));
+        values.put(name, GuestValue.unwrap(value, env));
       } catch (InteropException | CelException e) {
         throw UnsupportedTypeException.create(new Object[] {value}, e.getMessage());
       }
