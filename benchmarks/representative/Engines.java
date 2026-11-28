@@ -128,7 +128,7 @@ final class Engines implements AutoCloseable {
     }
   }
 
-  private Environment environmentForMode(Environment.Builder builder) {
+  private static Environment environmentForMode(Environment.Builder builder) {
     if (Boolean.getBoolean("trufflecel.benchmark.regexOnly")) builder.truffleRegexOnly(100000);
     return builder.build();
   }
@@ -164,9 +164,12 @@ final class Engines implements AutoCloseable {
         if ((prepared instanceof ImmutableMap) != immutable
             || prepared.size() != 69
             || !prepared.equals(original)) throw new AssertionError("Changed prepared bindings");
-        for (var entry : original.entrySet())
-          if (prepared.get(entry.getKey()) != entry.getValue())
-            throw new AssertionError("Prepared input changed a bound value");
+        for (var entry : original.entrySet()) {
+          // ImmutableMap.copyOf must retain the caller's value instances, not equal copies.
+          @SuppressWarnings("ReferenceEquality")
+          boolean retained = prepared.get(entry.getKey()) == entry.getValue();
+          if (!retained) throw new AssertionError("Prepared input changed a bound value");
+        }
         inputs[i] = prepared;
       }
       return i -> program.eval(inputs[i & 3]);
@@ -222,6 +225,7 @@ final class Engines implements AutoCloseable {
     return environment != null && environment.regexParserTreeLimit != 0;
   }
 
+  @Override
   public void close() {
     if (context != null) {
       context.leave();

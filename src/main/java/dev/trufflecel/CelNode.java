@@ -32,12 +32,12 @@ abstract class CelNode extends Node implements InstrumentableNode {
   }
 
   @ExportMessage
-  boolean hasScope(Frame frame) {
+  boolean hasScope(@Nullable Frame frame) {
     return frame != null;
   }
 
   @ExportMessage
-  Object getScope(Frame frame, boolean nodeEnter) throws UnsupportedMessageException {
+  Object getScope(@Nullable Frame frame, boolean nodeEnter) throws UnsupportedMessageException {
     if (frame == null) throw UnsupportedMessageException.create();
     return new DebugScope(((EvalContext) frame.getArguments()[0]).visibleBindings());
   }

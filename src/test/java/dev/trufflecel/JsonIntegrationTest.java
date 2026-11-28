@@ -23,13 +23,15 @@ public class JsonIntegrationTest {
     assertEquals(1L, JsonValues.from(1L));
     assertThrows(CelException.class, () -> JsonValues.from(Double.NaN));
     assertThrows(CelException.class, () -> JsonValues.from(Float.POSITIVE_INFINITY));
-    assertThrows(
-        CelException.class,
-        () -> JsonValues.from(new java.util.concurrent.atomic.AtomicInteger(1)));
+    var atomic = new java.util.concurrent.atomic.AtomicInteger(1);
+    assertThrows(CelException.class, () -> JsonValues.from(atomic));
     assertEquals(CelNull.INSTANCE, JsonValues.from(null));
-    assertThrows(CelException.class, () -> JsonValues.from(BigInteger.ONE.shiftLeft(64)));
-    assertThrows(CelException.class, () -> JsonValues.from(new BigDecimal("1e999")));
-    assertThrows(CelException.class, () -> JsonValues.from(new Object()));
+    var tooLargeInteger = BigInteger.ONE.shiftLeft(64);
+    assertThrows(CelException.class, () -> JsonValues.from(tooLargeInteger));
+    var tooLargeDecimal = new BigDecimal("1e999");
+    assertThrows(CelException.class, () -> JsonValues.from(tooLargeDecimal));
+    var opaque = new Object();
+    assertThrows(CelException.class, () -> JsonValues.from(opaque));
     JSONArray cycle = new JSONArray();
     cycle.put(cycle);
     assertThrows(CelException.class, () -> JsonValues.from(cycle));

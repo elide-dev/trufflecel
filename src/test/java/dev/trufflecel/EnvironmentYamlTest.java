@@ -45,22 +45,15 @@ public class EnvironmentYamlTest {
     assertTrue(restored.commonSubexpressions);
     assertFalse(
         EnvironmentYaml.read(EnvironmentYaml.write(Cel.newBuilder().macros(false).build())).macros);
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> EnvironmentYaml.write(Cel.newBuilder().validator(context -> List.of()).build()));
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            EnvironmentYaml.write(
-                Cel.newBuilder()
-                    .macro(Macro.global("m", 0, (c, t, a) -> Ast.Node.literal(true)))
-                    .build()));
-    for (String value : List.of("-1", "false", "'large'"))
-      assertThrows(
-          IllegalArgumentException.class,
-          () ->
-              EnvironmentYaml.read(
-                  "limits: [{name: trufflecel.evaluation_budget, value: " + value + "}]"));
+    var validated = Cel.newBuilder().validator(context -> List.of()).build();
+    assertThrows(IllegalArgumentException.class, () -> EnvironmentYaml.write(validated));
+    var customMacro =
+        Cel.newBuilder().macro(Macro.global("m", 0, (c, t, a) -> Ast.Node.literal(true))).build();
+    assertThrows(IllegalArgumentException.class, () -> EnvironmentYaml.write(customMacro));
+    for (String value : List.of("-1", "false", "'large'")) {
+      String badBudget = "limits: [{name: trufflecel.evaluation_budget, value: " + value + "}]";
+      assertThrows(IllegalArgumentException.class, () -> EnvironmentYaml.read(badBudget));
+    }
     assertThrows(
         IllegalArgumentException.class,
         () -> EnvironmentYaml.read("context_variable: {type_name: absent.Message}"));
@@ -77,12 +70,8 @@ public class EnvironmentYamlTest {
       String yaml = EnvironmentYaml.write(Cel.newBuilder().evaluationBudget(budget).build());
       assertEquals(budget, EnvironmentYaml.read(yaml).budget);
     }
-    CelException limit =
-        assertThrows(
-            CelException.class,
-            () ->
-                EnvironmentYaml.write(
-                    Cel.newBuilder().variable("a".repeat(600000), CelType.INT).build()));
+    var hugeName = Cel.newBuilder().variable("a".repeat(600000), CelType.INT).build();
+    CelException limit = assertThrows(CelException.class, () -> EnvironmentYaml.write(hugeName));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, limit.code());
   }
 
@@ -152,17 +141,15 @@ public class EnvironmentYamlTest {
             .function("first_generic", values -> ((List<?>) values.getFirst()).getFirst())
             .build();
     assertEquals(8L, env.compile("twice([4].first())").evaluate(Map.of(), options));
-    assertThrows(CelException.class, () -> env.compile("twice(4)").evaluate(Map.of()));
+    var withoutImplementation = env.compile("twice(4)");
+    Map<String, Object> noBindings = Map.of();
+    assertThrows(CelException.class, () -> withoutImplementation.evaluate(noBindings));
     var restored = EnvironmentYaml.read(EnvironmentYaml.write(env));
     assertEquals(8L, restored.compile("twice([4].first())").evaluate(Map.of(), options));
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            EnvironmentYaml.write(
-                Cel.newBuilder().function("f", List.of(), CelType.INT, args -> 1L).build()));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> EnvironmentYaml.write(Cel.newBuilder().constant("x", 1).build()));
+    var hostFunction = Cel.newBuilder().function("f", List.of(), CelType.INT, args -> 1L).build();
+    assertThrows(IllegalArgumentException.class, () -> EnvironmentYaml.write(hostFunction));
+    var withConstant = Cel.newBuilder().constant("x", 1).build();
+    assertThrows(IllegalArgumentException.class, () -> EnvironmentYaml.write(withConstant));
   }
 
   @Test
@@ -287,9 +274,13 @@ public class EnvironmentYamlTest {
     assertEquals(CelType.BOOL, env.compile("1 + 2").resultType());
     assertEquals(CelType.INT, env.compile("!true").resultType());
     assertEquals(CelType.STRING, env.compile("1 in [1]").resultType());
-    assertThrows(CelException.class, () -> env.compile("1 + 2").evaluate(Map.of()));
-    assertThrows(CelException.class, () -> env.compile("!true").evaluate(Map.of()));
-    assertThrows(CelException.class, () -> env.compile("1 in [1]").evaluate(Map.of()));
+    Map<String, Object> noBindings = Map.of();
+    var plus = env.compile("1 + 2");
+    assertThrows(CelException.class, () -> plus.evaluate(noBindings));
+    var not = env.compile("!true");
+    assertThrows(CelException.class, () -> not.evaluate(noBindings));
+    var in = env.compile("1 in [1]");
+    assertThrows(CelException.class, () -> in.evaluate(noBindings));
     var options =
         EvaluationOptions.newBuilder()
             .function("custom_plus", values -> true)
@@ -338,26 +329,32 @@ public class EnvironmentYamlTest {
   public void contextFieldsHaveDistinctValidatedDeclarations() {
     ObjectType record =
         new ObjectType() {
+          @Override
           public String name() {
             return "example.Context";
           }
 
+          @Override
           public Map<String, CelType> fields() {
             return Map.of("value", CelType.INT);
           }
 
+          @Override
           public Object construct(Map<String, Object> fields) {
             return fields;
           }
 
+          @Override
           public Object get(Object value, String field) {
             return ((Map<?, ?>) value).get(field);
           }
 
+          @Override
           public boolean has(Object value, String field) {
             return ((Map<?, ?>) value).containsKey(field);
           }
 
+          @Override
           public boolean accepts(Object value) {
             return value instanceof Map<?, ?>;
           }
@@ -366,11 +363,10 @@ public class EnvironmentYamlTest {
         "context_variable: {type_name: example.Context}\nvariables: [{name: extra, type: int, description: independent}]";
     var env = EnvironmentYaml.read(yaml, Cel.newBuilder().objectType(record));
     assertEquals(3L, env.compile("value + extra").evaluate(Map.of("value", 1, "extra", 2)));
+    String shadowing = yaml.replace("name: extra", "name: value");
+    var shadowingBuilder = Cel.newBuilder().objectType(record);
     assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            EnvironmentYaml.read(
-                yaml.replace("name: extra", "name: value"), Cel.newBuilder().objectType(record)));
+        IllegalArgumentException.class, () -> EnvironmentYaml.read(shadowing, shadowingBuilder));
   }
 
   @Test
@@ -427,22 +423,21 @@ public class EnvironmentYamlTest {
             "map<string,int,int>",
             "list<int>>"))
       assertThrows(type, IllegalArgumentException.class, () -> TypeSyntax.parse(type));
-    assertThrows(IllegalArgumentException.class, () -> TypeSyntax.parse("x".repeat(4097)));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> TypeSyntax.parse("list<".repeat(66) + "int" + ">".repeat(66)));
+    String longName = "x".repeat(4097);
+    assertThrows(IllegalArgumentException.class, () -> TypeSyntax.parse(longName));
+    String deepSource = "list<".repeat(66) + "int" + ">".repeat(66);
+    assertThrows(IllegalArgumentException.class, () -> TypeSyntax.parse(deepSource));
     CelType type = CelType.INT;
     for (int i = 0; i < 66; i++) type = CelType.list(type);
     CelType deep = type;
     assertThrows(IllegalArgumentException.class, () -> TypeSyntax.format(deep));
-    assertThrows(
-        IllegalArgumentException.class, () -> TypeSyntax.format(CelType.of("x".repeat(4097))));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> TypeSyntax.format(new CelType("Box", Collections.nCopies(2000, CelType.INT))));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> TypeSyntax.format(new CelType("list", List.of(CelType.INT, CelType.INT))));
-    assertThrows(IllegalArgumentException.class, () -> EnvironmentYaml.read(" ".repeat(1_000_001)));
+    CelType longType = CelType.of(longName);
+    assertThrows(IllegalArgumentException.class, () -> TypeSyntax.format(longType));
+    CelType wide = new CelType("Box", Collections.nCopies(2000, CelType.INT));
+    assertThrows(IllegalArgumentException.class, () -> TypeSyntax.format(wide));
+    CelType malformedList = new CelType("list", List.of(CelType.INT, CelType.INT));
+    assertThrows(IllegalArgumentException.class, () -> TypeSyntax.format(malformedList));
+    String oversized = " ".repeat(1_000_001);
+    assertThrows(IllegalArgumentException.class, () -> EnvironmentYaml.read(oversized));
   }
 }

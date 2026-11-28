@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /** A reusable listener view; the listener is called synchronously on each evaluation thread. */
 public final class TracedProgram {
@@ -12,19 +13,19 @@ public final class TracedProgram {
     this.listener = listener;
   }
 
-  public Object evaluate() {
+  public @Nullable Object evaluate() {
     return evaluate(Map.of());
   }
 
-  public Object evaluate(Map<String, ?> bindings) {
+  public @Nullable Object evaluate(Map<String, ?> bindings) {
     return evaluate(bindings, EvaluationOptions.newBuilder().build());
   }
 
-  public Object evaluate(Map<String, ?> bindings, EvaluationOptions options) {
+  public @Nullable Object evaluate(Map<String, ?> bindings, EvaluationOptions options) {
     return program.evaluate(bindings, options.withTrace(listener));
   }
 
-  public Object evaluate(Activation activation) {
+  public @Nullable Object evaluate(Activation activation) {
     return program.evaluate(activation, EvaluationOptions.newBuilder().trace(listener).build());
   }
 

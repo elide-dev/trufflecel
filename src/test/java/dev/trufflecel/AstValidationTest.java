@@ -49,10 +49,10 @@ public final class AstValidationTest {
       Ast.Node malformed = node(Ast.Kind.COMPREHENSION, names, ONE, ONE, ONE, ONE, ONE);
       assertThrows(IllegalArgumentException.class, () -> Ast.of(malformed));
     }
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Ast.of(node(Ast.Kind.COMPREHENSION, List.of("a", "b", ""))));
-    assertThrows(IllegalArgumentException.class, () -> Ast.Node.literal(Map.of("a", 1)));
+    Ast.Node childless = node(Ast.Kind.COMPREHENSION, List.of("a", "b", ""));
+    assertThrows(IllegalArgumentException.class, () -> Ast.of(childless));
+    Map<String, Integer> aggregate = Map.of("a", 1);
+    assertThrows(IllegalArgumentException.class, () -> Ast.Node.literal(aggregate));
     Ast.Node optional = ONE.optional(true);
     assertTrue(optional.optionalEntry());
     assertEquals("[?1]", Ast.of(Ast.Node.list(optional)).unparse());
@@ -62,12 +62,9 @@ public final class AstValidationTest {
     Ast.Editor editor = Ast.of(ONE).editor();
     assertThrows(CelException.class, () -> editor.transform(n -> excessive));
     assertEquals(1L, editor.freeze().root().value());
-    assertThrows(
-        CelException.class,
-        () ->
-            Ast.of(
-                new Ast.Node(
-                    0, Ast.Kind.CONSTANT, "", 1L, List.of(), false, -1, false, excessive)));
+    Ast.Node excessiveMacroCall =
+        new Ast.Node(0, Ast.Kind.CONSTANT, "", 1L, List.of(), false, -1, false, excessive);
+    assertThrows(CelException.class, () -> Ast.of(excessiveMacroCall));
   }
 
   @Test
@@ -156,8 +153,9 @@ public final class AstValidationTest {
       Ast tree = Ast.parse(env, source);
       assertEquals(source, env.compile(source).evaluate(), tree.compile(env).evaluate());
     }
-    assertThrows(
-        IllegalArgumentException.class, () -> Cel.newBuilder().standardMacros(Set.of("bind")));
+    Environment.Builder builder = Cel.newBuilder();
+    Set<String> bind = Set.of("bind");
+    assertThrows(IllegalArgumentException.class, () -> builder.standardMacros(bind));
   }
 
   @Test
@@ -166,10 +164,10 @@ public final class AstValidationTest {
       Ast ast = Ast.of(Ast.Node.select(Ast.Node.map(Ast.Node.literal(field), ONE), field, false));
       assertEquals(1L, Cel.compile(ast.unparse()).evaluate());
     }
-    for (String field : List.of("", "`", "\\", "\n", "\r"))
-      assertThrows(
-          IllegalArgumentException.class,
-          () -> Ast.of(Ast.Node.select(ONE, field, false)).unparse());
+    for (String field : List.of("", "`", "\\", "\n", "\r")) {
+      Ast select = Ast.of(Ast.Node.select(ONE, field, false));
+      assertThrows(IllegalArgumentException.class, select::unparse);
+    }
     for (String name :
         List.of(
             "@internal",
@@ -180,10 +178,13 @@ public final class AstValidationTest {
             "$iter:-1:2",
             "$iter:+1:2",
             "$iter:2147483648:2",
+            "$iter:1:2:",
+            "$iter:1:2::",
             ".null",
-            "a..b"))
-      assertThrows(
-          IllegalArgumentException.class, () -> Ast.of(Ast.Node.identifier(name)).unparse());
+            "a..b")) {
+      Ast identifier = Ast.of(Ast.Node.identifier(name));
+      assertThrows(IllegalArgumentException.class, identifier::unparse);
+    }
     assertEquals(".a.b", Ast.of(Ast.Node.identifier(".a.b")).unparse());
     assertEquals("cel.iterVar(1, 2)", Ast.of(Ast.Node.identifier("$iter:1:2")).unparse());
     assertEquals(
@@ -208,18 +209,17 @@ public final class AstValidationTest {
                     Map.of("value", Ast.Node.call("optional.of", ONE).optional(true))))
             .unparse());
     assertEquals("(1)[0]", Ast.of(Ast.Node.index(ONE, Ast.Node.literal(0), false)).unparse());
-    assertThrows(IllegalArgumentException.class, () -> Ast.of(Ast.Node.call("+", ONE)).unparse());
-    assertThrows(IllegalArgumentException.class, () -> Ast.of(Ast.Node.call("!")).unparse());
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Ast.of(Ast.Node.object("bad type", Map.of())).unparse());
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            Ast.of(
-                    new Ast.Node(
-                        0, Ast.Kind.SELECT, "bad type", false, List.of(ONE), false, -1, true, null))
-                .unparse());
+    Ast unaryPlus = Ast.of(Ast.Node.call("+", ONE));
+    assertThrows(IllegalArgumentException.class, unaryPlus::unparse);
+    Ast nullaryNot = Ast.of(Ast.Node.call("!"));
+    assertThrows(IllegalArgumentException.class, nullaryNot::unparse);
+    Ast badObject = Ast.of(Ast.Node.object("bad type", Map.of()));
+    assertThrows(IllegalArgumentException.class, badObject::unparse);
+    Ast badExtension =
+        Ast.of(
+            new Ast.Node(
+                0, Ast.Kind.SELECT, "bad type", false, List.of(ONE), false, -1, true, null));
+    assertThrows(IllegalArgumentException.class, badExtension::unparse);
     Ast parameterized = Ast.of(Ast.Node.literal(CelType.list(CelType.INT)));
     assertEquals(
         CelType.list(CelType.INT), parameterized.compile(Cel.newBuilder().build()).evaluate());

@@ -5,6 +5,7 @@ import static dev.trufflecel.CanonicalAst.*;
 
 import com.google.protobuf.*;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.Test;
 
 public final class CanonicalAstTest {
@@ -114,9 +115,8 @@ public final class CanonicalAstTest {
             0,
             new ExprNode(ExprNode.Kind.LIST, "", null, 0),
             ExprNode.constant(true, 0));
-    var error =
-        assertThrows(
-            IllegalArgumentException.class, () -> new CanonicalAst.Writer().expression(node));
+    var writer = new CanonicalAst.Writer();
+    var error = assertThrows(IllegalArgumentException.class, () -> writer.expression(node));
     assertEquals("Unsupported macro: unsupported", error.getMessage());
   }
 
@@ -197,15 +197,15 @@ public final class CanonicalAstTest {
     }
     Environment env = Cel.newBuilder().build();
     assertThrows(IllegalArgumentException.class, () -> prototype("missing"));
-    assertThrows(
-        CelException.class, () -> decode("cel.expr.ParsedExpr", new Bytes(new byte[] {-1})));
-    assertThrows(IllegalArgumentException.class, () -> program(env, prototype("cel.expr.Expr")));
-    assertThrows(
-        IllegalArgumentException.class, () -> CanonicalAst.check(env, prototype("cel.expr.Expr")));
-    assertThrows(
-        IllegalArgumentException.class, () -> program(env, prototype("cel.expr.ParsedExpr")));
-    assertThrows(
-        IllegalArgumentException.class, () -> CanonicalAst.type(prototype("cel.expr.Type")));
+    Bytes truncated = new Bytes(new byte[] {-1});
+    assertThrows(CelException.class, () -> decode("cel.expr.ParsedExpr", truncated));
+    Message emptyExpr = prototype("cel.expr.Expr");
+    assertThrows(IllegalArgumentException.class, () -> program(env, emptyExpr));
+    assertThrows(IllegalArgumentException.class, () -> CanonicalAst.check(env, emptyExpr));
+    Message emptyParsed = prototype("cel.expr.ParsedExpr");
+    assertThrows(IllegalArgumentException.class, () -> program(env, emptyParsed));
+    Message emptyType = prototype("cel.expr.Type");
+    assertThrows(IllegalArgumentException.class, () -> CanonicalAst.type(emptyType));
   }
 
   @Test
@@ -226,10 +226,10 @@ public final class CanonicalAstTest {
             .code());
   }
 
-  private static long id = 1000;
+  private static final AtomicLong NEXT_ID = new AtomicLong(1000);
 
   private static Message expr(String kind, Message value) {
-    return message("cel.expr.Expr", "id", id++, kind, value);
+    return message("cel.expr.Expr", "id", NEXT_ID.getAndIncrement(), kind, value);
   }
 
   private static Message lit(Object value) {
@@ -253,9 +253,9 @@ public final class CanonicalAstTest {
   }
 
   private static void invalid(Message expr) {
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> program(Cel.newBuilder().inferVariables(true).build(), ast(expr)));
+    Environment env = Cel.newBuilder().inferVariables(true).build();
+    Message parsed = ast(expr);
+    assertThrows(IllegalArgumentException.class, () -> program(env, parsed));
   }
 
   private static Message loop(Message range, Message condition) {
@@ -321,7 +321,7 @@ public final class CanonicalAstTest {
                     message(
                         "cel.expr.Expr.CreateStruct.Entry",
                         "id",
-                        id++,
+                        NEXT_ID.getAndIncrement(),
                         "field_key",
                         "a",
                         "value",
@@ -338,7 +338,7 @@ public final class CanonicalAstTest {
                     message(
                         "cel.expr.Expr.CreateStruct.Entry",
                         "id",
-                        id++,
+                        NEXT_ID.getAndIncrement(),
                         "map_key",
                         lit("a"),
                         "value",
@@ -374,26 +374,27 @@ public final class CanonicalAstTest {
             lit("a"),
             expr("ident_expr", message("cel.expr.Expr.Ident", "name", "x"))))
       invalid(call("cel.index", index));
-    for (String field : List.of("primitive", "well_known"))
-      assertThrows(
-          IllegalArgumentException.class,
-          () ->
-              CanonicalAst.type(
-                  message(
-                      "cel.expr.Type",
-                      field,
-                      field.equals("primitive")
-                          ? "PRIMITIVE_TYPE_UNSPECIFIED"
-                          : "WELL_KNOWN_TYPE_UNSPECIFIED")));
+    for (String field : List.of("primitive", "well_known")) {
+      Message unspecified =
+          message(
+              "cel.expr.Type",
+              field,
+              field.equals("primitive")
+                  ? "PRIMITIVE_TYPE_UNSPECIFIED"
+                  : "WELL_KNOWN_TYPE_UNSPECIFIED");
+      assertThrows(IllegalArgumentException.class, () -> CanonicalAst.type(unspecified));
+    }
     Environment tiny = Cel.newBuilder().maxSourceLength(1).build();
     assertThrows(CelException.class, () -> CanonicalAst.parse(tiny, "12"));
     Message tree = ast(call("_+_", lit(1L), lit(2L)));
     assertThrows(CelException.class, () -> program(tiny, tree));
-    assertThrows(CelException.class, () -> program(Cel.newBuilder().maxDepth(1).build(), tree));
+    Environment shallow = Cel.newBuilder().maxDepth(1).build();
+    assertThrows(CelException.class, () -> program(shallow, tree));
     Bytes large = new Bytes(new byte[8 * 1024 * 1024 + 1]);
     assertThrows(CelException.class, () -> decode("cel.expr.ParsedExpr", large));
     Message huge = ast(lit("x".repeat(8 * 1024 * 1024)));
-    assertThrows(CelException.class, () -> program(Cel.newBuilder().build(), huge));
+    Environment defaults = Cel.newBuilder().build();
+    assertThrows(CelException.class, () -> program(defaults, huge));
   }
 
   @Test
@@ -472,15 +473,19 @@ public final class CanonicalAstTest {
     Message dynamic = loop(range, expr("ident_expr", message("cel.expr.Expr.Ident", "name", "x")));
     assertEquals(
         Unknown.of("x"), program(env, ast(dynamic)).evaluate(Map.of("x", Unknown.of("x"))));
-    assertThrows(CelException.class, () -> program(env, ast(dynamic)).evaluate(Map.of("x", 1L)));
+    Program dynamicProgram = program(env, ast(dynamic));
+    Map<String, Object> notBoolean = Map.of("x", 1L);
+    assertThrows(CelException.class, () -> dynamicProgram.evaluate(notBoolean));
     Message badRange = ast(loop(lit(1L), lit(true)));
     assertThrows(CelException.class, () -> CanonicalAst.check(env, badRange));
-    assertThrows(CelException.class, () -> program(env, badRange).evaluate());
+    Program badRangeProgram = program(env, badRange);
+    assertThrows(CelException.class, badRangeProgram::evaluate);
     Message badHelper = ast(call("@not_strictly_false", lit(1L), lit(2L)));
     assertThrows(CelException.class, () -> CanonicalAst.check(env, badHelper));
-    for (String source : List.of("[0,1].all(v, 1/v > 0)", "[0,1].exists(v, 1/v < 0)"))
-      assertThrows(
-          CelException.class, () -> program(env, CanonicalAst.parse(env, source)).evaluate());
+    for (String source : List.of("[0,1].all(v, 1/v > 0)", "[0,1].exists(v, 1/v < 0)")) {
+      Program loopProgram = program(env, CanonicalAst.parse(env, source));
+      assertThrows(CelException.class, loopProgram::evaluate);
+    }
     Message helper = ast(call("@not_strictly_false", call("_+_", lit(1L), lit(2L))));
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
@@ -523,11 +528,10 @@ public final class CanonicalAstTest {
       assertEquals(value, program(env, checked).evaluate());
     }
     Environment env = Cel.newBuilder().constant("v", new Object()).build();
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> CanonicalAst.check(env, CanonicalAst.parse(env, "v")));
-    assertThrows(
-        CelException.class, () -> CanonicalAst.parse(Cel.newBuilder().build(), "has(xs[0])"));
+    Message opaqueConstant = CanonicalAst.parse(env, "v");
+    assertThrows(IllegalArgumentException.class, () -> CanonicalAst.check(env, opaqueConstant));
+    Environment undeclared = Cel.newBuilder().build();
+    assertThrows(CelException.class, () -> CanonicalAst.parse(undeclared, "has(xs[0])"));
     Environment dynamic = Cel.newBuilder().inferVariables(true).build();
     Message ast = CanonicalAst.parse(dynamic, "xs.all(v, true)");
     assertEquals(Unknown.of("xs"), program(dynamic, ast).evaluate(Map.of("xs", Unknown.of("xs"))));
@@ -546,11 +550,10 @@ public final class CanonicalAstTest {
             List.of(CelType.map(CelType.INT, CelType.INT), CelType.INT)))
       assertThrows(
           CelException.class, () -> ExtensionFunctions.check("cel.@mapInsert", types, true, 0));
+    Object[] mismatchedKeys = {List.of(1L), List.of()};
     assertThrows(
         CelException.class,
-        () ->
-            ExtensionFunctions.apply(
-                "@sortByAssociatedKeys", new Object[] {List.of(1L), List.of()}, context));
+        () -> ExtensionFunctions.apply("@sortByAssociatedKeys", mismatchedKeys, context));
   }
 
   @Test
@@ -600,8 +603,9 @@ public final class CanonicalAstTest {
                         (Long) field(select, "id"), message("cel.expr.Reference", "name", "ns.x"))))
             .evaluate(Map.of("ns.x", 42L)));
     Message longTree = ast(call("_+_", call("_+_", lit(1L), lit(2L)), lit(3L)));
-    assertThrows(CelException.class, () -> program(Cel.newBuilder().maxDepth(1).build(), longTree));
-    long entryId = id++;
+    Environment shallow = Cel.newBuilder().maxDepth(1).build();
+    assertThrows(CelException.class, () -> program(shallow, longTree));
+    long entryId = NEXT_ID.getAndIncrement();
     Message entry1 =
         message(
             "cel.expr.Expr.CreateStruct.Entry",
@@ -633,9 +637,8 @@ public final class CanonicalAstTest {
                     "positions"))
             .size());
     var qualified = Cel.newBuilder().variable("a.b", CelType.INT).build();
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> CanonicalAst.check(qualified, CanonicalAst.parse(qualified, "has(a.b)")));
+    Message qualifiedHas = CanonicalAst.parse(qualified, "has(a.b)");
+    assertThrows(IllegalArgumentException.class, () -> CanonicalAst.check(qualified, qualifiedHas));
   }
 
   @Test

@@ -80,6 +80,10 @@ jobs:
         with:
           name: trufflecheck
           path: build/reports/trufflecheck*
+      - name: Enforce the profile on production code
+        # src/main has no findings: Error Prone, NullAway and trufflecheck errors there fail the job. It runs last so
+        # a failing gate still leaves the report, SARIF upload and artifact above in place.
+        run: bazel build --config=trufflecheck //src/main/...
       - name: Remove credentials
         if: always()
         run: rm -f user.bazelrc

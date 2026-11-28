@@ -65,7 +65,8 @@ public class BoundaryTest {
     assertEquals(1, Functions.compare(1L, Double.NEGATIVE_INFINITY));
     assertEquals(-1, Functions.compare(1L, Double.POSITIVE_INFINITY));
     assertThrows(CelException.class, () -> Functions.compare(1L, "1"));
-    assertThrows(CelException.class, () -> Functions.compare(new Bytes(new byte[0]), 1L));
+    Bytes emptyBytes = new Bytes(new byte[0]);
+    assertThrows(CelException.class, () -> Functions.compare(emptyBytes, 1L));
     assertThrows(CelException.class, () -> Functions.compare(Instant.EPOCH, 1L));
     assertThrows(CelException.class, () -> Functions.compare(Duration.ZERO, 1L));
     assertEquals(Duration.ZERO, call("duration", "0"));
@@ -219,11 +220,11 @@ public class BoundaryTest {
                         new Object[] {Collections.nCopies(1_000_001, 1L)},
                         new EvalContext(generous, Map.of())))
             .code());
+    Object[] missingArguments = {"x"};
+    EvalContext missingContext = new EvalContext(env, Map.of());
     assertThrows(
         CelException.class,
-        () ->
-            ExtensionFunctions.apply(
-                "missing", new Object[] {"x"}, new EvalContext(env, Map.of())));
+        () -> ExtensionFunctions.apply("missing", missingArguments, missingContext));
     assertEquals("0", Cel.compile("'%b'.format([false])").evaluate());
     assertEquals("1e+20", Cel.compile("'%.0e'.format([1e20])").evaluate());
     assertEquals("x", Cel.compile("s.trim()").evaluate(Map.of("s", "\t\r\n x \t")));
@@ -299,9 +300,12 @@ public class BoundaryTest {
             new Object[] {"-", Instant.EPOCH, 1L},
             new Object[] {"-", Duration.ZERO, 1L},
             new Object[] {"matches", "a", 1L},
-            new Object[] {"getHours", Instant.EPOCH, 1L}))
-      assertThrows(
-          CelException.class, () -> call((String) arguments[0], arguments[1], arguments[2]));
+            new Object[] {"getHours", Instant.EPOCH, 1L})) {
+      String name = (String) arguments[0];
+      Object left = arguments[1];
+      Object right = arguments[2];
+      assertThrows(CelException.class, () -> call(name, left, right));
+    }
     var custom =
         Cel.newBuilder()
             .function(
@@ -322,11 +326,10 @@ public class BoundaryTest {
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
         assertThrows(CelException.class, () -> Values.in(many)).code());
-    assertThrows(
-        CelException.class,
-        () ->
-            HostCollections.numericKeyMap()
-                .mergeEntries(Map.of(1.5, 1L), new EvalContext(env, Map.of())));
+    var numericKeys = HostCollections.numericKeyMap();
+    Map<Double, Long> fractionalKey = Map.of(1.5, 1L);
+    EvalContext mergeContext = new EvalContext(env, Map.of());
+    assertThrows(CelException.class, () -> numericKeys.mergeEntries(fractionalKey, mergeContext));
     assertEquals(
         false,
         NetworkValue.apply(
@@ -336,13 +339,14 @@ public class BoundaryTest {
 
   @Test
   public void unknownMathNamesFailWithoutHostDispatch() {
+    Object[] mathArguments = {1.0};
+    EvalContext mathContext = new EvalContext(env, Map.of());
     assertThrows(
         CelException.class,
-        () ->
-            ExtensionFunctions.apply(
-                "math.missing", new Object[] {1.0}, new EvalContext(env, Map.of())));
+        () -> ExtensionFunctions.apply("math.missing", mathArguments, mathContext));
     assertEquals("0.000000", Cel.compile("'%f'.format([0.0])").evaluate());
-    assertThrows(CelException.class, () -> Cel.compile("'%.123'.format([1.0])").evaluate());
+    Program missingVerb = Cel.compile("'%.123'.format([1.0])");
+    assertThrows(CelException.class, missingVerb::evaluate);
     for (String text : List.of("\b", "\u000e", "\u200b"))
       assertEquals(text, Cel.compile("x.trim()").evaluate(Map.of("x", text)));
   }
@@ -351,26 +355,32 @@ public class BoundaryTest {
   public void inferredConstantsAndEmptyObjectPresence() {
     ObjectType type =
         new ObjectType() {
+          @Override
           public String name() {
             return "Record";
           }
 
+          @Override
           public Map<String, CelType> fields() {
             return Map.of("value", CelType.INT);
           }
 
+          @Override
           public Object construct(Map<String, Object> fields) {
             return fields;
           }
 
+          @Override
           public Object get(Object value, String name) {
             return ((Map<?, ?>) value).get(name);
           }
 
+          @Override
           public boolean has(Object value, String name) {
             return ((Map<?, ?>) value).containsKey(name);
           }
 
+          @Override
           public boolean accepts(Object value) {
             return value instanceof Map;
           }
@@ -402,5 +412,34 @@ public class BoundaryTest {
     assertEquals(
         List.of(Instant.ofEpochSecond(1)),
         Cel.compile("[1].map(x, google.protobuf.Timestamp{seconds:x})").evaluate());
+  }
+
+  @Test
+  public void guestInputFailuresAreStacklessButKeepTheirTypeAndMessage() {
+    // Boundary handlers translate these JDK types into CEL errors by type and message.
+    var address = assertThrows(IllegalArgumentException.class, () -> NetworkValue.parse("1.2.3"));
+    assertEquals("invalid IPv4", address.getMessage());
+    assertEquals(0, address.getStackTrace().length);
+    var duration = assertThrows(IllegalArgumentException.class, () -> Functions.duration("1x"));
+    assertEquals("invalid duration", duration.getMessage());
+    assertEquals(0, duration.getStackTrace().length);
+    var range =
+        assertThrows(ArithmeticException.class, () -> Functions.checkedTimestamp(Instant.MAX));
+    assertNull(range.getMessage());
+    assertEquals(0, range.getStackTrace().length);
+    Iterator<?> entries = ((Map<?, ?>) Values.in(Map.of("k", 1L))).entrySet().iterator();
+    entries.next();
+    var exhausted = assertThrows(NoSuchElementException.class, entries::next);
+    assertEquals(0, exhausted.getStackTrace().length);
+    assertEquals(
+        CelException.Code.INVALID_ARGUMENT,
+        assertThrows(CelException.class, () -> call("bool", "maybe")).code());
+  }
+
+  @Test
+  public void embedderConfigurationErrorsKeepTheirStackTrace() {
+    var depthBuilder = Cel.newBuilder();
+    var error = assertThrows(IllegalArgumentException.class, () -> depthBuilder.maxDepth(0));
+    assertTrue(error.getStackTrace().length > 0);
   }
 }

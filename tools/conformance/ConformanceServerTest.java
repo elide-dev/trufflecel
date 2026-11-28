@@ -8,8 +8,11 @@ import com.google.protobuf.Descriptors.*;
 import io.grpc.*;
 import io.grpc.netty.shaded.io.grpc.netty.*;
 import io.grpc.stub.ClientCalls;
+import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.*;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import org.junit.Test;
 
@@ -29,9 +32,11 @@ public final class ConformanceServerTest {
   }
 
   @Test
-  public void actualGrpcParseCheckEvalWithErrorsUnknownsAndConcurrentCalls() throws Exception {
+  public void actualGrpcParseCheckEvalWithErrorsUnknownsAndConcurrentCalls()
+      throws IOException, InterruptedException, ExecutionException {
     Server server =
-        NettyServerBuilder.forAddress(new InetSocketAddress("127.0.0.1", 0))
+        NettyServerBuilder.forAddress(
+                new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), 0))
             .addService(new ConformanceServer())
             .build()
             .start();

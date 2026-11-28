@@ -90,7 +90,8 @@ java_test(
 java_test(
     name = "memory_phases_test", srcs = ["MemoryPhasesTest.java"],
     test_class = "dev.trufflecel.MemoryPhasesTest",
-    deps = [":memory_phases_lib", "@maven//:junit_junit"],
+    # Same package as the library: javac reads dev.trufflecel's package-info from it directly.
+    deps = [":memory_phases_lib", "//:trufflecel", "@maven//:junit_junit"],
 )
 
 native_image(

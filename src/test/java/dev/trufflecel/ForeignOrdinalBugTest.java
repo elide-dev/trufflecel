@@ -61,6 +61,7 @@ public class ForeignOrdinalBugTest {
       assertEquals("presence mismatch for " + name, aHas, bHas);
       // has() must agree with get(): a set extension returns a non-default value.
       Object viaGet = adapterB.get(valueA, name);
+      assertEquals("get/has mismatch for " + name, bHas, !Objects.equals(0L, viaGet));
       if (bHas) {
         assertFalse("ext_y should not be reported present", name.equals("ext.ext_y"));
       }

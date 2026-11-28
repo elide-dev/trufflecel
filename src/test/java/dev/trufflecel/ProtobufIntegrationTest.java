@@ -66,11 +66,8 @@ public class ProtobufIntegrationTest {
     assertEquals(7L, env.compile("int64 + int32").evaluate(context));
     assertEquals(List.of(), env.compile("items").evaluate(context));
     assertEquals(7L, env.compile("int64").evaluate(type.context(type.snapshot(message))));
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            type.context(
-                new ProtobufType(StringValue.getDescriptor()).snapshot(StringValue.of("x"))));
+    var foreign = new ProtobufType(StringValue.getDescriptor()).snapshot(StringValue.of("x"));
+    assertThrows(IllegalArgumentException.class, () -> type.context(foreign));
   }
 
   @Test
@@ -104,17 +101,17 @@ public class ProtobufIntegrationTest {
             .evaluate(Map.of("p", projected)));
     assertThrows(CelException.class, () -> env.compile("p.string"));
     assertThrows(CelException.class, () -> env.compile("p.message.int64"));
+    var dynamicRead = env.compile("dyn(p).string");
+    Map<String, Object> projectedBindings = Map.of("p", projected);
     assertEquals(
         CelException.Code.NO_SUCH_FIELD,
-        assertThrows(
-                CelException.class,
-                () -> env.compile("dyn(p).string").evaluate(Map.of("p", projected)))
-            .code());
+        assertThrows(CelException.class, () -> dynamicRead.evaluate(projectedBindings)).code());
     assertEquals(
         CelException.Code.NO_SUCH_FIELD,
         assertThrows(CelException.class, () -> view.get(projected, "string")).code());
     assertThrows(CelException.class, () -> view.has(projected, "string"));
-    assertThrows(CelException.class, () -> view.construct(Map.of("string", "x")));
+    Map<String, Object> hiddenField = Map.of("string", "x");
+    assertThrows(CelException.class, () -> view.construct(hiddenField));
     assertEquals(projected, view.decode(new Bytes(message.toByteArray())));
     assertEquals(projected.hashCode(), view.decode(new Bytes(message.toByteArray())).hashCode());
     assertFalse(view.accepts(type.snapshot(message)));
@@ -147,7 +144,8 @@ public class ProtobufIntegrationTest {
             .build()
             .compile("int64")
             .evaluate(view.context(projected)));
-    assertThrows(IllegalArgumentException.class, () -> view.context(type.snapshot(message)));
+    var unmasked = type.snapshot(message);
+    assertThrows(IllegalArgumentException.class, () -> view.context(unmasked));
     assertEquals("test.Record.Masked", type.mask(FieldMask.getDefaultInstance()).name());
     assertTrue(type.mask(FieldMask.getDefaultInstance()).fields().isEmpty());
     assertEquals(type.fields(), type.mask(FieldMask.newBuilder().addPaths("*").build()).fields());
@@ -157,19 +155,16 @@ public class ProtobufIntegrationTest {
             .fields()
             .get("message"));
     for (String invalid :
-        List.of("", "missing", "message.", "int64.value", "items.value", "labels.value"))
-      assertThrows(
-          IllegalArgumentException.class,
-          () -> type.mask(FieldMask.newBuilder().addPaths(invalid).build()));
+        List.of("", "missing", "message.", "int64.value", "items.value", "labels.value")) {
+      var invalidMask = FieldMask.newBuilder().addPaths(invalid).build();
+      assertThrows(IllegalArgumentException.class, () -> type.mask(invalidMask));
+    }
     assertThrows(IllegalArgumentException.class, () -> type.mask("bad name", mask));
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            type.mask(
-                FieldMask.newBuilder().addAllPaths(Collections.nCopies(4097, "int64")).build()));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> type.mask(FieldMask.newBuilder().addPaths("message.".repeat(100) + "int64").build()));
+    var tooManyPaths =
+        FieldMask.newBuilder().addAllPaths(Collections.nCopies(4097, "int64")).build();
+    assertThrows(IllegalArgumentException.class, () -> type.mask(tooManyPaths));
+    var tooDeepPath = FieldMask.newBuilder().addPaths("message.".repeat(100) + "int64").build();
+    assertThrows(IllegalArgumentException.class, () -> type.mask(tooDeepPath));
     var wkt =
         new ProtobufType(StringValue.getDescriptor())
             .mask(FieldMask.newBuilder().addPaths("value").build());
@@ -248,9 +243,8 @@ public class ProtobufIntegrationTest {
                 .build(),
             new FileDescriptor[] {Any.getDescriptor().getFile()});
     var adapter = new ProtobufType(file.findMessageTypeByName("Envelope"));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> adapter.mask(FieldMask.newBuilder().addPaths("payload.type_url").build()));
+    var anyFieldMask = FieldMask.newBuilder().addPaths("payload.type_url").build();
+    assertThrows(IllegalArgumentException.class, () -> adapter.mask(anyFieldMask));
     for (Object value :
         List.of(
             java.time.Instant.ofEpochSecond(7),
@@ -289,7 +283,7 @@ public class ProtobufIntegrationTest {
       if (t == FieldDescriptorProto.Type.TYPE_GROUP) continue;
       var field =
           FieldDescriptorProto.newBuilder()
-              .setName(t.name().substring(5).toLowerCase())
+              .setName(t.name().substring(5).toLowerCase(Locale.ROOT))
               .setNumber(t.getNumber())
               .setType(t)
               .setLabel(FieldDescriptorProto.Label.LABEL_OPTIONAL);
@@ -440,10 +434,14 @@ public class ProtobufIntegrationTest {
     assertEquals(0L, type.get(empty, "int32"));
     assertTrue(type.accepts(type.get(empty, "message")));
     assertThrows(CelException.class, () -> type.get(value, "bad"));
-    assertThrows(CelException.class, () -> type.decode(new Bytes(new byte[] {-1})));
-    assertThrows(CelException.class, () -> type.construct(Map.of("uint32", new UInt(-1))));
-    assertThrows(CelException.class, () -> type.construct(Map.of("int32", Long.MAX_VALUE)));
-    assertThrows(CelException.class, () -> type.construct(Map.of("bad", 1L)));
+    var truncatedWire = new Bytes(new byte[] {-1});
+    assertThrows(CelException.class, () -> type.decode(truncatedWire));
+    Map<String, Object> uint32Overflow = Map.of("uint32", new UInt(-1));
+    assertThrows(CelException.class, () -> type.construct(uint32Overflow));
+    Map<String, Object> int32Overflow = Map.of("int32", Long.MAX_VALUE);
+    assertThrows(CelException.class, () -> type.construct(int32Overflow));
+    Map<String, Object> unknownField = Map.of("bad", 1L);
+    assertThrows(CelException.class, () -> type.construct(unknownField));
   }
 
   @Test
@@ -515,12 +513,9 @@ public class ProtobufIntegrationTest {
     assertEquals(-7L, standardAny.input(Any.pack(Int32Value.of(-7))));
     assertEquals(new UInt(4294967295L), standardAny.input(Any.pack(UInt32Value.of(-1))));
     assertEquals(1.5, standardAny.input(Any.pack(FloatValue.of(1.5f))));
-    assertThrows(
-        CelException.class,
-        () ->
-            new ProtobufType(Any.getDescriptor())
-                .input(
-                    Any.newBuilder().setTypeUrl("type.googleapis.com/unregistered.Type").build()));
+    var anyType = new ProtobufType(Any.getDescriptor());
+    var unregistered = Any.newBuilder().setTypeUrl("type.googleapis.com/unregistered.Type").build();
+    assertThrows(CelException.class, () -> anyType.input(unregistered));
     var type = new ProtobufType(descriptor());
     assertTrue(
         type.input(((ProtobufType.Value) type.construct(Map.of())).message())
@@ -641,16 +636,17 @@ public class ProtobufIntegrationTest {
     zeroMatchesHost(type, type.construct(Map.of("number", 7L)));
     zeroMatchesHost(type, type.construct(Map.of("a", "")));
     assertTrue(type.has(type.construct(Map.of("number", 7L)), "number"));
-    assertThrows(CelException.class, () -> type.construct(Map.of("a", "x", "b", "y")));
-    assertThrows(CelException.class, () -> type.construct(Map.of("number", "bad")));
-    assertThrows(CelException.class, () -> type.snapshot(Int64Value.of(7)));
+    Map<String, Object> bothOneofMembers = Map.of("a", "x", "b", "y");
+    assertThrows(CelException.class, () -> type.construct(bothOneofMembers));
+    Map<String, Object> wrongNumber = Map.of("number", "bad");
+    assertThrows(CelException.class, () -> type.construct(wrongNumber));
+    var wrongMessage = Int64Value.of(7);
+    assertThrows(CelException.class, () -> type.snapshot(wrongMessage));
     var bytes = new ProtobufType(BytesValue.getDescriptor());
+    var oversizedBytes = BytesValue.of(ByteString.copyFrom(new byte[262145]));
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
-        assertThrows(
-                CelException.class,
-                () -> bytes.input(BytesValue.of(ByteString.copyFrom(new byte[262145]))))
-            .code());
+        assertThrows(CelException.class, () -> bytes.input(oversizedBytes)).code());
     var nullType = new ProtobufType(com.google.protobuf.Value.getDescriptor());
     assertEquals(
         CelNull.INSTANCE,
@@ -687,7 +683,8 @@ public class ProtobufIntegrationTest {
         env.compile("r.string == 'native' && r.enum == 456 && !has(r.int32)")
             .test(Map.of("r", type.decode(value.toBytes()))));
     var other = new ProtobufType(d);
-    assertThrows(CelException.class, () -> type.input(other.plan().newBuilder().build()));
+    var foreignRow = other.plan().newBuilder().build();
+    assertThrows(CelException.class, () -> type.input(foreignRow));
     var nested = (ProtobufType.Value) other.construct(Map.of("string", "remapped"));
     var parent = type.construct(Map.of("message", nested));
     assertEquals(nested, type.get(parent, "message"));
@@ -782,8 +779,8 @@ public class ProtobufIntegrationTest {
     Object empty = type.construct(Map.of());
     assertTrue(type.accepts(type.get(empty, "child")));
     var ordinaryEnum = new ProtobufType(descriptor());
-    assertThrows(
-        CelException.class, () -> ordinaryEnum.construct(Map.of("enum", CelNull.INSTANCE)));
+    Map<String, Object> nullEnum = Map.of("enum", CelNull.INSTANCE);
+    assertThrows(CelException.class, () -> ordinaryEnum.construct(nullEnum));
   }
 
   @Test
@@ -906,11 +903,9 @@ public class ProtobufIntegrationTest {
           env.compile("proto.getExt(m, ." + name + ")").evaluateInternal(Map.of("m", value)));
     }
     assertEquals(value, type.construct(constructed));
-    assertThrows(
-        CelException.class,
-        () ->
-            env.compile("proto.getExt(dyn(optional.of(m)), ext.string_one)")
-                .evaluate(Map.of("m", value)));
+    var optionalExtension = env.compile("proto.getExt(dyn(optional.of(m)), ext.string_one)");
+    Map<String, Object> valueBindings = Map.of("m", value);
+    assertThrows(CelException.class, () -> optionalExtension.evaluate(valueBindings));
     assertEquals(
         "[ext.string_one]",
         type.plan()
@@ -927,46 +922,49 @@ public class ProtobufIntegrationTest {
     assertTrue(type.get(empty, "ext.message_one") instanceof ProtobufType.Value);
     assertFalse(env.compile("proto.hasExt(dyn(m), ext.string_one)").test(Map.of("m", empty)));
     assertThrows(CelException.class, () -> env.compile("proto.getExt(m, ext.nope)"));
-    assertThrows(
-        CelException.class,
-        () -> env.parse("proto.getExt(m, ext.nope)").evaluate(Map.of("m", value)));
-    assertThrows(
-        CelException.class,
-        () -> env.compile("proto.getExt(dyn(m), ext.nope)").evaluate(Map.of("m", value)));
+    var uncheckedMissing = env.parse("proto.getExt(m, ext.nope)");
+    assertThrows(CelException.class, () -> uncheckedMissing.evaluate(valueBindings));
+    var dynamicMissing = env.compile("proto.getExt(dyn(m), ext.nope)");
+    assertThrows(CelException.class, () -> dynamicMissing.evaluate(valueBindings));
     assertThrows(CelException.class, () -> env.compile("proto.getExt(1, ext.string_one)"));
-    assertThrows(CelException.class, () -> env.parse("proto.getExt(1, ext.string_one)").evaluate());
-    assertThrows(
-        CelException.class, () -> env.parse("proto.hasExt({}, ext.string_one)").evaluate());
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new ProtobufType(base, List.of(record.getFields().get(0))));
+    var uncheckedGetOnInt = env.parse("proto.getExt(1, ext.string_one)");
+    assertThrows(CelException.class, () -> uncheckedGetOnInt.evaluate());
+    var uncheckedHasOnMap = env.parse("proto.hasExt({}, ext.string_one)");
+    assertThrows(CelException.class, () -> uncheckedHasOnMap.evaluate());
+    var ordinaryField = List.of(record.getFields().get(0));
+    assertThrows(IllegalArgumentException.class, () -> new ProtobufType(base, ordinaryField));
     assertThrows(IllegalArgumentException.class, () -> new ProtobufType(record, extensions));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new ProtobufType(base, List.of(extensions.get(0), extensions.get(0))));
+    var duplicateExtensions = List.of(extensions.get(0), extensions.get(0));
+    assertThrows(IllegalArgumentException.class, () -> new ProtobufType(base, duplicateExtensions));
     assertTrue(env.compile(".proto.hasExt(m, .ext.string_one)").test(Map.of("m", value)));
     var ordinary =
         new ObjectType() {
+          @Override
           public String name() {
             return "Ordinary";
           }
 
+          @Override
           public Map<String, CelType> fields() {
             return Map.of();
           }
 
+          @Override
           public Object construct(Map<String, Object> f) {
             return new Object();
           }
 
+          @Override
           public Object get(Object v, String f) {
             return 0L;
           }
 
+          @Override
           public boolean has(Object v, String f) {
             return false;
           }
 
+          @Override
           public boolean accepts(Object v) {
             return false;
           }
@@ -1092,8 +1090,10 @@ public class ProtobufIntegrationTest {
             new byte[] {11, 26, 0, 12},
             new byte[] {11, 16, -1, -1, -1, -1, 7, 12},
             new byte[] {11, 16, -1, -1, -1, -1, 15, 12},
-            new byte[] {12}))
-      assertThrows(CelException.class, () -> type.decode(new Bytes(invalid)));
+            new byte[] {12})) {
+      var invalidWire = new Bytes(invalid);
+      assertThrows(CelException.class, () -> type.decode(invalidWire));
+    }
     assertTrue(
         type.decode(new Bytes(new byte[] {11, 16, 100, 32, 1, 26, 0, 12}))
             instanceof ProtobufType.Value);
@@ -1105,7 +1105,8 @@ public class ProtobufIntegrationTest {
     zeroMatchesHost(type, value);
     zeroMatchesHost(type, nativeUnknownGroup);
     assertTrue(((ProtobufType.Value) nativeUnknownGroup).toBytes().size() > 0);
-    assertThrows(CelException.class, () -> type.decode(new Bytes(new byte[8 * 1024 * 1024 + 1])));
+    var oversizedWire = new Bytes(new byte[8 * 1024 * 1024 + 1]);
+    assertThrows(CelException.class, () -> type.decode(oversizedWire));
     var plain = new ProtobufType(root);
     assertEquals(
         DynamicMessage.parseFrom(root, message.toByteArray()), plain.snapshot(message).message());

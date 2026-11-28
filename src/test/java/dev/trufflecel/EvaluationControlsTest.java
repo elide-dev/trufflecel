@@ -33,7 +33,8 @@ public class EvaluationControlsTest {
   }
 
   @Test
-  public void costAndBudgetAreIndependentForEveryCall() throws Exception {
+  public void costAndBudgetAreIndependentForEveryCall()
+      throws InterruptedException, ExecutionException {
     var program =
         Cel.newBuilder().variable("x", CelType.INT).evaluationBudget(1).build().compile("x+1");
     var input = Map.<String, Object>of("x", 2L);
@@ -48,8 +49,8 @@ public class EvaluationControlsTest {
     assertEquals(2L, failed.actualCost());
     assertSame(failed.error(), assertThrows(CelException.class, failed::value));
     assertTrue(failed.error().expressionId() > 0);
-    assertThrows(
-        CelException.class, () -> program.evaluate(input, EvaluationOptions.newBuilder().build()));
+    var defaults = EvaluationOptions.newBuilder().build();
+    assertThrows(CelException.class, () -> program.evaluate(input, defaults));
     try (var executor = Executors.newFixedThreadPool(4)) {
       var tasks = new ArrayList<Callable<EvaluationResult>>();
       for (int i = 0; i < 40; i++) {
@@ -124,6 +125,8 @@ public class EvaluationControlsTest {
   }
 
   @Test
+  // NullAway: deliberately passes null to check that the API rejects it.
+  @SuppressWarnings("NullAway")
   public void cancellationAndDeadlinesAreCheckedBeforeReturning() {
     var program = Cel.compile("1");
     for (EvaluationOptions options :
@@ -173,14 +176,14 @@ public class EvaluationControlsTest {
                 Map.of(), EvaluationOptions.newBuilder().cancelled(cancelled::get).build())
             .error()
             .code());
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> EvaluationOptions.newBuilder().timeout(Duration.ofNanos(-1)));
-    assertThrows(
-        ArithmeticException.class,
-        () -> EvaluationOptions.newBuilder().timeout(Duration.ofDays(Long.MAX_VALUE)));
-    assertThrows(NullPointerException.class, () -> EvaluationOptions.newBuilder().deadline(null));
-    assertThrows(NullPointerException.class, () -> EvaluationOptions.newBuilder().cancelled(null));
+    var optionsBuilder = EvaluationOptions.newBuilder();
+    var negative = Duration.ofNanos(-1);
+    assertThrows(IllegalArgumentException.class, () -> optionsBuilder.timeout(negative));
+    // Representable as a Duration, but overflows the nanosecond conversion inside timeout().
+    var overflowing = Duration.ofSeconds(Long.MAX_VALUE);
+    assertThrows(ArithmeticException.class, () -> optionsBuilder.timeout(overflowing));
+    assertThrows(NullPointerException.class, () -> optionsBuilder.deadline(null));
+    assertThrows(NullPointerException.class, () -> optionsBuilder.cancelled(null));
   }
 
   @Test

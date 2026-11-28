@@ -22,7 +22,7 @@ import org.junit.runners.Parameterized;
 @RunWith(Parameterized.class)
 public class NegativeMatrixTest {
   @Parameterized.Parameters(name = "{0}/{1}")
-  public static Collection<Object[]> cases() {
+  public static List<Object[]> cases() {
     var result = new ArrayList<Object[]>();
     for (Case c : NegativeCases.all()) {
       result.add(new Object[] {c, "fixture"});

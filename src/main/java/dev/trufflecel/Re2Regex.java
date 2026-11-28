@@ -14,9 +14,11 @@ final class Re2Regex {
     checkNestingDepth(source);
     try {
       return new Re2(Pattern.compile(source));
-    } catch (PatternSyntaxException failure) {
+    } catch (PatternSyntaxException unused) {
+      // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(CelException.Code.INVALID_ARGUMENT, "invalid regular expression");
-    } catch (StackOverflowError overflow) {
+    } catch (StackOverflowError unused) {
+      // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(
           CelException.Code.RESOURCE_EXHAUSTED, "regex pattern complexity limit exceeded");
     }
@@ -86,12 +88,12 @@ final class Re2Regex {
             char c = replacement.charAt(i);
             if (c == '\\') {
               if (++i == replacement.length())
-                throw new IllegalArgumentException("trailing replacement escape");
+                throw Stackless.illegalArgument("trailing replacement escape");
               c = replacement.charAt(i);
               if (Character.isDigit(c)) {
                 int group = Character.digit(c, 10);
                 if (group > matcher.groupCount())
-                  throw new IllegalArgumentException("unknown replacement group");
+                  throw Stackless.illegalArgument("unknown replacement group");
                 String value = matcher.group(group);
                 if (value != null) {
                   context.charge(value.length());
@@ -99,7 +101,7 @@ final class Re2Regex {
                 }
                 continue;
               }
-              if (c != '\\') throw new IllegalArgumentException("invalid replacement escape");
+              if (c != '\\') throw Stackless.illegalArgument("invalid replacement escape");
             }
             context.tick();
             output.append(c);
@@ -113,7 +115,7 @@ final class Re2Regex {
       // extract reports no match before checking capture count; extractAll checks it eagerly.
       boolean found = matcher.find();
       if (!all && !found) return OptionalValue.none();
-      if (matcher.groupCount() > 1) throw new IllegalArgumentException("too many capture groups");
+      if (matcher.groupCount() > 1) throw Stackless.illegalArgument("too many capture groups");
       int group = matcher.groupCount();
       var output = new java.util.ArrayList<String>();
       while (found) {

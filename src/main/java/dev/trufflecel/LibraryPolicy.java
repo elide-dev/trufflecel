@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Immutable library versions and function restrictions, shared by checking and dynamic dispatch.
@@ -22,10 +23,10 @@ final class LibraryPolicy {
           Map.entry("protos", 0),
           Map.entry("comprehensions", 0));
   final Map<String, Integer> libraries;
-  final Set<String> functions;
+  final @Nullable Set<String> functions;
   private final boolean unrestrictedLibraries;
 
-  LibraryPolicy(Map<String, Integer> libraries, Set<String> functions) {
+  LibraryPolicy(Map<String, Integer> libraries, @Nullable Set<String> functions) {
     this.libraries = Map.copyOf(libraries);
     unrestrictedLibraries = this.libraries.equals(LATEST);
     this.functions = functions == null ? null : Set.copyOf(functions);
@@ -65,7 +66,7 @@ final class LibraryPolicy {
     if (version < required) throw rejection(name, offset);
   }
 
-  private String library(String name, CelType receiver) {
+  private @Nullable String library(String name, CelType receiver) {
     if (name.startsWith("math.")) return "math";
     if (name.startsWith("regex.")) return "regex";
     if (name.startsWith("sets.")) return "sets";

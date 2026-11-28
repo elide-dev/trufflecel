@@ -61,7 +61,8 @@ public class ParserTest {
   @Test
   public void incompleteOperatorsReportTheirOriginalOffset() {
     for (String suffix : List.of("&", "|", "=", "& 2", "| 2", "= 2")) {
-      var failure = assertThrows(CelException.class, () -> Cel.compile("1 " + suffix));
+      String source = "1 " + suffix;
+      var failure = assertThrows(CelException.class, () -> Cel.compile(source));
       assertEquals(CelException.Code.SYNTAX, failure.code());
       assertEquals(2, failure.offset());
     }
@@ -128,13 +129,15 @@ public class ParserTest {
           source,
           CelException.Code.RESOURCE_EXHAUSTED,
           assertThrows(CelException.class, () -> small.parse(source)).code());
+    String longChain = "1" + "+1".repeat(10000);
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
-        assertThrows(CelException.class, () -> Cel.compile("1" + "+1".repeat(10000))).code());
-    assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().maxDepth(0));
-    assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().maxDepth(513));
-    assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().maxSourceLength(0));
-    assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().evaluationBudget(0));
+        assertThrows(CelException.class, () -> Cel.compile(longChain)).code());
+    var builder = Cel.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> builder.maxDepth(0));
+    assertThrows(IllegalArgumentException.class, () -> builder.maxDepth(513));
+    assertThrows(IllegalArgumentException.class, () -> builder.maxSourceLength(0));
+    assertThrows(IllegalArgumentException.class, () -> builder.evaluationBudget(0));
     assertTrue(Cel.compile(String.join(" && ", Collections.nCopies(32, "true"))).test());
     assertEquals(25L, Cel.compile(String.join(" + ", Collections.nCopies(25, "1"))).evaluate());
   }
@@ -142,7 +145,9 @@ public class ParserTest {
   @Test
   public void lexicalBoundariesAndTrailingSeparators() {
     for (String source : List.of("0Xf", "0XF", "0xA", "0xa"))
-      assertEquals(source.toLowerCase().endsWith("f") ? 15L : 10L, Cel.compile(source).evaluate());
+      assertEquals(
+          source.toLowerCase(Locale.ROOT).endsWith("f") ? 15L : 10L,
+          Cel.compile(source).evaluate());
     assertEquals(100.0, Cel.compile("1E+2").evaluate());
     assertEquals(0.01, Cel.compile("1e-2").evaluate());
     assertEquals(1L, Cel.compile("\r\t\n 1").evaluate());
@@ -184,7 +189,8 @@ public class ParserTest {
     assertEquals(List.of(1L), Cel.compile("[1,]").evaluate());
     for (String source : List.of(".as", "x.`a\rb`", "'\\u", "'\\x", "'\\0aa'", "'\\0AA'"))
       assertThrows(source, CelException.class, () -> Cel.compile(source));
-    assertThrows(CelException.class, () -> Cel.newBuilder().build().compile("{'x':1}.has('x')"));
+    var env = Cel.newBuilder().build();
+    assertThrows(CelException.class, () -> env.compile("{'x':1}.has('x')"));
   }
 
   @Test

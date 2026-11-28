@@ -7,12 +7,13 @@ import java.nio.charset.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 final class Functions {
   private Functions() {}
 
   @TruffleBoundary
-  static boolean stringPredicate(String name, Object left, Object right) {
+  static boolean stringPredicate(String name, @Nullable Object left, @Nullable Object right) {
     if (!(left instanceof String text && right instanceof String part)) throw Values.overload(name);
     return switch (name) {
       case "contains" -> text.contains(part);
@@ -40,6 +41,9 @@ final class Functions {
           return x >= y;
         case "+", "-", "*", "/", "%":
           return arithmetic(name, x, y);
+        default:
+          // Other operators on two ints use the general host dispatch below.
+          break;
       }
     }
     return applyHost(name, a, env);
@@ -113,8 +117,8 @@ final class Functions {
       if (name.equals("optional.none") && a.length == 0) return OptionalValue.none();
       if (a.length == 1) return unary(name, a[0], env);
       if (a.length == 2) return binary(name, a[0], a[1], env);
-      var f = env.functions.get(name);
-      if (accepts(f, a)) return Values.in(f.implementation().apply(List.of(a)));
+      var f = accepting(env.functions.get(name), a);
+      if (f != null) return Values.in(f.implementation().apply(List.of(a)));
     } catch (CelException e) {
       throw e;
     } catch (ArithmeticException e) {
@@ -155,9 +159,9 @@ final class Functions {
                 || v.equals(false)
                 || v.equals("")
                 || v == CelNull.INSTANCE
-                || v instanceof Bytes bytes && bytes.size() == 0
-                || v instanceof List<?> list && list.isEmpty()
-                || v instanceof Map<?, ?> map && map.isEmpty()
+                || (v instanceof Bytes bytes && bytes.size() == 0)
+                || (v instanceof List<?> list && list.isEmpty())
+                || (v instanceof Map<?, ?> map && map.isEmpty())
                 || v.equals(Duration.ZERO)
                 || v.equals(Instant.EPOCH);
         for (ObjectType type : env.runtimeObjectTypes) if (type.accepts(v)) zero = type.isZero(v);
@@ -177,11 +181,11 @@ final class Functions {
       case "int":
         if (v instanceof Long) return v;
         if (v instanceof UInt u) {
-          if (u.bits() < 0) throw new ArithmeticException();
+          if (u.bits() < 0) throw Stackless.arithmetic();
           return u.bits();
         }
         if (v instanceof Double d) {
-          if (!Double.isFinite(d) || d >= 0x1p63 || d <= -0x1p63) throw new ArithmeticException();
+          if (!Double.isFinite(d) || d >= 0x1p63 || d <= -0x1p63) throw Stackless.arithmetic();
           return d.longValue();
         }
         if (v instanceof String s) return Long.parseLong(s);
@@ -190,11 +194,11 @@ final class Functions {
       case "uint":
         if (v instanceof UInt) return v;
         if (v instanceof Long l) {
-          if (l < 0) throw new ArithmeticException();
+          if (l < 0) throw Stackless.arithmetic();
           return new UInt(l);
         }
         if (v instanceof Double d) {
-          if (!Double.isFinite(d) || d < 0 || d >= 0x1p64) throw new ArithmeticException();
+          if (!Double.isFinite(d) || d < 0 || d >= 0x1p64) throw Stackless.arithmetic();
           return new UInt(new BigDecimal(d).toBigInteger().longValue());
         }
         if (v instanceof String s) return UInt.parse(s);
@@ -217,7 +221,7 @@ final class Functions {
         if (v instanceof String s) {
           if (Set.of("true", "TRUE", "True", "t", "1").contains(s)) return true;
           if (Set.of("false", "FALSE", "False", "f", "0").contains(s)) return false;
-          throw new IllegalArgumentException("invalid boolean");
+          throw Stackless.illegalArgument("invalid boolean");
         }
         break;
       case "string":
@@ -233,7 +237,7 @@ final class Functions {
                 .decode(ByteBuffer.wrap(b.toByteArray()))
                 .toString();
           } catch (CharacterCodingException e) {
-            throw new IllegalArgumentException("invalid UTF-8");
+            throw Stackless.illegalArgument("invalid UTF-8", e);
           }
         }
         if (v instanceof Instant t) return DateTimeFormatter.ISO_INSTANT.format(t);
@@ -254,8 +258,8 @@ final class Functions {
         break;
       default:
         if (name.startsWith("get")) return timePart(name, v, "UTC");
-        var f = env.functions.get(name);
-        if (accepts(f, v)) return Values.in(f.implementation().apply(List.of(v)));
+        var f = accepting(env.functions.get(name), v);
+        if (f != null) return Values.in(f.implementation().apply(List.of(v)));
     }
     throw Values.overload(name);
   }
@@ -337,8 +341,8 @@ final class Functions {
         break;
       default:
         if (name.startsWith("get") && b instanceof String zone) return timePart(name, a, zone);
-        var f = env.functions.get(name);
-        if (accepts(f, a, b)) return Values.in(f.implementation().apply(List.of(a, b)));
+        var f = accepting(env.functions.get(name), a, b);
+        if (f != null) return Values.in(f.implementation().apply(List.of(a, b)));
     }
     throw Values.overload(name);
   }
@@ -380,7 +384,7 @@ final class Functions {
           case "/" -> p.divide(q);
           default -> p.remainder(q);
         };
-    if (r.signum() < 0 || r.bitLength() > 64) throw new ArithmeticException();
+    if (r.signum() < 0 || r.bitLength() > 64) throw Stackless.arithmetic();
     return new UInt(r.longValue());
   }
 
@@ -432,14 +436,15 @@ final class Functions {
   // values: ExprNode.call short-circuits them (returns Unknown, rethrows the error) before falling
   // through to Functions.apply, and non-strict custom bindings go through FunctionOverloads.select,
   // whose own guard preserves dyn for those values.
-  private static boolean accepts(Environment.FunctionBinding f, Object... args) {
-    if (f == null || f.arguments().size() != args.length) return false;
+  private static Environment.@Nullable FunctionBinding accepting(
+      Environment.@Nullable FunctionBinding f, Object... args) {
+    if (f == null || f.arguments().size() != args.length) return null;
     for (int i = 0; i < args.length; i++) {
       CelType type = Values.type(args[i]);
       if (type.isDyn()) type = CelType.of("@unregistered");
-      if (!f.arguments().get(i).accepts(type)) return false;
+      if (!f.arguments().get(i).accepts(type)) return null;
     }
-    return true;
+    return f;
   }
 
   static String doubleString(double d) {
@@ -460,7 +465,7 @@ final class Functions {
     String s = (neg || text.startsWith("+")) ? text.substring(1) : text;
     BigDecimal nanos = BigDecimal.ZERO;
     int i = 0;
-    if (s.isEmpty()) throw new IllegalArgumentException("invalid duration");
+    if (s.isEmpty()) throw Stackless.illegalArgument("invalid duration");
     while (i < s.length()) {
       int start = i;
       while (i < s.length() && digit(s.charAt(i))) i++;
@@ -468,8 +473,8 @@ final class Functions {
       if (i < s.length() && s.charAt(i) == '.') {
         int fraction = ++i;
         while (i < s.length() && digit(s.charAt(i))) i++;
-        if (!whole && i == fraction) throw new IllegalArgumentException("invalid duration");
-      } else if (!whole) throw new IllegalArgumentException("invalid duration");
+        if (!whole && i == fraction) throw Stackless.illegalArgument("invalid duration");
+      } else if (!whole) throw Stackless.illegalArgument("invalid duration");
       String number = s.substring(start, i);
       String unit = null;
       for (String candidate : DURATION_UNITS)
@@ -477,7 +482,7 @@ final class Functions {
           unit = candidate;
           break;
         }
-      if (unit == null) throw new IllegalArgumentException("invalid duration");
+      if (unit == null) throw Stackless.illegalArgument("invalid duration");
       i += unit.length();
       BigDecimal factor =
           new BigDecimal(
@@ -500,13 +505,13 @@ final class Functions {
   static Duration checkedDuration(Duration d) {
     BigDecimal seconds = BigDecimal.valueOf(d.getSeconds()).add(BigDecimal.valueOf(d.getNano(), 9));
     if (seconds.abs().compareTo(new BigDecimal("315576000000.999999999")) > 0)
-      throw new ArithmeticException();
+      throw Stackless.arithmetic();
     return d;
   }
 
   static Instant checkedTimestamp(Instant t) {
     if (t.getEpochSecond() < -62135596800L || t.getEpochSecond() > 253402300799L)
-      throw new ArithmeticException();
+      throw Stackless.arithmetic();
     return t;
   }
 

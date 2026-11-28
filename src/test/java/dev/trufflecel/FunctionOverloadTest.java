@@ -69,40 +69,37 @@ public class FunctionOverloadTest {
             .function("f", "global", false, List.of(CelType.INT), CelType.INT, a -> 1L)
             .build();
     assertThrows(CelException.class, () -> onlyGlobal.compile("1.f()"));
-    assertThrows(CelException.class, () -> onlyGlobal.parse("1.f()").evaluate());
+    var receiverCall = onlyGlobal.parse("1.f()");
+    assertThrows(CelException.class, receiverCall::evaluate);
   }
 
   @Test
   public void rejectsAmbiguousOrDuplicateRegistrations() {
     var builder =
         Cel.newBuilder().function("f", "f_int", false, List.of(CelType.INT), CelType.INT, a -> 1L);
+    List<CelType> dyn = List.of(CelType.DYN);
+    List<CelType> none = List.of();
     assertThrows(
         IllegalArgumentException.class,
-        () -> builder.function("f", "f_dyn", false, List.of(CelType.DYN), CelType.INT, a -> 2L));
+        () -> builder.function("f", "f_dyn", false, dyn, CelType.INT, a -> 2L));
     assertThrows(
         IllegalArgumentException.class,
-        () -> builder.function("g", "f_int", false, List.of(), CelType.INT, a -> 2L));
+        () -> builder.function("g", "f_int", false, none, CelType.INT, a -> 2L));
     assertThrows(
         IllegalArgumentException.class,
-        () -> builder.function("f", "", false, List.of(), CelType.INT, a -> 2L));
+        () -> builder.function("f", "", false, none, CelType.INT, a -> 2L));
     assertThrows(
         IllegalArgumentException.class,
-        () -> builder.function("f", "receiver_empty", true, List.of(), CelType.INT, a -> 2L));
+        () -> builder.function("f", "receiver_empty", true, none, CelType.INT, a -> 2L));
     builder.function("f", "f_zero", false, List.of(), CelType.INT, a -> 3L);
     assertEquals(3L, builder.build().compile("f()").evaluate());
     var lists =
         Cel.newBuilder()
             .function("f", "ints", false, List.of(CelType.list(CelType.INT)), CelType.INT, a -> 1L);
+    List<CelType> strings = List.of(CelType.list(CelType.STRING));
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            lists.function(
-                "f",
-                "strings",
-                false,
-                List.of(CelType.list(CelType.STRING)),
-                CelType.INT,
-                a -> 2L));
+        () -> lists.function("f", "strings", false, strings, CelType.INT, a -> 2L));
   }
 
   @Test
@@ -199,26 +196,32 @@ public class FunctionOverloadTest {
     record Box(long value) {}
     ObjectType type =
         new ObjectType() {
+          @Override
           public String name() {
             return "Box";
           }
 
+          @Override
           public Map<String, CelType> fields() {
             return Map.of("value", CelType.INT);
           }
 
+          @Override
           public Object construct(Map<String, Object> fields) {
             return new Box((Long) fields.get("value"));
           }
 
+          @Override
           public Object get(Object value, String field) {
             return ((Box) value).value();
           }
 
+          @Override
           public boolean has(Object value, String field) {
             return field.equals("value");
           }
 
+          @Override
           public boolean accepts(Object value) {
             return value instanceof Box;
           }
@@ -246,8 +249,9 @@ public class FunctionOverloadTest {
     assertEquals(12L, env.compile("x + 1 + 2").evaluate(Map.of("x", new Box(9))));
     assertEquals(3L, env.compile("1 + 2").evaluate());
     var unknownObject = new Object();
-    assertThrows(
-        CelException.class, () -> env.parse("size(x)").evaluate(Map.of("x", unknownObject)));
+    var unchecked = env.parse("size(x)");
+    Map<String, Object> opaque = Map.of("x", unknownObject);
+    assertThrows(CelException.class, () -> unchecked.evaluate(opaque));
     for (RuntimeException failure :
         List.of(
             new ArithmeticException(),
@@ -268,7 +272,8 @@ public class FunctionOverloadTest {
                     throw failure;
                   })
               .build();
-      var error = assertThrows(CelException.class, () -> failing.compile("f()").evaluate());
+      var call = failing.compile("f()");
+      var error = assertThrows(CelException.class, call::evaluate);
       assertEquals(
           failure instanceof CelException e
               ? e.code()
@@ -277,17 +282,11 @@ public class FunctionOverloadTest {
                   : CelException.Code.INVALID_ARGUMENT,
           error.code());
     }
+    var operators = Cel.newBuilder();
+    List<CelType> bools = List.of(CelType.BOOL, CelType.BOOL);
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            Cel.newBuilder()
-                .function(
-                    "&&",
-                    "and",
-                    false,
-                    List.of(CelType.BOOL, CelType.BOOL),
-                    CelType.BOOL,
-                    a -> true));
+        () -> operators.function("&&", "and", false, bools, CelType.BOOL, a -> true));
   }
 
   @Test
@@ -299,14 +298,16 @@ public class FunctionOverloadTest {
             List.of(CelType.DYN, CelType.INT))) {
       var b =
           Cel.newBuilder().function("f", "one", false, List.of(pair.get(0)), CelType.INT, a -> 1L);
+      List<CelType> second = List.of(pair.get(1));
       assertThrows(
           IllegalArgumentException.class,
-          () -> b.function("f", "two", false, List.of(pair.get(1)), CelType.INT, a -> 2L));
+          () -> b.function("f", "two", false, second, CelType.INT, a -> 2L));
     }
     var legacy = Cel.newBuilder().function("f", List.of(CelType.INT), CelType.INT, a -> 1L);
+    List<CelType> ints = List.of(CelType.INT);
     assertThrows(
         IllegalArgumentException.class,
-        () -> legacy.function("f", "receiver", true, List.of(CelType.INT), CelType.INT, a -> 2L));
+        () -> legacy.function("f", "receiver", true, ints, CelType.INT, a -> 2L));
   }
 
   @Test
@@ -358,7 +359,8 @@ public class FunctionOverloadTest {
     assertEquals(CelType.STRING, trim.compile("trim(s)").resultType());
     assertEquals("hi", trim.compile("trim(' hi ')").evaluate());
     // The host implementation is unreachable at runtime for the colliding name.
-    assertThrows(CelException.class, () -> trim.compile("trim(1)").evaluate());
+    // Compilation itself rejects it (invalid extension arguments), so evaluate is never reached.
+    assertThrows(CelException.class, () -> trim.compile("trim(1)"));
 
     // Symptom 2: false rejection at check time.  Host declares reverse(int) -> int, but the
     // runtime dispatches to the extension reverse, which accepts string.  The checker must not
@@ -380,9 +382,10 @@ public class FunctionOverloadTest {
             .function("neg", List.of(CelType.STRING), CelType.INT, args -> 7L)
             .build();
     assertThrows(CelException.class, () -> neg.compile("neg(s)"));
+    var negString = neg.parse("neg('abc')");
     assertEquals(
         CelException.Code.NO_OVERLOAD,
-        assertThrows(CelException.class, () -> neg.parse("neg('abc')").evaluate()).code());
+        assertThrows(CelException.class, negString::evaluate).code());
     // The builtin neg still works for int.
     assertEquals(-1L, neg.compile("neg(1)").evaluate());
 

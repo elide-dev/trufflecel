@@ -10,6 +10,16 @@ public final class ParserRecoveryTest {
     return offsets;
   }
 
+  // The Parser constructor lexes the first token, so for inputs such as @ or '\q' construction,
+  // not parse(), throws: these helpers keep both inside a single assertThrows call.
+  private static ExprNode parsePlain(String source, Environment env) {
+    return new Parser(source, env).parse();
+  }
+
+  private static ExprNode parseShifted(String source, Environment env) {
+    return new Parser(source, env, shifted(source)).parse();
+  }
+
   @Test
   public void embeddedExpressionsRetainOriginalSourceOffsets() {
     Environment env = Cel.newBuilder().build();
@@ -25,11 +35,8 @@ public final class ParserRecoveryTest {
     assertEquals(plain.bindings[0].sourceStart + 17, embedded.bindings[0].sourceStart);
     for (String invalid :
         java.util.List.of("[1 + , 2 + ]", "@", "'\\q'", "1 + @", "9223372036854775808", "[")) {
-      CelException normal =
-          assertThrows(CelException.class, () -> new Parser(invalid, env).parse());
-      CelException shifted =
-          assertThrows(
-              CelException.class, () -> new Parser(invalid, env, shifted(invalid)).parse());
+      CelException normal = assertThrows(CelException.class, () -> parsePlain(invalid, env));
+      CelException shifted = assertThrows(CelException.class, () -> parseShifted(invalid, env));
       assertEquals(normal.issues().size(), shifted.issues().size());
       for (int i = 0; i < normal.issues().size(); i++)
         assertEquals(
@@ -54,15 +61,13 @@ public final class ParserRecoveryTest {
       assertTrue(source + " " + error.getMessage(), error.issues().size() >= 2);
       for (CelException.Issue issue : error.issues()) assertTrue(issue.line() > 0);
     }
-    CelException bounded =
-        assertThrows(CelException.class, () -> env.compile("f(" + ", ".repeat(200) + ")"));
+    String manyEmptyArguments = "f(" + ", ".repeat(200) + ")";
+    CelException bounded = assertThrows(CelException.class, () -> env.compile(manyEmptyArguments));
     assertEquals(100, bounded.issues().size());
+    var tiny = Cel.newBuilder().maxAstNodes(2).build();
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
-        assertThrows(
-                CelException.class,
-                () -> Cel.newBuilder().maxAstNodes(2).build().compile("[1 + , 2 + , 3 + ]"))
-            .code());
+        assertThrows(CelException.class, () -> tiny.compile("[1 + , 2 + , 3 + ]")).code());
     assertThrows(CelException.class, () -> env.compile("[1 + , 2 + @]"));
     assertThrows(CelException.class, () -> env.compile("[1 + , 2 +"));
     assertThrows(CelException.class, () -> env.compile("{'a' (1+2), 'b': }"));

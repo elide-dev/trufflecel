@@ -96,8 +96,8 @@ final class WellKnownTypes {
           || seconds > 315576000000L
           || nanos <= -1000000000L
           || nanos >= 1000000000L
-          || seconds > 0 && nanos < 0
-          || seconds < 0 && nanos > 0)
+          || (seconds > 0 && nanos < 0)
+          || (seconds < 0 && nanos > 0))
         throw Values.error(CelException.Code.OVERFLOW, "invalid protobuf Duration");
       return Functions.checkedDuration(Duration.ofSeconds(seconds, nanos));
     }

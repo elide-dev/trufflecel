@@ -4,6 +4,7 @@ import com.google.protobuf.*;
 import com.google.protobuf.Descriptors.*;
 import com.oracle.truffle.api.nodes.NodeUtil;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /**
  * CEL's canonical protobuf AST interchange, in the optional protobuf artifact. Messages use the
@@ -206,8 +207,8 @@ public final class CanonicalAst {
         var messages = new HashMap<String, Descriptor>();
         for (String schema : List.of("cel.expr.Expr", "cel.expr.CheckedExpr"))
           for (Descriptor descriptor :
-              file(CanonicalSchema.MESSAGES.get(schema).getFile(), files).getMessageTypes())
-            add(descriptor, messages);
+              file(Objects.requireNonNull(CanonicalSchema.MESSAGES.get(schema)).getFile(), files)
+                  .getMessageTypes()) add(descriptor, messages);
         return Map.copyOf(messages);
       } catch (DescriptorValidationException impossible) {
         throw new ExceptionInInitializerError(impossible);
@@ -256,7 +257,7 @@ public final class CanonicalAst {
 
     Message copy(Message source, int depth, Set<Long> resolving) {
       boolean expression = source.getDescriptorForType().getFullName().equals("cel.expr.Expr");
-      if (expression && ++count > reader.environment.maxAstNodes
+      if ((expression && ++count > reader.environment.maxAstNodes)
           || depth > reader.environment.maxDepth)
         throw Values.error(
             CelException.Code.RESOURCE_EXHAUSTED, "macro source size/depth limit exceeded");
@@ -309,7 +310,8 @@ public final class CanonicalAst {
       var input = CodedInputStream.newInstance(bytes.toByteArray());
       input.setRecursionLimit(512);
       return prototype(schema).newBuilderForType().mergeFrom(input).build();
-    } catch (java.io.IOException e) {
+    } catch (java.io.IOException unused) {
+      // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(CelException.Code.INVALID_ARGUMENT, "Invalid canonical protobuf");
     }
   }
@@ -503,6 +505,8 @@ public final class CanonicalAst {
     }
 
     ExprNode expression(Message expr, int depth) {
+      // Decodes a detached tree before any call target exists.
+      com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
       if (++count > Math.min(environment.maxAstNodes, environment.maxSourceLength)
           || depth > environment.maxDepth)
         throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "AST size/depth limit exceeded");
@@ -793,7 +797,7 @@ public final class CanonicalAst {
       return call(name, null, Arrays.asList(args));
     }
 
-    Message call(String name, Message target, List<Message> args) {
+    Message call(String name, @Nullable Message target, List<Message> args) {
       return wrap(
           "call_expr",
           target == null
@@ -840,7 +844,7 @@ public final class CanonicalAst {
     Message expression(ExprNode node) {
       Message result =
           switch (node.kind) {
-            case CONSTANT -> literal(node.value);
+            case CONSTANT -> literal(node.payload());
             case IDENT -> ident(node.name);
             case SELECT ->
                 Boolean.TRUE.equals(node.value)
@@ -892,7 +896,7 @@ public final class CanonicalAst {
                 Object key =
                     node.kind == ExprNode.Kind.MAP
                         ? expression(node.children[i++])
-                        : ((String[]) node.value)[i];
+                        : node.names()[i];
                 ExprNode value = node.children[i++];
                 entries.add(
                     message(
@@ -911,7 +915,7 @@ public final class CanonicalAst {
                   message(
                       "cel.expr.Expr.CreateStruct", "message_name", node.name, "entries", entries));
             }
-            case BLOCK_INDEX -> call("cel.index", literal(node.value));
+            case BLOCK_INDEX -> call("cel.index", literal(node.payload()));
             case BLOCK -> {
               var slots = new ArrayList<Message>();
               for (int i = 0; i < node.children.length - 1; i++)
@@ -922,7 +926,7 @@ public final class CanonicalAst {
                   expression(node.children[node.children.length - 1]));
             }
             case COMPREHENSION -> {
-              String[] names = (String[]) node.value;
+              String[] names = node.names();
               yield loop(
                   names[1],
                   names[2],
@@ -1000,7 +1004,7 @@ public final class CanonicalAst {
                 "test_only",
                 true));
       }
-      String[] names = (String[]) node.value;
+      String[] names = node.names();
       String acc = "@trufflecel_acc_" + nextId;
       if (node.name.equals("bind"))
         return call(

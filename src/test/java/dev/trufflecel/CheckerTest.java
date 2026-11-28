@@ -94,8 +94,8 @@ public class CheckerTest {
             "duration('1s').getDate()")) {
       assertThrows(expr, CelException.class, () -> env.parse(expr).evaluate());
     }
-    assertThrows(
-        CelException.class, () -> Cel.newBuilder().macros(false).build().compile("has({'a':1}.a)"));
+    Environment noMacros = Cel.newBuilder().macros(false).build();
+    assertThrows(CelException.class, () -> noMacros.compile("has({'a':1}.a)"));
   }
 
   @Test
@@ -203,13 +203,11 @@ public class CheckerTest {
           operator,
           CelException.class,
           () -> checker.check(new ExprNode(ExprNode.Kind.CALL, operator, false, 0, one), Map.of()));
-    assertThrows(
-        CelException.class,
-        () ->
-            checker.check(new ExprNode(ExprNode.Kind.CALL, "!", false, 0, truth, truth), Map.of()));
-    assertThrows(
-        CelException.class,
-        () -> checker.check(new ExprNode(ExprNode.Kind.CALL, "neg", false, 0), Map.of()));
+    Map<String, CelType> noLocals = Map.of();
+    var binaryNot = new ExprNode(ExprNode.Kind.CALL, "!", false, 0, truth, truth);
+    assertThrows(CelException.class, () -> checker.check(binaryNot, noLocals));
+    var nullaryNegation = new ExprNode(ExprNode.Kind.CALL, "neg", false, 0);
+    assertThrows(CelException.class, () -> checker.check(nullaryNegation, noLocals));
     assertEquals(
         CelType.type(CelType.INT),
         checker.check(new ExprNode(ExprNode.Kind.CONSTANT, "", CelType.INT, 0), Map.of()));
@@ -226,7 +224,8 @@ public class CheckerTest {
     // A bare IDENT as the has argument is rejected, mirroring the parser's guard.
     var ident = new ExprNode(ExprNode.Kind.IDENT, "x", null, 0);
     var malformed = new ExprNode(ExprNode.Kind.MACRO, "has", null, 0, ident);
-    var error = assertThrows(CelException.class, () -> checker.check(malformed, Map.of()));
+    Map<String, CelType> noLocals = Map.of();
+    var error = assertThrows(CelException.class, () -> checker.check(malformed, noLocals));
     assertTrue(error.getMessage().contains("has requires a field selection"));
     // A SELECT argument passes the structural guard and type-checks normally.
     var mapEnv = Cel.newBuilder().variable("x", CelType.map(CelType.STRING, CelType.INT)).build();
@@ -288,7 +287,8 @@ public class CheckerTest {
           CelException.Code.TYPE,
           assertThrows(CelException.class, () -> env.compile(type + "{" + field + ": null}"))
               .code());
-    assertThrows(CelException.class, () -> env.parse(type + "{single_int32: null}").evaluate());
+    Program unchecked = env.parse(type + "{single_int32: null}");
+    assertThrows(CelException.class, unchecked::evaluate);
   }
 
   @Test

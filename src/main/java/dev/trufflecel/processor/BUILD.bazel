@@ -2,15 +2,19 @@ load("@rules_java//java:defs.bzl", "java_library", "java_plugin")
 
 java_library(
     name = "processor",
-    srcs = ["PojoProcessor.java"],
-    resources = ["META-INF/services/javax.annotation.processing.Processor"],
+    srcs = [
+        "PojoProcessor.java",
+        "package-info.java",
+    ],
     resource_strip_prefix = "src/main/java/dev/trufflecel/processor",
+    resources = ["META-INF/services/javax.annotation.processing.Processor"],
     visibility = ["//visibility:public"],
+    deps = ["@maven//:org_jspecify_jspecify"],
 )
 
 java_plugin(
     name = "plugin",
     processor_class = "dev.trufflecel.processor.PojoProcessor",
-    deps = [":processor"],
     visibility = ["//visibility:public"],
+    deps = [":processor"],
 )

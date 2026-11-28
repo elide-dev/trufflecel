@@ -94,3 +94,14 @@ func TestProcessorStaysOutsideRuntimeLibrary(t *testing.T) {
 		t.Fatalf("processor must remain an independent host artifact: %v", generated.Gen)
 	}
 }
+
+func TestProcessorKeepsNullnessAnnotationDependency(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "package-info.java"), []byte("@NullMarked\npackage dev.trufflecel.processor;\nimport org.jspecify.annotations.NullMarked;"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	generated := (&java{}).GenerateRules(language.GenerateArgs{Dir: dir, Rel: "src/main/java/dev/trufflecel/processor", RegularFiles: []string{"package-info.java"}})
+	if deps := generated.Gen[0].AttrStrings("deps"); len(deps) != 1 || deps[0] != "@maven//:org_jspecify_jspecify" {
+		t.Fatalf("processor must depend only on JSpecify: %v", deps)
+	}
+}

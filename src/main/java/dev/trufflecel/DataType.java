@@ -2,6 +2,7 @@ package dev.trufflecel;
 
 import dev.elide.truffledata.*;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /** Explicit schema binding for native TruffleData rows, including JDBC batches. */
 public final class DataType implements ObjectType {
@@ -9,6 +10,8 @@ public final class DataType implements ObjectType {
   private final Schema schema;
   private final Map<String, CelType> fields;
 
+  // Embedder schema binding, validated when the adapter is created and before compilation.
+  @SuppressWarnings("TruffleStackfulException")
   public DataType(String name, Schema schema) {
     this.name = Objects.requireNonNull(name);
     this.schema = Objects.requireNonNull(schema);
@@ -40,9 +43,9 @@ public final class DataType implements ObjectType {
     return field.constraints().integer() != null && !field.constraints().integer().signed();
   }
 
-  private static boolean unsignedElement(Field field) {
+  private static @Nullable Field unsignedElement(Field field) {
     Field element = field.constraints().element();
-    return element != null && unsigned(element);
+    return element != null && unsigned(element) ? element : null;
   }
 
   private static CelType elementType(Field field) {
@@ -90,7 +93,7 @@ public final class DataType implements ObjectType {
       return result instanceof ExactNumber number
           ? UInt.parse(number.decimal().toBigIntegerExact().toString())
           : new UInt((Long) result);
-    if (result != DataNull.INSTANCE && f.kind() == Field.Kind.ARRAY && unsignedElement(f))
+    if (result != DataNull.INSTANCE && f.kind() == Field.Kind.ARRAY && unsignedElement(f) != null)
       return unsignedArray((DataArray) result);
     return DataValues.from(result);
   }
@@ -125,21 +128,23 @@ public final class DataType implements ObjectType {
             f.kind() == Field.Kind.EXACT
                 ? new ExactNumber(new java.math.BigDecimal(u.toBigInteger()))
                 : u.bits();
-      else if (f.kind() == Field.Kind.ARRAY && value instanceof List<?> list)
+      else if (f.kind() == Field.Kind.ARRAY && value instanceof List<?> list) {
+        Field element = unsignedElement(f);
         value =
-            unsignedElement(f)
-                ? toUnsignedArray(list, f.constraints().element())
+            element != null
+                ? toUnsignedArray(list, element)
                 : new DataArray(
                     list.stream()
                         .map(item ->
                             item == null || item == CelNull.INSTANCE ? DataNull.INSTANCE : item)
                         .toArray());
+      }
       row[i] = value == CelNull.INSTANCE ? DataNull.INSTANCE : value;
     }
     try {
       return Batch.copyOf(schema, Collections.singletonList(row), Limits.DEFAULT).row(0);
     } catch (ContractViolation e) {
-      throw Values.error(CelException.Code.INVALID_ARGUMENT, e.getMessage());
+      throw Values.error(CelException.Code.INVALID_ARGUMENT, String.valueOf(e.getMessage()));
     }
   }
 

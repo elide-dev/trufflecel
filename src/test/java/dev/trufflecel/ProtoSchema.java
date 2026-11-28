@@ -52,7 +52,7 @@ public final class ProtoSchema {
     return new Adapter(name, schemas.get(name)).construct(new LinkedHashMap<>(fields));
   }
 
-  private CelType scalarType(Field f) {
+  private static CelType scalarType(Field f) {
     return switch (f.scalar) {
       case 1, 2 -> CelType.DOUBLE;
       case 4, 6, 7, 13 -> CelType.UINT;
@@ -78,7 +78,7 @@ public final class ProtoSchema {
     return f.repeated ? CelType.list(scalarType(f)) : scalarType(f);
   }
 
-  private Object defaultValue(Field f) {
+  private static Object defaultValue(Field f) {
     if (f.map) return Map.of();
     if (f.repeated) return List.of();
     if (f.message != null && !f.message.isEmpty()) {
@@ -137,8 +137,8 @@ public final class ProtoSchema {
       String shortName = f.message.startsWith("google.protobuf.") ? f.message.substring(16) : "";
       if (shortName.endsWith("Value")) return WellKnownTypes.wrapperValue(shortName, v);
       if (f.message.equals("google.protobuf.Any")) return v;
-      if (f.message.equals("google.protobuf.Timestamp") && v instanceof Instant
-          || f.message.equals("google.protobuf.Duration") && v instanceof Duration) return v;
+      if ((f.message.equals("google.protobuf.Timestamp") && v instanceof Instant)
+          || (f.message.equals("google.protobuf.Duration") && v instanceof Duration)) return v;
       if (v instanceof Message m && m.typeName.equals(f.message)) return v;
       throw Values.overload("protobuf message assignment");
     }

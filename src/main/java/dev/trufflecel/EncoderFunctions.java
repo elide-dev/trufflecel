@@ -8,6 +8,7 @@ import java.util.*;
 import org.snakeyaml.engine.v2.api.*;
 import org.snakeyaml.engine.v2.api.lowlevel.Parse;
 import org.snakeyaml.engine.v2.events.Event;
+import org.jspecify.annotations.Nullable;
 
 /** Bounded data-only encoders; never constructs Java beans or resolves application classes. */
 final class EncoderFunctions {
@@ -44,7 +45,8 @@ final class EncoderFunctions {
                   }
                 });
         return yamlOutput.toString();
-      } catch (org.snakeyaml.engine.v2.exceptions.YamlEngineException e) {
+      } catch (org.snakeyaml.engine.v2.exceptions.YamlEngineException unused) {
+        // CEL errors are stackless values and deliberately keep no host cause.
         throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "encoder limit exceeded");
       }
     }
@@ -114,7 +116,7 @@ final class EncoderFunctions {
       /* try double */
     }
     double result = Double.parseDouble(text);
-    if (!Double.isFinite(result)) throw new IllegalArgumentException("non-finite JSON number");
+    if (!Double.isFinite(result)) throw Stackless.illegalArgument("non-finite JSON number");
     return result;
   }
 
@@ -140,7 +142,7 @@ final class EncoderFunctions {
         var map = new LinkedHashMap<Object, Object>();
         while (reader.hasNext()) {
           String key = reader.nextName();
-          if (map.containsKey(key)) throw new IllegalArgumentException("duplicate JSON key");
+          if (map.containsKey(key)) throw Stackless.illegalArgument("duplicate JSON key");
           map.put(key, read(reader, ctx, depth + 1));
         }
         reader.endObject();
@@ -149,7 +151,7 @@ final class EncoderFunctions {
     };
   }
 
-  private static Object yamlValue(Object value, EvalContext ctx, int depth) {
+  private static Object yamlValue(@Nullable Object value, EvalContext ctx, int depth) {
     depth(depth, ctx);
     if (value == null) return CelNull.INSTANCE;
     if (value instanceof Number n) return number(n.toString());
@@ -164,14 +166,14 @@ final class EncoderFunctions {
       for (var entry : map.entrySet()) {
         Object key = entry.getKey();
         if (!(key instanceof String || key instanceof Number || key instanceof Boolean))
-          throw new IllegalArgumentException("invalid YAML key");
+          throw Stackless.illegalArgument("invalid YAML key");
         String name = key.toString();
-        if (result.containsKey(name)) throw new IllegalArgumentException("duplicate YAML key");
+        if (result.containsKey(name)) throw Stackless.illegalArgument("duplicate YAML key");
         result.put(name, yamlValue(entry.getValue(), ctx, depth + 1));
       }
       return Collections.unmodifiableMap(result);
     }
-    throw new IllegalArgumentException("invalid YAML value");
+    throw Stackless.illegalArgument("invalid YAML value");
   }
 
   private static Object convert(Object value, CelType type, EvalContext ctx) {
@@ -179,7 +181,7 @@ final class EncoderFunctions {
     if (type.isDyn()) return value;
     // Parsing emits UInt only for positive integers outside the signed-int range.
     if (type.equals(CelType.INT) && value instanceof UInt)
-      throw new IllegalArgumentException("JSON integer exceeds the signed-int range");
+      throw Stackless.illegalArgument("JSON integer exceeds the signed-int range");
     if (type.equals(CelType.UINT) && value instanceof Long n && n >= 0) return new UInt(n);
     if (type.equals(CelType.DOUBLE) && value instanceof Long n) return n.doubleValue();
     if (type.equals(CelType.DOUBLE) && value instanceof UInt u)
@@ -211,13 +213,13 @@ final class EncoderFunctions {
       for (var item : map.entrySet()) {
         String name = (String) item.getKey();
         CelType fieldType = objectType.fields().get(name);
-        if (fieldType == null) throw new IllegalArgumentException("unknown object field");
+        if (fieldType == null) throw Stackless.illegalArgument("unknown object field");
         fields.put(name, convert(item.getValue(), fieldType, ctx));
       }
       return objectType.construct(fields);
     }
     if (type.accepts(Values.type(value))) return value;
-    throw new IllegalArgumentException("JSON type mismatch");
+    throw Stackless.illegalArgument("JSON type mismatch");
   }
 
   private static Object jsonValue(Object value, EvalContext ctx, int depth) {
@@ -244,9 +246,9 @@ final class EncoderFunctions {
         if (!(key instanceof String
             || key instanceof Long
             || key instanceof UInt
-            || key instanceof Boolean)) throw new IllegalArgumentException("invalid JSON map key");
+            || key instanceof Boolean)) throw Stackless.illegalArgument("invalid JSON map key");
         String name = key.toString();
-        if (result.containsKey(name)) throw new IllegalArgumentException("duplicate JSON map key");
+        if (result.containsKey(name)) throw Stackless.illegalArgument("duplicate JSON map key");
         result.put(name, jsonValue(entry.getValue(), ctx, depth + 1));
       }
       return result;
@@ -259,7 +261,7 @@ final class EncoderFunctions {
             fields.put(field, jsonValue(type.get(value, field), ctx, depth + 1));
         return fields;
       }
-    throw new IllegalArgumentException("value cannot be encoded as JSON");
+    throw Stackless.illegalArgument("value cannot be encoded as JSON");
   }
 
   /** Serialize the normalized data model, charging output before writing to the destination. */
@@ -270,7 +272,7 @@ final class EncoderFunctions {
       writer.flush();
       writer.close();
     } catch (IOException e) {
-      throw new IllegalArgumentException(e);
+      throw Stackless.illegalArgument(e);
     }
   }
 

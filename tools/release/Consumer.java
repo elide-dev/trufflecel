@@ -1,3 +1,5 @@
+package dev.trufflecel.release;
+
 import com.google.protobuf.Int64Value;
 import dev.elide.truffledata.Batch;
 import dev.elide.truffledata.Field;

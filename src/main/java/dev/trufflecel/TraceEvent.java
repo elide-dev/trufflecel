@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Owned public result or CEL failure for one expression; skipped subtrees emit no event. Offset and
@@ -12,8 +13,8 @@ public record TraceEvent(
     int line,
     int column,
     String kind,
-    Object value,
-    CelException error,
+    @Nullable Object value,
+    @Nullable CelException error,
     CelException.OffsetEncoding offsetEncoding) {
   public TraceEvent {
     Objects.requireNonNull(offsetEncoding);
@@ -26,8 +27,8 @@ public record TraceEvent(
       int line,
       int column,
       String kind,
-      Object value,
-      CelException error) {
+      @Nullable Object value,
+      @Nullable CelException error) {
     this(expressionId, offset, line, column, kind, value, error, CelException.OffsetEncoding.UTF16);
   }
 }

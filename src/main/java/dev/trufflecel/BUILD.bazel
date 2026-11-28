@@ -79,6 +79,7 @@ java_library(
         "Program.java",
         "Re2Regex.java",
         "Regex.java",
+        "Stackless.java",
         "TraceEvent.java",
         "TraceListener.java",
         "TracedProgram.java",
@@ -90,6 +91,7 @@ java_library(
         "Values.java",
         "WellKnownTypes.java",
         "WriteNode.java",
+        "package-info.java",
     ],
     plugins = [
         ":truffle_processor",
@@ -118,6 +120,7 @@ java_library(
     deps = [
         ":trufflecel",
         "@maven//:org_graalvm_shadowed_json",
+        "@maven//:org_jspecify_jspecify",
     ],
 )
 
@@ -136,5 +139,6 @@ java_library(
         "@maven//:dev_elide_truffledata_protobuf",
         "@maven//:dev_elide_truffledata_protobuf_runtime",
         "@maven//:org_graalvm_truffle_truffle_api",
+        "@maven//:org_jspecify_jspecify",
     ],
 )

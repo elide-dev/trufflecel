@@ -26,6 +26,7 @@ maven.install(
         "junit:junit:4.13.2",
         "com.google.code.gson:gson:2.15.0",
         "org.snakeyaml:snakeyaml-engine:3.2",
+        "org.jspecify:jspecify:1.0.1",
         "io.grpc:grpc-netty-shaded:1.86.0",
         "io.grpc:grpc-protobuf:1.86.0",
         "io.grpc:grpc-stub:1.86.0",

@@ -12,7 +12,7 @@ import static org.junit.Assert.*;
 @RunWith(Parameterized.class)
 public class ConformanceTest {
   @Parameterized.Parameters(name = "{0}")
-  public static Collection<Object[]> cases() throws Exception {
+  public static List<Object[]> cases() throws Exception {
     var result = new ArrayList<Object[]>();
     for (JsonElement file :
         JsonParser.parseString(Files.readString(Path.of("third_party/cel-spec/corpus.json")))
@@ -87,7 +87,7 @@ public class ConformanceTest {
     conforms(false, false, false, true);
   }
 
-  private Program plan(Environment env, String source, boolean check, boolean canonical) {
+  private static Program plan(Environment env, String source, boolean check, boolean canonical) {
     if (!canonical) return check ? env.compile(source) : env.parse(source);
     var parsed = CanonicalAst.parse(env, source);
     return CanonicalAst.program(env, check ? CanonicalAst.check(env, parsed) : parsed);
@@ -150,7 +150,7 @@ public class ConformanceTest {
     } catch (CelException e) {
       // Strict validation reports certain evaluation failures from compile; the corpus expects
       // them at evaluation, or never evaluates the (type-correct) check-only expression.
-      if (strict && (error || flag("check_only") && e.code() != CelException.Code.TYPE)) return;
+      if (strict && (error || (flag("check_only") && e.code() != CelException.Code.TYPE))) return;
       // A check-only expression whose host function name collides with a standard or extension
       // function is statically rejected by the checker (the standard/extension signature is
       // checked instead of the host declaration), but the corpus considers it type-correct under

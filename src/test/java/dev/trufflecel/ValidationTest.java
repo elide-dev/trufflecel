@@ -15,10 +15,6 @@ import org.junit.Test;
  * budget costs are unchanged) and the every-path rule of strict validation.
  */
 public final class ValidationTest {
-  private static Environment.Builder strict() {
-    return Cel.newBuilder().validation(Environment.Validation.STRICT);
-  }
-
   private static Environment standard(Environment.Validation policy) {
     return Cel.newBuilder()
         .validation(policy)
@@ -94,7 +90,8 @@ public final class ValidationTest {
             "b || duration('1x') == duration('1s')",
             "[{'a': 1, 'a': 2}, m]",
             "[9223372036854775807 + 1, x]"))
-      assertEquals(source, CelException.Code.class, rejects(env, source).code().getClass());
+      assertEquals(
+          source, CelException.Code.class, rejects(env, source).code().getDeclaringClass());
     assertEquals(CelException.Code.INVALID_ARGUMENT, rejects(env, "b && s.matches('(')").code());
     assertEquals(CelException.Code.INVALID_ARGUMENT, rejects(env, "timestamp('abc')").code());
     assertEquals(
@@ -240,8 +237,8 @@ public final class ValidationTest {
     assertEquals(1L, env.compile("optional.of(1).value()").evaluate());
     assertEquals(false, env.compile("optional.none().hasValue()").evaluate());
     assertEquals(CelType.INT, env.compile("type(1)").evaluate());
-    CelException e =
-        assertThrows(CelException.class, () -> env.compile("'abc'.matches('(')").evaluate());
+    var invalidPattern = env.compile("'abc'.matches('(')");
+    CelException e = assertThrows(CelException.class, () -> invalidPattern.evaluate());
     assertEquals(CelException.Code.INVALID_ARGUMENT, e.code());
     assertEquals("invalid regular expression", e.issues().get(0).message());
     assertTrue(e.expressionId() > 0);
@@ -320,7 +317,7 @@ public final class ValidationTest {
   }
 
   @Test
-  public void foldedSubtreesChargeTheOriginalBudget() throws Exception {
+  public void foldedSubtreesChargeTheOriginalBudget() {
     try (Context context = Context.newBuilder("cel").build()) {
       context.enter();
       try {
@@ -527,7 +524,7 @@ public final class ValidationTest {
   }
 
   @Test
-  public void constantPatternsArePrecompiledAndDynamicPatternsAreCached() throws Exception {
+  public void constantPatternsArePrecompiledAndDynamicPatternsAreCached() {
     Environment env = standard(Environment.Validation.DEFERRED);
     Program program = env.compile("s.matches('^a+$')");
     assertEquals(true, program.evaluate(Map.of("s", "aaa")));
@@ -657,6 +654,8 @@ public final class ValidationTest {
   }
 
   @Test
+  // NullAway: deliberately passes null to check that the API rejects it.
+  @SuppressWarnings("NullAway")
   public void comprehensionNestingValidator() {
     Environment env =
         Cel.newBuilder().maxComprehensionNesting(1).variable("x", CelType.INT).build();
@@ -683,8 +682,10 @@ public final class ValidationTest {
       chain = "cel.bind(" + name + ", x, " + chain + ")";
     assertEquals(9L, Cel.compile(chain).evaluate(Map.of("x", 1L)));
     assertEquals(9L, Cel.compile(chain.replace("x,", "1,")).evaluate());
-    assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().maxComprehensionNesting(0));
-    assertThrows(NullPointerException.class, () -> Cel.newBuilder().validation(null));
+    var nesting = Cel.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> nesting.maxComprehensionNesting(0));
+    var validationBuilder = Cel.newBuilder();
+    assertThrows(NullPointerException.class, () -> validationBuilder.validation(null));
   }
 
   @Test

@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -37,7 +39,12 @@ public final class NegativeCases {
   }
 
   /** Marker for a successful evaluation whose value is not part of the assertion. */
-  public static final Object ANY = new Object();
+  /** Matches any successful value; a dedicated type keeps the comparison identity-only. */
+  public enum Wildcard {
+    ANY
+  }
+
+  public static final Wildcard ANY = Wildcard.ANY;
 
   /**
    * The outcome of one path. A null phase means the expression evaluates to {@code value}; a null
@@ -94,7 +101,12 @@ public final class NegativeCases {
    * disagree.
    */
   public record Upstream(
-      Kind kind, Phase phase, String code, boolean folds, String note, Upstream pratt) {
+      Kind kind,
+      @Nullable Phase phase,
+      @Nullable String code,
+      boolean folds,
+      @Nullable String note,
+      @Nullable Upstream pratt) {
     public enum Kind {
       REJECTS,
       ACCEPTS,
@@ -420,6 +432,7 @@ public final class NegativeCases {
       Outcome unchecked,
       Outcome strict,
       Upstream upstream) {
+    @Override
     public Outcome unchecked() {
       return unchecked == null ? checked : unchecked;
     }
@@ -565,6 +578,9 @@ public final class NegativeCases {
 
   private static final List<Case> ALL = new ArrayList<>();
   private static final Set<String> CASES = new HashSet<>();
+
+  // Set only while the static initializer registers each area's cases; c() tags them with it.
+  @SuppressWarnings("NonFinalStaticField")
   private static Area current;
 
   private static Builder c(String id, String source) {
@@ -1145,7 +1161,7 @@ public final class NegativeCases {
         .bind("d", Double.POSITIVE_INFINITY)
         .error(CelException.Code.OVERFLOW, "NUMERIC_OVERFLOW");
     c("int-of-two-pow-63", "int(d)")
-        .bind("d", 9223372036854775808.0)
+        .bind("d", 0x1p63)
         .error(CelException.Code.OVERFLOW, "NUMERIC_OVERFLOW");
     c("uint-of-negative-int", "uint(x)")
         .bind("x", -1L)

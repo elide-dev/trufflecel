@@ -6,7 +6,7 @@ import java.util.*;
 import org.jspecify.annotations.Nullable;
 
 final class Parser {
-  private record Token(String kind, String text, Object value, int offset) {}
+  private record Token(String kind, String text, @Nullable Object value, int offset) {}
 
   static final Set<String> RESERVED =
       Set.of(
@@ -34,7 +34,7 @@ final class Parser {
   private final int @Nullable [] offsets;
   private int cursor, depth, consumedEnd;
   private Token token;
-  private List<CelException.Issue> issues;
+  private @Nullable List<CelException.Issue> issues;
 
   Parser(String source, Environment env) {
     this(source, env, null);
@@ -89,6 +89,14 @@ final class Parser {
     }
   }
 
+  // Parsing builds detached trees before any call target exists.
+  private ExprNode entryExpression(String end, boolean optional) {
+    com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
+    ExprNode entry = entryExpression(end);
+    entry.optionalEntry = optional;
+    return entry;
+  }
+
   private int nodeCount;
 
   private ExprNode created(ExprNode node) {
@@ -97,7 +105,7 @@ final class Parser {
   }
 
   private ExprNode node(
-      ExprNode.Kind kind, String name, Object value, int offset, ExprNode... children) {
+      ExprNode.Kind kind, String name, @Nullable Object value, int offset, ExprNode... children) {
     return created(new ExprNode(kind, name, value, offset, children));
   }
 
@@ -181,7 +189,8 @@ final class Parser {
       case "NUMBER":
         return number(t, false);
       case "VALUE":
-        return constant(t.value, t.offset);
+        // The lexer always attaches the decoded literal to a VALUE token.
+        return constant(Objects.requireNonNull(t.value), t.offset);
       case "IDENT", ".":
         {
           String name = t.kind.equals(".") ? "." + identifier(false) : t.text;
@@ -208,8 +217,7 @@ final class Parser {
                 boolean optional = accept("?");
                 ExprNode key = expression(0);
                 expect(":");
-                ExprNode entry = entryExpression("}");
-                entry.optionalEntry = optional;
+                ExprNode entry = entryExpression("}", optional);
                 entries.add(key);
                 entries.add(entry);
               } catch (CelException failure) {
@@ -257,8 +265,7 @@ final class Parser {
               String field = identifier(true);
               if (names.contains(field)) throw error("duplicate field: " + field);
               expect(":");
-              ExprNode entry = entryExpression("}");
-              entry.optionalEntry = optional;
+              ExprNode entry = entryExpression("}", optional);
               names.add(field);
               values.add(entry);
             } catch (CelException failure) {
@@ -281,6 +288,7 @@ final class Parser {
   }
 
   private ExprNode call(String name, boolean receiver, int offset, ArrayList<ExprNode> args) {
+    com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
     if (issues != null)
       return node(ExprNode.Kind.CALL, name, receiver, offset, args.toArray(ExprNode[]::new));
     if (env.macros) {
@@ -375,7 +383,7 @@ final class Parser {
               .contains(name)) {
         boolean two =
             name.startsWith("transform")
-                || Set.of("all", "exists", "existsOne").contains(name) && args.size() == 4;
+                || (Set.of("all", "exists", "existsOne").contains(name) && args.size() == 4);
         int variables = two ? 2 : 1;
         int minimum = variables + 2;
         boolean filtered =
@@ -404,8 +412,8 @@ final class Parser {
 
   private long macroNames;
 
-  private ExprNode customMacro(
-      String name, boolean receiver, String prefix, int offset, List<ExprNode> args) {
+  private @Nullable ExprNode customMacro(
+      String name, boolean receiver, @Nullable String prefix, int offset, List<ExprNode> args) {
     Macro selected = null;
     int selectedRank = -1;
     boolean globalNamespace = false;
@@ -419,7 +427,7 @@ final class Parser {
                   .name()
                   .equals((prefix.startsWith(".") ? prefix.substring(1) : prefix) + "." + name);
       String function = !receiver && name.startsWith(".") ? name.substring(1) : name;
-      if (!(namespace || macro.receiver() == receiver && macro.name().equals(function))) continue;
+      if (!(namespace || (macro.receiver() == receiver && macro.name().equals(function)))) continue;
       if (macro.variadic() ? count < macro.argumentCount() : count != macro.argumentCount())
         continue;
       // Prefer fixed arity, then a qualified global match, independently of registration order.
@@ -475,8 +483,7 @@ final class Parser {
     if (!accept(end))
       do {
         boolean optional = accept("?");
-        ExprNode entry = entryExpression(end);
-        entry.optionalEntry = optional;
+        ExprNode entry = entryExpression(end, optional);
         result.add(entry);
         if (accept(end)) break;
         expect(",");
@@ -502,14 +509,15 @@ final class Parser {
       if (hex) s = s.substring(2);
       if (unsigned) return constant(new UInt(Long.parseUnsignedLong(s, base)), t.offset);
       return constant(Long.parseLong((negative ? "-" : "") + s, base), t.offset);
-    } catch (NumberFormatException e) {
+    } catch (NumberFormatException unused) {
+      // CEL errors are stackless values and deliberately keep no host cause.
       throw new CelException(
           CelException.Code.SYNTAX, "invalid or out-of-range number: " + t.text, t.offset);
     }
   }
 
   private String identifier(boolean selector) {
-    if (!(token.kind.equals("IDENT") || selector && token.kind.equals("QUOTED"))
+    if (!(token.kind.equals("IDENT") || (selector && token.kind.equals("QUOTED")))
         || (!selector && RESERVED.contains(token.text))) throw error("expected identifier");
     return take().text;
   }
@@ -531,6 +539,8 @@ final class Parser {
     return result;
   }
 
+  // Lexing the first token can fail before token is assigned, so the check is not redundant.
+  @SuppressWarnings("RedundantNullCheck")
   private CelException error(String message) {
     return new CelException(
         CelException.Code.SYNTAX, message, token == null ? locate(cursor) : token.offset);
@@ -687,7 +697,7 @@ final class Parser {
   }
 
   private static boolean asciiLetter(char c) {
-    return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z';
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
   }
 
   private Object string(boolean bytes, boolean raw) {
@@ -743,7 +753,7 @@ final class Parser {
         cp = source.codePointAt(cursor);
         cursor += Character.charCount(cp);
       }
-      if (!Character.isValidCodePoint(cp) || cp >= 0xd800 && cp <= 0xdfff)
+      if (!Character.isValidCodePoint(cp) || (cp >= 0xd800 && cp <= 0xdfff))
         throw error("invalid Unicode scalar");
       if (bytes) {
         if (byteEscape) binary.write(cp);

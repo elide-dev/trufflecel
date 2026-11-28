@@ -10,7 +10,7 @@ release_version(
 )
 
 DEPENDENCIES = {
-    "processor": [],
+    "processor": ["org.jspecify:jspecify:1.0.1"],
     "core": [
         "org.graalvm.polyglot:polyglot:25.5.5-elide.33",
         "org.graalvm.truffle:truffle-api:25.5.5-elide.33",
@@ -19,6 +19,7 @@ DEPENDENCIES = {
         "com.google.re2j:re2j:1.9",
         "com.google.code.gson:gson:2.15.0",
         "org.snakeyaml:snakeyaml-engine:3.2",
+        "org.jspecify:jspecify:1.0.1",
     ],
     "protobuf": [
         "dev.elide:trufflecel-core:{version}",
@@ -80,7 +81,7 @@ java_test(
     name = "consumer_test",
     plugins = [":published_pojo_processor"],
     srcs = ["Consumer.java"],
-    main_class = "Consumer",
+    main_class = "dev.trufflecel.release.Consumer",
     use_testrunner = False,
     deps = [
         ":core_import",

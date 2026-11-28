@@ -46,8 +46,10 @@ bazel run --config=local //tools:coverage
 ```
 
 Static analysis is Error Prone, NullAway and the trufflecheck Truffle rules
-(`tools/trufflecheck`). `--config=trufflecheck` enforces the profile; while
-`docs/TRUFFLECHECK_BASELINE.md` has open findings it is not yet a default gate.
+(`tools/trufflecheck`). `--config=trufflecheck` enforces the profile. Production
+code (`src/main`) has no findings and CI enforces it there
+(`bazel build --config=trufflecheck //src/main/...`); tests, benchmarks and tools
+still have open findings in `docs/TRUFFLECHECK_BASELINE.md`, so they are reported only.
 Fix findings or add a narrow, commented `@SuppressWarnings`, then regenerate the
 baseline with `bazel run //tools/trufflecheck:report` (add `-- --local` only without
 credentials). The

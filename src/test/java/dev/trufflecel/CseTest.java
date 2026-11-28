@@ -273,7 +273,8 @@ public final class CseTest {
   }
 
   @Test
-  public void sourceInstrumentationAndConcurrentReuseRemainIndependent() throws Exception {
+  public void sourceInstrumentationAndConcurrentReuseRemainIndependent()
+      throws InterruptedException, ExecutionException {
     Environment environment = environment(true);
     String source = "(x + 1) * (x + 1)";
     var prepared = environment.prepare(source);

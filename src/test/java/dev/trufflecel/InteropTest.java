@@ -53,14 +53,17 @@ public class InteropTest {
       assertTrue(context.eval("cel", "lookup[1] == 'one' && lookup.two == 2").asBoolean());
       ProxyArray huge =
           new ProxyArray() {
+            @Override
             public Object get(long index) {
               throw new AssertionError("oversize array must not be read");
             }
 
+            @Override
             public void set(long index, Value value) {
               throw new UnsupportedOperationException();
             }
 
+            @Override
             public long getSize() {
               return 1_000_001;
             }
@@ -194,14 +197,17 @@ public class InteropTest {
       var bindings = context.getBindings("cel");
       ProxyArray million =
           new ProxyArray() {
+            @Override
             public long getSize() {
               return 1_000_000;
             }
 
+            @Override
             public Object get(long index) {
               return 1L;
             }
 
+            @Override
             public void set(long index, Value value) {
               throw new UnsupportedOperationException();
             }
@@ -209,30 +215,37 @@ public class InteropTest {
       assertThrows(IllegalArgumentException.class, () -> bindings.putMember("large", million));
       ProxyObject tooManyKeys =
           new ProxyObject() {
+            @Override
             public Object getMember(String name) {
               throw new AssertionError("must reject key count before values");
             }
 
+            @Override
             public Object getMemberKeys() {
               return new ProxyArray() {
+                @Override
                 public long getSize() {
                   return 1_000_001;
                 }
 
+                @Override
                 public Object get(long index) {
                   return "key";
                 }
 
+                @Override
                 public void set(long index, Value value) {
                   throw new UnsupportedOperationException();
                 }
               };
             }
 
+            @Override
             public boolean hasMember(String name) {
               return true;
             }
 
+            @Override
             public void putMember(String name, Value value) {
               throw new UnsupportedOperationException();
             }
@@ -281,6 +294,17 @@ public class InteropTest {
           assertEquals(255, context.eval("cel", "ints[0]").asInt());
         }
       }
+    }
+  }
+
+  @Test
+  public void hostFunctionsAreNotUnwrappedAsHostData() {
+    // A host method is a host object without a local Java object (asHostObject is isolated).
+    try (Context context = Context.newBuilder("cel").allowHostAccess(HostAccess.ALL).build()) {
+      var bindings = context.getBindings("cel");
+      Value method = context.asValue(new ArrayList<>()).getMember("size");
+      assertTrue(method.canExecute());
+      assertThrows(IllegalArgumentException.class, () -> bindings.putMember("f", method));
     }
   }
 

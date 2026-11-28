@@ -29,13 +29,16 @@ public class RuntimeTest {
     assertEquals(
         Arrays.asList(null, Map.of("k", List.of(2L))),
         Cel.compile("[null, {'k': [2]}]").evaluate());
-    assertThrows(CelException.class, () -> Cel.compile("1").test());
-    assertThrows(CelException.class, () -> Cel.compile("missing", Set.of("allowed")));
-    assertThrows(CelException.class, () -> Cel.compile("missing").evaluate());
+    var notBoolean = Cel.compile("1");
+    assertThrows(CelException.class, () -> notBoolean.test());
+    var allowed = Set.of("allowed");
+    assertThrows(CelException.class, () -> Cel.compile("missing", allowed));
+    var unbound = Cel.compile("missing");
+    assertThrows(CelException.class, () -> unbound.evaluate());
   }
 
   @Test
-  public void nestedScopesAndConcurrentReuse() throws Exception {
+  public void nestedScopesAndConcurrentReuse() throws InterruptedException, ExecutionException {
     var p = Cel.compile("x == 1 && [2].exists(x, x == 2) && ys.map(y, y + x).size() == 1");
     assertEquals(Set.of("x", "ys"), p.variables());
     try (var executor = Executors.newFixedThreadPool(8)) {
@@ -131,8 +134,8 @@ public class RuntimeTest {
                   com.oracle.truffle.api.Truffle.getRuntime()
                       .iterateFrames(frame -> {
                         var target = frame.getCallTarget();
-                        if (target == programs[0].callTarget()
-                            || target == programs[1].callTarget()) frames.add(target);
+                        if (target.equals(programs[0].callTarget())
+                            || target.equals(programs[1].callTarget())) frames.add(target);
                         return null;
                       });
                   assertEquals(List.of(programs[0].callTarget(), programs[1].callTarget()), frames);
@@ -159,8 +162,8 @@ public class RuntimeTest {
       assertNull(
           com.oracle.truffle.api.Truffle.getRuntime()
               .iterateFrames(frame ->
-                  frame.getCallTarget() == programs[0].callTarget()
-                          || frame.getCallTarget() == programs[1].callTarget()
+                  frame.getCallTarget().equals(programs[0].callTarget())
+                          || frame.getCallTarget().equals(programs[1].callTarget())
                       ? frame
                       : null));
     }
@@ -200,7 +203,8 @@ public class RuntimeTest {
     assertFalse(p.test(Map.of("x", 98L)));
     assertTrue(Cel.compile("[null].all(x, x == null)").test());
     assertNull(Cel.compile("x").evaluate(Collections.singletonMap("x", null)));
-    assertThrows(CelException.class, () -> Cel.compile(".x").evaluate());
+    // Compilation rejects the undeclared absolute reference before evaluation.
+    assertThrows(CelException.class, () -> Cel.compile(".x"));
   }
 
   @Test
@@ -334,7 +338,8 @@ public class RuntimeTest {
     assertEquals(Set.of("base"), environment.compile("base").variables());
     assertEquals(3L, first.evaluate(Map.of("base", 1L, "first", 2L)));
     assertEquals(4L, second.evaluate(Map.of("base", 1L, "second", 3L)));
-    assertThrows(UnsupportedOperationException.class, () -> declared.variables().add("extra"));
+    var declaredVariables = declared.variables();
+    assertThrows(UnsupportedOperationException.class, () -> declaredVariables.add("extra"));
   }
 
   @Test
@@ -730,9 +735,9 @@ public class RuntimeTest {
               case "/" -> x.divide(y);
               default -> x.remainder(y);
             };
-        if (expected.bitLength() > 63)
-          assertThrows(CelException.class, () -> p.evaluate(Map.of("a", a, "b", b)));
-        else assertEquals(expected.longValueExact(), p.evaluate(Map.of("a", a, "b", b)));
+        Map<String, Object> operands = Map.of("a", a, "b", b);
+        if (expected.bitLength() > 63) assertThrows(CelException.class, () -> p.evaluate(operands));
+        else assertEquals(expected.longValueExact(), p.evaluate(operands));
       }
     }
   }
@@ -878,26 +883,32 @@ public class RuntimeTest {
     record Item(long id, boolean present) {}
     ObjectType adapter =
         new ObjectType() {
+          @Override
           public String name() {
             return "app.Item";
           }
 
+          @Override
           public Map<String, CelType> fields() {
             return Map.of("id", CelType.INT);
           }
 
+          @Override
           public Object construct(Map<String, Object> fields) {
             return new Item((long) fields.getOrDefault("id", 0L), fields.containsKey("id"));
           }
 
+          @Override
           public Object get(Object value, String field) {
             return ((Item) value).id;
           }
 
+          @Override
           public boolean has(Object value, String field) {
             return ((Item) value).present;
           }
 
+          @Override
           public boolean accepts(Object value) {
             return value instanceof Item;
           }
@@ -931,11 +942,12 @@ public class RuntimeTest {
     assertEquals(9L, env.compile("Item{id: 9}.id").evaluate());
     assertThrows(CelException.class, () -> env.compile("Item{missing: 1}"));
     assertThrows(CelException.class, () -> env.compile("Item{id: 'x'}"));
-    assertThrows(
-        CelException.class,
-        () -> env.parse("item.missing").evaluate(Map.of("item", new Item(1, false))));
+    var missingField = env.parse("item.missing");
+    Map<String, Object> absentItem = Map.of("item", new Item(1, false));
+    assertThrows(CelException.class, () -> missingField.evaluate(absentItem));
     assertThrows(CelException.class, () -> env.compile("twice('a')"));
-    assertThrows(CelException.class, () -> adapter.decode(new Bytes(new byte[0])));
+    var emptyWire = new Bytes(new byte[0]);
+    assertThrows(CelException.class, () -> adapter.decode(emptyWire));
     assertTrue(adapter.equal(new Item(1, true), new Item(1, true)));
   }
 
@@ -951,15 +963,12 @@ public class RuntimeTest {
     assertEquals(Duration.ofMinutes(90), Cel.compile("duration('1h30m')").evaluate());
     assertEquals(Duration.ofNanos(1_001_000), Cel.compile("duration('1ms1us')").evaluate());
     assertEquals(Duration.ofNanos(2_000), Cel.compile("duration('1µs1μs')").evaluate());
-    assertThrows(
-        CelException.class,
-        () -> Cel.newBuilder().build().parse("timestamp(0).getUnknown()").evaluate());
-    assertThrows(
-        CelException.class,
-        () -> Cel.compile("google.protobuf.Value{bool_value:true, string_value:'x'}").evaluate());
-    assertThrows(
-        CelException.class,
-        () -> Cel.newBuilder().variable("x", CelType.INT).build().compile(".x").evaluate());
+    var unknownGetter = Cel.newBuilder().build().parse("timestamp(0).getUnknown()");
+    assertThrows(CelException.class, () -> unknownGetter.evaluate());
+    var ambiguousValue = Cel.compile("google.protobuf.Value{bool_value:true, string_value:'x'}");
+    assertThrows(CelException.class, () -> ambiguousValue.evaluate());
+    var unboundAbsolute = Cel.newBuilder().variable("x", CelType.INT).build().compile(".x");
+    assertThrows(CelException.class, () -> unboundAbsolute.evaluate());
     assertEquals(CelType.DYN, Cel.compile("type(x)").evaluate(Map.of("x", new Object())));
   }
 
@@ -1022,18 +1031,17 @@ public class RuntimeTest {
       assertEquals(source, x, Cel.compile(source).evaluate(Map.of("x", x)));
     for (String source : List.of("1 != 2", "1 != 1", "1 == 1", "1 == 2"))
       assertEquals(source.contains("!=") != source.endsWith("1"), Cel.compile(source).evaluate());
+    var divide = Cel.compile("x / y");
+    Map<String, Object> overflowingOperands = Map.of("x", Long.MIN_VALUE, "y", -1L);
     assertEquals(
         CelException.Code.OVERFLOW,
-        assertThrows(
-                CelException.class,
-                () -> Cel.compile("x / y").evaluate(Map.of("x", Long.MIN_VALUE, "y", -1L)))
-            .code());
+        assertThrows(CelException.class, () -> divide.evaluate(overflowingOperands)).code());
     assertEquals(
         1L, Cel.compile("x / y").evaluate(Map.of("x", Long.MIN_VALUE, "y", Long.MIN_VALUE)));
-    assertThrows(CelException.class, () -> Cel.compile("[1].filter(i, dyn(1))").evaluate());
-    assertThrows(
-        CelException.class,
-        () -> Cel.compile("[1].transformMapEntry(i,v,{dyn(1.0):v})").evaluate());
+    var nonBooleanFilter = Cel.compile("[1].filter(i, dyn(1))");
+    assertThrows(CelException.class, () -> nonBooleanFilter.evaluate());
+    var doubleKey = Cel.compile("[1].transformMapEntry(i,v,{dyn(1.0):v})");
+    assertThrows(CelException.class, () -> doubleKey.evaluate());
     assertEquals(
         OptionalValue.of(1L), Cel.compile("optional.none().or(optional.of(1))").evaluate());
   }
@@ -1046,22 +1054,26 @@ public class RuntimeTest {
     for (String source :
         List.of("x.matches(y)", "x && y", "x || y", "[1,2].map(i,true,i == 1 ? x : y)"))
       assertEquals(source, both, Cel.compile(source).evaluate(Map.of("x", x, "y", y)));
-    assertThrows(CelException.class, () -> Cel.compile("[1].map(i,dyn(1),i)").evaluate());
+    var nonBooleanMapFilter = Cel.compile("[1].map(i,dyn(1),i)");
+    assertThrows(CelException.class, () -> nonBooleanMapFilter.evaluate());
     assertEquals(List.of(1L), Cel.compile("[1].map(int,int)").evaluate());
     assertEquals(1L, Cel.compile("size([1].transformList(i,v,v))").evaluate());
     assertEquals(0L, Cel.compile("size([1].filter(i,false))").evaluate());
     assertEquals(2L, Cel.compile("size([1,2].sortBy(i,-i))").evaluate());
     var unchecked = Cel.newBuilder().build();
-    assertThrows(CelException.class, () -> unchecked.parse("size()").evaluate());
-    assertThrows(CelException.class, () -> unchecked.parse("optional.none().or()").evaluate());
+    var noArgumentSize = unchecked.parse("size()");
+    assertThrows(CelException.class, () -> noArgumentSize.evaluate());
+    var noArgumentOr = unchecked.parse("optional.none().or()");
+    assertThrows(CelException.class, () -> noArgumentOr.evaluate());
   }
 
   @Test
   public void extensionCallsInsideLocalsAndInvalidUncheckedDispatch() {
     assertEquals(List.of(1L), Cel.compile("[-1].map(x, math.abs(x))").evaluate());
-    assertThrows(CelException.class, () -> Cel.compile("optional.missing()").evaluate());
-    assertThrows(
-        CelException.class, () -> Cel.newBuilder().build().parse("contains('x')").evaluate());
+    // Compilation rejects the undeclared function before evaluation.
+    assertThrows(CelException.class, () -> Cel.compile("optional.missing()"));
+    var uncheckedContains = Cel.newBuilder().build().parse("contains('x')");
+    assertThrows(CelException.class, () -> uncheckedContains.evaluate());
   }
 
   @Test

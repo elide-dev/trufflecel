@@ -14,7 +14,7 @@ go_test(name = "test", srcs = ["jvm_test.go"], embed = [":java"], deps = ["@gaze
 
 gazelle(
     name = "update",
-    args = ["-r=false", "-index=false", "src/main/java/dev/trufflecel", "src/test/java/dev/trufflecel"],
+    args = ["-r=false", "-index=false", "src/main/java/dev/trufflecel", "src/main/java/dev/trufflecel/processor", "src/test/java/dev/trufflecel"],
     gazelle = ":gazelle_bin",
     tags = ["manual"],
     visibility = ["//visibility:public"],
@@ -22,7 +22,7 @@ gazelle(
 
 gazelle(
     name = "check",
-    args = ["-mode=diff", "-r=false", "-index=false", "src/main/java/dev/trufflecel", "src/test/java/dev/trufflecel"],
+    args = ["-mode=diff", "-r=false", "-index=false", "src/main/java/dev/trufflecel", "src/main/java/dev/trufflecel/processor", "src/test/java/dev/trufflecel"],
     gazelle = ":gazelle_bin",
     tags = ["manual"],
     visibility = ["//visibility:public"],

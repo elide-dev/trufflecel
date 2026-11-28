@@ -77,7 +77,8 @@ public class LazyBindingTest {
   }
 
   @Test
-  public void perCallMemoizationDoesNotShareConcurrentInputsOrBudgets() throws Exception {
+  public void perCallMemoizationDoesNotShareConcurrentInputsOrBudgets()
+      throws InterruptedException, ExecutionException {
     var program = Cel.compile("cel.bind(x, input + 1, x + x)");
     try (var executor = Executors.newFixedThreadPool(4)) {
       var work = new ArrayList<Callable<Object>>();

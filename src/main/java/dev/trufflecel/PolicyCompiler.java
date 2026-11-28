@@ -3,6 +3,7 @@ package dev.trufflecel;
 import static dev.trufflecel.ConfigurationData.*;
 
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /** Compiles CEL Policy match/aggregate rules into one bounded, reusable CEL program. */
 public final class PolicyCompiler {
@@ -138,6 +139,8 @@ public final class PolicyCompiler {
 
     Rule rule(
         Map<String, Object> data, Map<String, String> outer, boolean insideAggregate, int depth) {
+      // Compiles a detached policy tree before any call target exists.
+      com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
       if (depth > environment.maxDepth)
         throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "policy nesting limit exceeded");
       keys(data, "id", "description", "variables", "match", "aggregate");
@@ -236,7 +239,7 @@ public final class PolicyCompiler {
       return new Rule(result, exhaustive && !conditionalAbsence);
     }
 
-    private ExprNode expression(Object value, Map<String, String> variables) {
+    private ExprNode expression(@Nullable Object value, Map<String, String> variables) {
       var expression =
           value instanceof ConfigurationData.Expression located
               ? located
@@ -256,7 +259,8 @@ public final class PolicyCompiler {
       }
     }
 
-    private ExprNode rewrite(ExprNode node, Map<String, String> variables, Set<String> bound) {
+    private static ExprNode rewrite(
+        ExprNode node, Map<String, String> variables, Set<String> bound) {
       if (node.kind == ExprNode.Kind.SELECT
           && !bound.contains("variables")
           && node.children[0].kind == ExprNode.Kind.IDENT
@@ -266,27 +270,30 @@ public final class PolicyCompiler {
         return new ExprNode(ExprNode.Kind.IDENT, name, null, node.offset);
       }
       if (node.kind == ExprNode.Kind.COMPREHENSION) {
-        node.children[0] = rewrite(node.children[0], variables, bound);
-        node.children[1] = rewrite(node.children[1], variables, bound);
-        String[] names = (String[]) node.value;
+        rewriteChild(node, 0, variables, bound);
+        rewriteChild(node, 1, variables, bound);
+        String[] names = node.names();
         var body = new HashSet<>(bound);
         body.addAll(Arrays.asList(names));
-        node.children[2] = rewrite(node.children[2], variables, body);
-        node.children[3] = rewrite(node.children[3], variables, body);
+        rewriteChild(node, 2, variables, body);
+        rewriteChild(node, 3, variables, body);
         var result = new HashSet<>(bound);
         result.add(names[0]);
-        node.children[4] = rewrite(node.children[4], variables, result);
+        rewriteChild(node, 4, variables, result);
       } else if (node.kind == ExprNode.Kind.MACRO && !node.name.equals("has")) {
-        node.children[0] = rewrite(node.children[0], variables, bound);
+        rewriteChild(node, 0, variables, bound);
         var inner = new HashSet<>(bound);
-        inner.addAll(Arrays.asList((String[]) node.value));
-        for (int i = 1; i < node.children.length; i++)
-          node.children[i] = rewrite(node.children[i], variables, inner);
+        inner.addAll(Arrays.asList(node.names()));
+        for (int i = 1; i < node.children.length; i++) rewriteChild(node, i, variables, inner);
       } else {
-        for (int i = 0; i < node.children.length; i++)
-          node.children[i] = rewrite(node.children[i], variables, bound);
+        for (int i = 0; i < node.children.length; i++) rewriteChild(node, i, variables, bound);
       }
       return node;
+    }
+
+    private static void rewriteChild(
+        ExprNode node, int index, Map<String, String> variables, Set<String> bound) {
+      node.setChildBeforeAdoption(index, rewrite(node.children[index], variables, bound));
     }
 
     void validate(ExprNode optimized) {
@@ -295,7 +302,8 @@ public final class PolicyCompiler {
       for (List<Outcome> alternatives : outputs) {
         CelType expected = null;
         for (Outcome outcome : alternatives) {
-          CelType type = outcome.expression.checkedType;
+          // Every output was checked before validation.
+          CelType type = Objects.requireNonNull(outcome.expression.checkedType);
           if (outcome.unwrap) type = Checker.parameter(type, 0);
           if (expected != null && !expected.accepts(type))
             throw failure("incompatible policy output types: " + expected + " and " + type);
@@ -311,7 +319,7 @@ public final class PolicyCompiler {
         Collections.addAll(pending, node.children);
       }
       var analysis = new EvalContext.Scoped(environment, Map.of());
-      var known = new IdentityHashMap<ExprNode, Boolean>();
+      var known = new IdentityHashMap<ExprNode, @Nullable Boolean>();
       for (ExprNode condition : conditions) {
         // The generated conditional already requires bool during checking.
         Boolean value =
@@ -327,7 +335,7 @@ public final class PolicyCompiler {
             throw failure("unreachable choice after a statically true outcome");
         }
       for (ExprNode explanation : explanations)
-        if (!CelType.STRING.accepts(explanation.checkedType))
+        if (!CelType.STRING.accepts(Objects.requireNonNull(explanation.checkedType)))
           throw failure("policy explanation must be string");
     }
   }

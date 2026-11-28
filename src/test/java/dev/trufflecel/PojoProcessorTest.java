@@ -40,7 +40,7 @@ public final class PojoProcessorTest {
                   URI.create("string:///" + sources[i].replace('.', '/') + ".java"),
                   JavaFileObject.Kind.SOURCE) {
                 @Override
-                public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+                public String getCharContent(boolean ignoreEncodingErrors) {
                   return source;
                 }
               });

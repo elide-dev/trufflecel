@@ -5,6 +5,7 @@ import java.time.*;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.BooleanSupplier;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Immutable per-call controls. Timeouts start at evaluation entry; callbacks run on that thread.
@@ -12,11 +13,11 @@ import java.util.function.BooleanSupplier;
 public final class EvaluationOptions {
   final long budget;
   final Map<String, Function<List<Object>, Object>> functions;
-  final TraceListener trace;
-  final PartialActivation partial;
-  private final Duration timeout;
-  private final Instant deadline;
-  private final BooleanSupplier cancelled;
+  final @Nullable TraceListener trace;
+  final @Nullable PartialActivation partial;
+  private final @Nullable Duration timeout;
+  private final @Nullable Instant deadline;
+  private final @Nullable BooleanSupplier cancelled;
 
   private EvaluationOptions(Builder builder) {
     budget = builder.budget;
@@ -47,7 +48,7 @@ public final class EvaluationOptions {
   EvaluationOptions withCancellation(BooleanSupplier additional) {
     Builder builder = copy();
     builder.cancelled =
-        () -> additional.getAsBoolean() || cancelled != null && cancelled.getAsBoolean();
+        () -> additional.getAsBoolean() || (cancelled != null && cancelled.getAsBoolean());
     return builder.build();
   }
 
@@ -63,7 +64,7 @@ public final class EvaluationOptions {
     return builder;
   }
 
-  Control control() {
+  @Nullable Control control() {
     if (timeout == null && deadline == null && cancelled == null) return null;
     long nanos = timeout == null ? Long.MAX_VALUE : timeout.toNanos();
     if (deadline != null) {
@@ -75,10 +76,10 @@ public final class EvaluationOptions {
   }
 
   static final class Control {
-    private final BooleanSupplier cancelled;
+    private final @Nullable BooleanSupplier cancelled;
     private final long start, timeout;
 
-    Control(BooleanSupplier cancelled, long start, long timeout) {
+    Control(@Nullable BooleanSupplier cancelled, long start, long timeout) {
       this.cancelled = cancelled;
       this.start = start;
       this.timeout = timeout;
@@ -93,14 +94,17 @@ public final class EvaluationOptions {
     }
   }
 
+  // Builder validation reports embedder mistakes before evaluation starts, so the stack trace is
+  // the diagnostic. Control, the only part used during evaluation, raises stackless CEL errors.
+  @SuppressWarnings("TruffleStackfulException")
   public static final class Builder {
     private long budget;
     private final Map<String, Function<List<Object>, Object>> functions = new LinkedHashMap<>();
-    private TraceListener trace;
-    private PartialActivation partial;
-    private Duration timeout;
-    private Instant deadline;
-    private BooleanSupplier cancelled;
+    private @Nullable TraceListener trace;
+    private @Nullable PartialActivation partial;
+    private @Nullable Duration timeout;
+    private @Nullable Instant deadline;
+    private @Nullable BooleanSupplier cancelled;
 
     private Builder() {}
 

@@ -1,15 +1,16 @@
 package dev.trufflecel;
 
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 final class Checker {
   private final Environment env;
   private final Map<String, CelType> declarations;
   private final boolean strict;
-  private List<CelType> blockTypes;
-  private List<CelException.Issue> issues;
+  private @Nullable List<CelType> blockTypes;
+  private @Nullable List<CelException.Issue> issues;
   // Most expressions read only one root binding. Allocate a set only for multiple roots.
-  private Object rootBindings;
+  private @Nullable Object rootBindings;
   private int depth;
 
   Checker(Environment env, Map<String, CelType> declarations, boolean strict) {
@@ -68,11 +69,13 @@ final class Checker {
   }
 
   private CelType checkNode(ExprNode n, Map<String, CelType> locals) {
+    // Resolves @CompilationFinal node state in place, before any call target exists.
+    com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
     if (n.extensionSelect) {
       env.libraryPolicy.library("proto.getExt", CelType.DYN, n.offset);
     }
     String qualified = n.qualifiedName();
-    if (qualified != null && !locals.containsKey(qualified.split("\\.")[0])) {
+    if (qualified != null && !locals.containsKey(rootSegment(qualified))) {
       String name = env.resolve(qualified, declarations.keySet());
       if (name != null) {
         n.kind = ExprNode.Kind.IDENT;
@@ -80,13 +83,13 @@ final class Checker {
         // Only unchecked planning leaves the name unresolved; checked names are exact.
         n.containerLookup(!strict);
         rootBinding(name);
-        return declarations.get(name);
+        return Values.present(declarations, name);
       }
       name = env.resolve(qualified, env.constants.keySet());
       if (name != null) {
         n.kind = ExprNode.Kind.CONSTANT;
         n.value = env.constants.get(name);
-        return Values.type(n.value);
+        return Values.type(n.payload());
       }
       name = env.resolve(qualified, env.objectTypes.keySet());
       CelType type =
@@ -102,7 +105,7 @@ final class Checker {
     }
     return switch (n.kind) {
       case COMPREHENSION -> {
-        String[] names = (String[]) n.value;
+        String[] names = n.names();
         CelType range = check(n.children[0], locals);
         require(
             n,
@@ -129,7 +132,7 @@ final class Checker {
       case BLOCK_INDEX -> {
         env.libraryPolicy.name(n.name, n.offset);
         env.libraryPolicy.library(n.name, CelType.DYN, n.offset);
-        int index = Math.toIntExact((Long) n.value);
+        int index = Math.toIntExact((Long) n.payload());
         if (blockTypes == null || index >= blockTypes.size())
           throw failure(n, "block index must reference an earlier slot in the current block");
         yield blockTypes.get(index);
@@ -147,7 +150,7 @@ final class Checker {
           blockTypes = outer;
         }
       }
-      case CONSTANT -> n.value instanceof CelType t ? CelType.type(t) : Values.type(n.value);
+      case CONSTANT -> n.value instanceof CelType t ? CelType.type(t) : Values.type(n.payload());
       case IDENT -> {
         if (locals.containsKey(n.name)) yield locals.get(n.name);
         if (strict) throw failure(n, "undeclared reference: " + n.name);
@@ -164,7 +167,8 @@ final class Checker {
           require(n, extension != null, "unregistered protobuf extension: " + n.name);
           if (extension == null) yield CelType.DYN;
           n.name = "." + extension;
-          yield type.extensions().get(extension);
+          // A resolved extension implies a registered type.
+          yield Values.present(Objects.requireNonNull(type).extensions(), extension);
         }
         boolean optional = Boolean.TRUE.equals(n.value) || operand.name().equals("optional_type");
         if (operand.name().equals("optional_type")) operand = parameter(operand, 0);
@@ -173,10 +177,13 @@ final class Checker {
           if (operand.name().equals("map")) result = parameter(operand, 1);
           else if (!operand.isDyn()) {
             ObjectType type = env.objectTypes.get(operand.name());
-            boolean selectable = type != null && !env.constructorOnlyTypes.contains(operand.name());
+            ObjectType selectable =
+                type != null && !env.constructorOnlyTypes.contains(operand.name()) ? type : null;
             require(
-                n, selectable && type.fields().containsKey(n.name), "undefined field: " + n.name);
-            if (selectable) result = type.fields().getOrDefault(n.name, CelType.DYN);
+                n,
+                selectable != null && selectable.fields().containsKey(n.name),
+                "undefined field: " + n.name);
+            if (selectable != null) result = selectable.fields().getOrDefault(n.name, CelType.DYN);
           }
         } else {
           CelType index = check(n.children[1], locals);
@@ -215,12 +222,12 @@ final class Checker {
       }
       case OBJECT -> {
         String name = env.resolve(n.name, env.objectTypes.keySet());
-        String[] fields = (String[]) n.value;
+        String[] fields = n.names();
         var actual = new ArrayList<CelType>();
         for (ExprNode child : n.children) actual.add(entryType(child, locals));
         if (name == null) throw failure(n, "unknown object type: " + n.name);
         n.name = name;
-        ObjectType type = env.objectTypes.get(name);
+        ObjectType type = Values.present(env.objectTypes, name);
         for (int i = 0; i < n.children.length; i++) {
           CelType expected = type.fields().get(fields[i]);
           if (expected == null)
@@ -229,7 +236,7 @@ final class Checker {
             require(
                 n,
                 expected.accepts(actual.get(i))
-                    || actual.get(i).equals(CelType.NULL) && expected.nullable(),
+                    || (actual.get(i).equals(CelType.NULL) && expected.nullable()),
                 "field type mismatch: " + fields[i]);
         }
         yield WellKnownTypes.mapped(name);
@@ -254,7 +261,7 @@ final class Checker {
           yield CelType.BOOL;
         }
         CelType range = check(n.children[0], locals);
-        String[] variables = (String[]) n.value;
+        String[] variables = n.names();
         var scope = new HashMap<>(locals);
         if (n.name.equals("bind")) {
           scope.put(variables[0], range);
@@ -312,23 +319,35 @@ final class Checker {
     };
   }
 
+  /**
+   * The text before the first dot, or all of {@code name}; an empty leading segment stays empty.
+   */
+  private static String rootSegment(String name) {
+    int dot = name.indexOf('.');
+    return dot < 0 ? name : name.substring(0, dot);
+  }
+
   private boolean boundPrefix(String prefix, Map<String, CelType> locals) {
-    String root = prefix.split("\\.")[0];
+    String root = rootSegment(prefix);
     return locals.containsKey(root)
         || env.resolve(root, declarations.keySet()) != null
         || env.resolve(root, env.constants.keySet()) != null;
   }
 
   private CelType call(ExprNode n, Map<String, CelType> locals) {
+    com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
     if (Boolean.TRUE.equals(n.value)) {
       String prefix = n.children[0].qualifiedName();
       if (prefix != null && prefix.startsWith(".")) prefix = prefix.substring(1);
-      boolean namespace = prefix != null && !boundPrefix(prefix, locals);
-      if (namespace) prefix = env.expandAlias(prefix);
+      boolean namespace = false;
+      if (prefix != null && !boundPrefix(prefix, locals)) {
+        namespace = true;
+        prefix = env.expandAlias(prefix);
+      }
       if (namespace
           && (ExtensionFunctions.namespaced(prefix, n.name)
-              || "optional".equals(prefix)
-                  && Set.of("of", "none", "ofNonZeroValue").contains(n.name))) {
+              || ("optional".equals(prefix)
+                  && Set.of("of", "none", "ofNonZeroValue").contains(n.name)))) {
         n.name = prefix + "." + n.name;
         n.children = Arrays.copyOfRange(n.children, 1, n.children.length);
         n.value = false;
@@ -351,9 +370,10 @@ final class Checker {
         n.name.equals("contains") || n.name.equals("startsWith") || n.name.equals("endsWith");
     var types = new ArrayList<CelType>();
     for (ExprNode child : n.children) types.add(check(child, locals));
-    var signatures = env.overloads.get(n.name);
+    // Registered overload lists are never empty.
+    var signatures = env.overloads.getOrDefault(n.name, List.of());
     n.customOverloads =
-        signatures != null && (signatures.size() > 1 || signatures.get(0).receiver() != null);
+        !signatures.isEmpty() && (signatures.size() > 1 || signatures.get(0).receiver() != null);
     if (n.customOverloads) {
       n.standardOverload = FunctionOverloads.standard(n.name);
       CelType result = null;
@@ -439,9 +459,9 @@ final class Checker {
         require(
             n,
             count == 2
-                && (a.name().equals("type") && b.name().equals("type")
+                && ((a.name().equals("type") && b.name().equals("type"))
                     || a.accepts(b)
-                    || a.isNumeric() && b.isNumeric()
+                    || (a.isNumeric() && b.isNumeric())
                     || a.equals(CelType.NULL)
                     || b.equals(CelType.NULL)),
             "incompatible equality operands");
@@ -452,15 +472,15 @@ final class Checker {
             count == 2
                 && (a.isDyn()
                     || b.isDyn()
-                    || a.isNumeric() && b.isNumeric()
-                    || a.equals(b)
+                    || (a.isNumeric() && b.isNumeric())
+                    || (a.equals(b)
                         && Set.of(
                                 CelType.STRING,
                                 CelType.BYTES,
                                 CelType.BOOL,
                                 CelType.TIMESTAMP,
                                 CelType.DURATION)
-                            .contains(a)),
+                            .contains(a))),
             "incompatible comparison operands");
         return CelType.BOOL;
       case "in":
@@ -484,9 +504,11 @@ final class Checker {
             return CelType.join(a, b);
           boolean valid =
               a.equals(b)
-                  && (a.isNumeric() && (!n.name.equals("%") || !a.equals(CelType.DOUBLE))
-                      || n.name.equals("+") && (a.equals(CelType.STRING) || a.equals(CelType.BYTES))
-                      || (n.name.equals("+") || n.name.equals("-")) && a.equals(CelType.DURATION));
+                  && ((a.isNumeric() && (!n.name.equals("%") || !a.equals(CelType.DOUBLE)))
+                      || (n.name.equals("+")
+                          && (a.equals(CelType.STRING) || a.equals(CelType.BYTES)))
+                      || ((n.name.equals("+") || n.name.equals("-"))
+                          && a.equals(CelType.DURATION)));
           require(n, valid, "no matching overload: " + n.name);
           return a;
         }
@@ -545,7 +567,8 @@ final class Checker {
         return switch (n.name) {
           case "timestamp" -> CelType.TIMESTAMP;
           case "duration" -> CelType.DURATION;
-          default -> Environment.builtinType(n.name);
+          // The remaining conversion names are all builtin types.
+          default -> Objects.requireNonNull(Environment.builtinType(n.name));
         };
       case "getFullYear",
       "getMonth",
@@ -559,7 +582,7 @@ final class Checker {
       "getMilliseconds":
         require(
             n,
-            (count == 1 || count == 2 && CelType.STRING.accepts(b))
+            (count == 1 || (count == 2 && CelType.STRING.accepts(b)))
                 && (a.isDyn() || a.equals(CelType.TIMESTAMP) || a.equals(CelType.DURATION)),
             "invalid date/time function arguments");
         return CelType.INT;
@@ -606,7 +629,7 @@ final class Checker {
       bind(n, expected.parameters().get(i), parameter(actual, i), bindings);
   }
 
-  private CelType substitute(CelType type, Map<String, CelType> bindings) {
+  private static CelType substitute(CelType type, Map<String, CelType> bindings) {
     if (type.name().startsWith("$")) return bindings.getOrDefault(type.name(), CelType.UNBOUND);
     return new CelType(
         type.name(), type.parameters().stream().map(t -> substitute(t, bindings)).toList());
@@ -625,7 +648,7 @@ final class Checker {
     if (issues.size() < CelException.MAX_ISSUES && !issues.contains(issue)) issues.add(issue);
   }
 
-  private CelException failure(ExprNode n, String message) {
+  private static CelException failure(ExprNode n, String message) {
     return new CelException(List.of(n.issue(CelException.Code.TYPE, message)));
   }
 }

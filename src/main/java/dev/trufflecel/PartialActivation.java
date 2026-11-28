@@ -4,18 +4,6 @@ import java.util.*;
 
 /** Owned bindings plus unknown patterns and immutable, incrementally supplied attribute values. */
 public final class PartialActivation {
-  /** Stackless argument error: avoids filling a stack trace on a Native Image slow path. */
-  private static final class StacklessIllegalArgumentException extends IllegalArgumentException {
-    StacklessIllegalArgumentException(String message) {
-      super(message);
-    }
-
-    @Override
-    public Throwable fillInStackTrace() {
-      return this;
-    }
-  }
-
   final Activation activation;
   final List<AttributePattern> patterns;
   final Map<Attribute, Object> resolutions;
@@ -37,7 +25,7 @@ public final class PartialActivation {
 
   private static void requireKnown(Object value) {
     if (value instanceof Unknown || value instanceof CelException)
-      throw new IllegalArgumentException("resolution must contain only known values");
+      throw Stackless.illegalArgument("resolution must contain only known values");
     if (value instanceof List<?> list) for (Object element : list) requireKnown(element);
     else if (value instanceof Map<?, ?> map)
       for (var entry : map.entrySet()) {
@@ -90,7 +78,7 @@ public final class PartialActivation {
       boolean applicable = false;
       for (AttributePattern pattern : patterns) applicable |= pattern.intersects(attribute);
       if (!applicable)
-        throw new IllegalArgumentException("attribute is outside unknown patterns: " + attribute);
+        throw Stackless.illegalArgument("attribute is outside unknown patterns: " + attribute);
       Object value = Values.in(entry.getValue());
       requireKnown(value);
       // Attribute's record equality uses List.equals, which disagrees with same()/prefixOf() for a
@@ -99,17 +87,17 @@ public final class PartialActivation {
       // last one in caller iteration order would silently win. Collapse same()-equivalent supplies
       // to a single canonical entry; reject conflicting values so the outcome is caller-order
       // independent instead of silently dependent on insertion order.
-      Attribute duplicate = null;
+      Map.Entry<Attribute, Object> duplicate = null;
       for (var suppliedEntry : supplied.entrySet()) {
         Attribute existing = suppliedEntry.getKey();
         if (attribute.prefixOf(existing) && existing.prefixOf(attribute)) {
-          duplicate = existing;
+          duplicate = suppliedEntry;
           break;
         }
       }
       if (duplicate != null) {
-        if (!interchangeable(supplied.get(duplicate), value))
-          throw new StacklessIllegalArgumentException(
+        if (!interchangeable(duplicate.getValue(), value))
+          throw Stackless.illegalArgument(
               "conflicting resolutions for the same attribute: " + attribute);
         // Interchangeable value: keep the existing canonical key and discard the duplicate.
       } else supplied.put(attribute, value);

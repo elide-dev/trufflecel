@@ -29,9 +29,8 @@ public class Re2NestedPatternReproTest {
   public void deeplyNestedDynamicPatternSyncIsRejectedAsCelExceptionNotStackOverflow() {
     var env = Cel.newBuilder().variable("s", CelType.STRING).variable("p", CelType.STRING).build();
     var program = env.compile("s.matches(p)");
-    var thrown =
-        assertThrows(
-            CelException.class, () -> program.evaluate(Map.of("s", "a", "p", nested(5000))));
+    var bindings = Map.of("s", "a", "p", nested(5000));
+    var thrown = assertThrows(CelException.class, () -> program.evaluate(bindings));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, thrown.code());
   }
 
@@ -98,7 +97,8 @@ public class Re2NestedPatternReproTest {
   }
 
   @Test
-  public void stackOverflowDuringCompileIsConvertedToResourceExhausted() throws Exception {
+  public void stackOverflowDuringCompileIsConvertedToResourceExhausted()
+      throws InterruptedException {
     // Depth 1000 passes the nesting guard (max <= MAX_NESTING_DEPTH) and compiles on a
     // normal stack, but RE2/J's recursive compile pipeline overflows a deliberately small
     // stack; the backstop catch must convert that StackOverflowError into a CelException
@@ -111,7 +111,8 @@ public class Re2NestedPatternReproTest {
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, ((CelException) thrown).code());
   }
 
-  private static Throwable compileOnStack(String pattern, long stackSize) throws Exception {
+  private static Throwable compileOnStack(String pattern, long stackSize)
+      throws InterruptedException {
     var ref = new AtomicReference<Throwable>();
     var done = new CountDownLatch(1);
     var t =

@@ -92,7 +92,8 @@ public class ErrorLocationTest {
   }
 
   @Test
-  public void callbackExceptionsAreNotMutatedAcrossConcurrentPrograms() throws Exception {
+  public void callbackExceptionsAreNotMutatedAcrossConcurrentPrograms()
+      throws InterruptedException, ExecutionException {
     var original = new CelException(CelException.Code.INDEX, "host failure");
     var env =
         Cel.newBuilder()

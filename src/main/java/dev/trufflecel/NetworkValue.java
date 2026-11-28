@@ -8,7 +8,7 @@ sealed interface NetworkValue {
   record Address(BigInteger bits, int width) implements NetworkValue {
     public Address {
       if (bits.signum() < 0 || bits.bitLength() > width || (width != 32 && width != 128))
-        throw new IllegalArgumentException("invalid address");
+        throw Stackless.illegalArgument("invalid address");
     }
 
     @Override
@@ -88,7 +88,7 @@ sealed interface NetworkValue {
   record Prefix(Address address, int length) implements NetworkValue {
     public Prefix {
       if (length < 0 || length > address.width())
-        throw new IllegalArgumentException("invalid prefix length");
+        throw Stackless.illegalArgument("invalid prefix length");
     }
 
     @Override
@@ -161,17 +161,17 @@ sealed interface NetworkValue {
 
   static Prefix prefix(String text) {
     int slash = text.indexOf('/');
-    if (slash < 0) throw new IllegalArgumentException("missing prefix");
+    if (slash < 0) throw Stackless.illegalArgument("missing prefix");
     String length = text.substring(slash + 1);
-    if (!length.matches("0|[1-9][0-9]{0,2}")) throw new IllegalArgumentException("invalid prefix");
+    if (!length.matches("0|[1-9][0-9]{0,2}")) throw Stackless.illegalArgument("invalid prefix");
     return new Prefix(parse(text.substring(0, slash)), Integer.parseInt(length));
   }
 
   static Address parse(String text) {
     if (text.length() > 45 || text.isEmpty() || text.indexOf('%') >= 0)
-      throw new IllegalArgumentException("invalid IP");
+      throw Stackless.illegalArgument("invalid IP");
     if (!text.contains(":")) return new Address(ipv4(text), 32);
-    if (!text.matches("[0-9a-fA-F:.]+")) throw new IllegalArgumentException("invalid IPv6");
+    if (!text.matches("[0-9a-fA-F:.]+")) throw Stackless.illegalArgument("invalid IPv6");
     if (text.contains(".")) {
       int colon = text.lastIndexOf(':');
       BigInteger v4 = ipv4(text.substring(colon + 1));
@@ -183,12 +183,12 @@ sealed interface NetworkValue {
     }
     int gap = text.indexOf("::");
     if (gap >= 0 && text.indexOf("::", gap + 2) >= 0)
-      throw new IllegalArgumentException("multiple compressions");
+      throw Stackless.illegalArgument("multiple compressions");
     List<String> left = groups(gap < 0 ? text : text.substring(0, gap));
     List<String> right = gap < 0 ? List.of() : groups(text.substring(gap + 2));
     int missing = 8 - left.size() - right.size();
     if (gap < 0 ? missing != 0 : missing < 1)
-      throw new IllegalArgumentException("invalid IPv6 length");
+      throw Stackless.illegalArgument("invalid IPv6 length");
     BigInteger bits = BigInteger.ZERO;
     for (String part : left)
       bits = bits.shiftLeft(16).or(BigInteger.valueOf(Integer.parseInt(part, 16)));
@@ -196,7 +196,7 @@ sealed interface NetworkValue {
     for (String part : right)
       bits = bits.shiftLeft(16).or(BigInteger.valueOf(Integer.parseInt(part, 16)));
     if (bits.shiftRight(32).equals(BigInteger.valueOf(65535)))
-      throw new IllegalArgumentException("IPv4-mapped IPv6 is not allowed");
+      throw Stackless.illegalArgument("IPv4-mapped IPv6 is not allowed");
     return new Address(bits, 128);
   }
 
@@ -204,20 +204,18 @@ sealed interface NetworkValue {
     if (text.isEmpty()) return List.of();
     List<String> parts = Arrays.asList(text.split(":", -1));
     for (String part : parts)
-      if (!part.matches("[0-9a-fA-F]{1,4}"))
-        throw new IllegalArgumentException("invalid IPv6 group");
+      if (!part.matches("[0-9a-fA-F]{1,4}")) throw Stackless.illegalArgument("invalid IPv6 group");
     return parts;
   }
 
   private static BigInteger ipv4(String text) {
     String[] parts = text.split("\\.", -1);
-    if (parts.length != 4) throw new IllegalArgumentException("invalid IPv4");
+    if (parts.length != 4) throw Stackless.illegalArgument("invalid IPv4");
     long value = 0;
     for (String part : parts) {
-      if (!part.matches("0|[1-9][0-9]{0,2}"))
-        throw new IllegalArgumentException("invalid IPv4 octet");
+      if (!part.matches("0|[1-9][0-9]{0,2}")) throw Stackless.illegalArgument("invalid IPv4 octet");
       int n = Integer.parseInt(part);
-      if (n > 255) throw new IllegalArgumentException("invalid IPv4 octet");
+      if (n > 255) throw Stackless.illegalArgument("invalid IPv4 octet");
       value = (value << 8) | n;
     }
     return BigInteger.valueOf(value);

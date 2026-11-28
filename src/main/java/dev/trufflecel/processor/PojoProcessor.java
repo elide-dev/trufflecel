@@ -7,6 +7,7 @@ import javax.lang.model.SourceVersion;
 import javax.lang.model.element.*;
 import javax.lang.model.type.*;
 import javax.tools.Diagnostic;
+import org.jspecify.annotations.Nullable;
 
 /** Build-time generation only; emitted adapters contain direct Java access and no reflection. */
 @SupportedAnnotationTypes({"dev.trufflecel.CelPojo", "dev.trufflecel.CelField"})
@@ -29,7 +30,7 @@ public final class PojoProcessor extends AbstractProcessor {
       var type = (TypeElement) element;
       generate(type);
     }
-    return true;
+    return false;
   }
 
   private record Property(String name, String access, TypeMirror type, Element element) {}
@@ -55,7 +56,7 @@ public final class PojoProcessor extends AbstractProcessor {
         return;
       }
     }
-    String name = annotation(type, POJO).get("value").toString();
+    String name = value(annotation(type, POJO));
     if (name.isEmpty()) name = type.getQualifiedName().toString();
     if (!name.matches("[A-Za-z_][A-Za-z_0-9]*(\\.[A-Za-z_][A-Za-z_0-9]*)*")) {
       error(type, "invalid CEL object type name: " + name);
@@ -82,10 +83,10 @@ public final class PojoProcessor extends AbstractProcessor {
     } else {
       for (Element member : processingEnv.getElementUtils().getAllMembers(type)) {
         var configuration = annotation(member, FIELD);
-        if (configuration != null && Boolean.TRUE.equals(configuration.get("ignore"))) continue;
+        if (Boolean.TRUE.equals(configuration.get("ignore"))) continue;
         if (!member.getModifiers().contains(Modifier.PUBLIC)
             || member.getModifiers().contains(Modifier.STATIC)) {
-          if (configuration != null)
+          if (!configuration.isEmpty())
             error(member, "@CelField requires a public instance field or getter");
           continue;
         }
@@ -108,7 +109,7 @@ public final class PojoProcessor extends AbstractProcessor {
                 getter,
                 member.getSimpleName() + "()",
                 resolved.getReturnType());
-          else if (configuration != null)
+          else if (!configuration.isEmpty())
             error(member, "@CelField requires a zero-argument non-void getter");
         }
       }
@@ -162,9 +163,9 @@ public final class PojoProcessor extends AbstractProcessor {
     }
   }
 
-  private String getter(ExecutableElement method, TypeMirror result) {
+  private @Nullable String getter(ExecutableElement method, TypeMirror result) {
     if (!method.getParameters().isEmpty() || result.getKind() == TypeKind.VOID) return null;
-    if (method.getEnclosingElement().toString().equals("java.lang.Object")) return null;
+    if (String.valueOf(method.getEnclosingElement()).equals("java.lang.Object")) return null;
     String name = method.getSimpleName().toString();
     String property = null;
     if (name.startsWith("get") && name.length() > 3) property = name.substring(3);
@@ -173,7 +174,7 @@ public final class PojoProcessor extends AbstractProcessor {
         && (result.getKind() == TypeKind.BOOLEAN || result.toString().equals("java.lang.Boolean")))
       property = name.substring(2);
     if (property == null) {
-      if (annotation(method, FIELD) == null) return null;
+      if (annotation(method, FIELD).isEmpty()) return null;
       property = name;
     }
     if (!method.getThrownTypes().isEmpty()) {
@@ -190,9 +191,9 @@ public final class PojoProcessor extends AbstractProcessor {
   private void property(
       Map<String, Property> fields, Element element, String name, String access, TypeMirror type) {
     var annotation = annotation(element, FIELD);
-    if (annotation != null) {
+    if (!annotation.isEmpty()) {
       if (Boolean.TRUE.equals(annotation.get("ignore"))) return;
-      String override = annotation.get("value").toString();
+      String override = value(annotation);
       if (!override.isEmpty()) name = override;
     }
     if (!name.matches("[A-Za-z_][A-Za-z_0-9]*")) error(element, "invalid CEL field name: " + name);
@@ -231,8 +232,8 @@ public final class PojoProcessor extends AbstractProcessor {
         return new Conversion(
             "dev.trufflecel.CelType.STRING", "context.enumeration(" + access + ")");
       var annotation = annotation(type, POJO);
-      if (annotation != null) {
-        String celName = annotation.get("value").toString();
+      if (!annotation.isEmpty()) {
+        String celName = value(annotation);
         if (celName.isEmpty()) celName = name;
         return new Conversion(
             "dev.trufflecel.CelType.of(\"" + celName + "\")",
@@ -284,6 +285,10 @@ public final class PojoProcessor extends AbstractProcessor {
     return (pkg.isEmpty() ? "" : pkg + ".") + local.replace('.', '_') + "Cel";
   }
 
+  /**
+   * The element's {@code name} annotation values including defaults, or an empty map when it is
+   * absent. Both processed annotations declare {@code value}, so a present one is never empty.
+   */
   private Map<String, Object> annotation(Element element, String name) {
     for (AnnotationMirror annotation : element.getAnnotationMirrors()) {
       if (!annotation.getAnnotationType().toString().equals(name)) continue;
@@ -294,7 +299,12 @@ public final class PojoProcessor extends AbstractProcessor {
           .forEach((key, value) -> result.put(key.getSimpleName().toString(), value.getValue()));
       return result;
     }
-    return null;
+    return Map.of();
+  }
+
+  /** A present annotation's {@code value}; defaults are included, so it is never absent. */
+  private static String value(Map<String, Object> annotation) {
+    return Objects.requireNonNull(annotation.get("value"), "annotation value").toString();
   }
 
   private void error(Element element, String message) {

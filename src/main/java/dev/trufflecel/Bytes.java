@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import java.util.Arrays;
+import org.jspecify.annotations.Nullable;
 
 /** Immutable bytes; copies at the embedding boundary. */
 public final class Bytes implements Comparable<Bytes> {
@@ -25,7 +26,7 @@ public final class Bytes implements Comparable<Bytes> {
   }
 
   @Override
-  public boolean equals(Object other) {
+  public boolean equals(@Nullable Object other) {
     return other instanceof Bytes b && Arrays.equals(value, b.value);
   }
 

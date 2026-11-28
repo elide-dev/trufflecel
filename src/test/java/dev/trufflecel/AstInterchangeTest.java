@@ -35,8 +35,9 @@ public final class AstInterchangeTest {
       List<Message> before = messages(oldInfo, "positions"), after = messages(info, "positions");
       assertTrue(after.containsAll(before));
       assertTrue(after.size() > before.size());
-      CelException failure =
-          assertThrows(CelException.class, () -> program(env, checked).evaluate(Map.of("x", 0)));
+      Program program = program(env, checked);
+      var zero = Map.of("x", 0);
+      CelException failure = assertThrows(CelException.class, () -> program.evaluate(zero));
       assertEquals(CelException.Code.DIVIDE_BY_ZERO, failure.code());
       assertEquals(
           source.codePointCount(0, source.indexOf('/', source.indexOf('\n'))), failure.offset());
@@ -113,9 +114,9 @@ public final class AstInterchangeTest {
               assertThrows(CelException.class, () -> program.evaluate(Map.of("x", "wrong"))));
         }
       }
-      CelException ordinary =
-          assertThrows(
-              CelException.class, () -> env.compile(source).evaluate(Map.of("x", Long.MAX_VALUE)));
+      Program compiled = env.compile(source);
+      var max = Map.of("x", Long.MAX_VALUE);
+      CelException ordinary = assertThrows(CelException.class, () -> compiled.evaluate(max));
       assertEquals(CelException.OffsetEncoding.UTF16, ordinary.offsetEncoding());
       assertEquals(index, ordinary.offset());
     }
@@ -129,17 +130,18 @@ public final class AstInterchangeTest {
     String budgetSource = "// 😀\nx + 1 + 2";
     Message ast = CanonicalAst.parse(env, budgetSource);
     Environment bounded = env.toBuilder().evaluationBudget(1).build();
-    CelException budget =
-        assertThrows(CelException.class, () -> program(bounded, ast).evaluate(Map.of("x", 1)));
+    Program boundedProgram = program(bounded, ast);
+    var one = Map.of("x", 1);
+    CelException budget = assertThrows(CelException.class, () -> boundedProgram.evaluate(one));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, budget.code());
     assertCanonicalLocation(budgetSource, budgetSource.lastIndexOf('+'), budget);
     Message absent =
         ast.toBuilder()
             .clearField(ast.getDescriptorForType().findFieldByName("source_info"))
             .build();
-    CelException missing =
-        assertThrows(
-            CelException.class, () -> program(env, absent).evaluate(Map.of("x", Long.MAX_VALUE)));
+    Program absentProgram = program(env, absent);
+    var max = Map.of("x", Long.MAX_VALUE);
+    CelException missing = assertThrows(CelException.class, () -> absentProgram.evaluate(max));
     assertEquals(-1, missing.offset());
     assertEquals(CelException.OffsetEncoding.CODE_POINT, missing.offsetEncoding());
     assertEquals(missing.getMessage(), missing.format(budgetSource));
@@ -300,9 +302,10 @@ public final class AstInterchangeTest {
           ENV.compile(source).evaluate(),
           ENV.compile(CanonicalAst.unparse(ENV, checked)).evaluate());
     }
-    assertThrows(
-        IllegalArgumentException.class, () -> toV1Alpha1(prototype("google.protobuf.Duration")));
-    assertThrows(IllegalArgumentException.class, () -> ast(ENV, prototype("cel.expr.Expr")));
+    Message duration = prototype("google.protobuf.Duration");
+    assertThrows(IllegalArgumentException.class, () -> toV1Alpha1(duration));
+    Message emptyExpr = prototype("cel.expr.Expr");
+    assertThrows(IllegalArgumentException.class, () -> ast(ENV, emptyExpr));
     assertThrows(
         IllegalArgumentException.class, () -> prototype("google.api.expr.v1alpha1.Missing"));
     assertEquals(
@@ -312,9 +315,8 @@ public final class AstInterchangeTest {
 
   @Test
   public void editedTreesExportAndCustomMacrosRetainSource() {
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> CanonicalAst.parsed(Ast.of(Ast.Node.literal(CelType.list(CelType.INT)))));
+    Ast typeLiteral = Ast.of(Ast.Node.literal(CelType.list(CelType.INT)));
+    assertThrows(IllegalArgumentException.class, () -> CanonicalAst.parsed(typeLiteral));
     Environment env =
         Cel.newBuilder()
             .inferVariables(true)
@@ -437,8 +439,9 @@ public final class AstInterchangeTest {
         assertThrows(CelException.class, () -> CanonicalAst.unparse(ENV, attack));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, unparseFailure.code());
     assertEquals(true, program(ENV, attack).evaluate());
+    Message legacyAttack = toV1Alpha1(attack);
     CelException legacyFailure =
-        assertThrows(CelException.class, () -> CanonicalAst.ast(ENV, toV1Alpha1(attack)));
+        assertThrows(CelException.class, () -> CanonicalAst.ast(ENV, legacyAttack));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, legacyFailure.code());
     var single = new ArrayList<Message>();
     single.add(message("cel.expr.Expr", "id", 2L));

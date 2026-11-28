@@ -19,16 +19,17 @@ public class EnvironmentControlsTest {
             "'abc'.matches(p)",
             "regex.extract('abc',p)",
             "regex.extractAll('abc',p)",
-            "regex.replace('abc',p,'x')"))
+            "regex.replace('abc',p,'x')")) {
+      var program = small.compile(expression);
+      var pattern = Map.<String, Object>of("p", "a{20}");
       assertEquals(
           CelException.Code.RESOURCE_EXHAUSTED,
-          assertThrows(
-                  CelException.class,
-                  () -> small.compile(expression).evaluate(Map.of("p", "a{20}")))
-              .code());
+          assertThrows(CelException.class, () -> program.evaluate(pattern)).code());
+    }
     assertEquals(
         "abc", small.compile("regex.replace('abc',p,'x',0)").evaluate(Map.of("p", "a{20}")));
-    assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().maxRegexProgramSize(0));
+    var unlimited = Cel.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> unlimited.maxRegexProgramSize(0));
   }
 
   @Test
@@ -54,14 +55,19 @@ public class EnvironmentControlsTest {
     assertThrows(CelException.class, () -> env.compile("api.missing()"));
     builder.alias("later", "example.value");
     assertThrows(CelException.class, () -> env.compile("later"));
-    for (String alias : List.of("int", "a.b", "9x", ""))
-      assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().alias(alias, "p.x"));
-    assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().alias("x", "p..x"));
-    assertThrows(
-        IllegalArgumentException.class, () -> Cel.newBuilder().abbreviations("a.x", "b.x"));
+    for (String alias : List.of("int", "a.b", "9x", "")) {
+      var fresh = Cel.newBuilder();
+      assertThrows(IllegalArgumentException.class, () -> fresh.alias(alias, "p.x"));
+    }
+    var badTarget = Cel.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> badTarget.alias("x", "p..x"));
+    var conflicting = Cel.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> conflicting.abbreviations("a.x", "b.x"));
   }
 
   @Test
+  // NullAway: deliberately passes null to check that the API rejects it.
+  @SuppressWarnings("NullAway")
   public void expectedTypeConstrainsSourceTemplatesAndCanonicalImports() {
     var env = Cel.newBuilder().expectedResultType(CelType.BOOL).build();
     assertEquals(true, env.prepare("1 < 2").instantiate().evaluate());
@@ -72,7 +78,8 @@ public class EnvironmentControlsTest {
     assertThrows(CelException.class, () -> CanonicalAst.program(env, ast));
     assertEquals(
         1L, Cel.newBuilder().expectedResultType(CelType.DYN).build().compile("1").evaluate());
-    assertThrows(NullPointerException.class, () -> Cel.newBuilder().expectedResultType(null));
+    var untyped = Cel.newBuilder();
+    assertThrows(NullPointerException.class, () -> untyped.expectedResultType(null));
   }
 
   @Test
@@ -91,7 +98,8 @@ public class EnvironmentControlsTest {
     assertEquals(
         List.of(1L, 2L, 3L),
         CanonicalAst.program(Cel.newBuilder().maxAstNodes(4).build(), ast).evaluate());
-    assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().maxAstNodes(0));
+    var unbounded = Cel.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> unbounded.maxAstNodes(0));
     ExprNode tree = new Parser("[1,2,3]", Cel.newBuilder().build()).parse();
     assertThrows(CelException.class, () -> env.prepare("[1,2,3]", tree, true));
   }

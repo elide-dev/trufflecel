@@ -7,6 +7,8 @@ import org.graalvm.nativeimage.ImageInfo;
 
 /** Fresh-process cold curves and native steady-state timing; JVM peak results use JMH. */
 public final class Lifecycle {
+  // Write-only blackhole: volatile stores keep benchmark results live.
+  @SuppressWarnings("UnusedVariable")
   private static volatile Object sink;
 
   public static void main(String[] args) throws Exception {

@@ -14,6 +14,8 @@ import org.junit.Test;
 
 /** Mandatory guest compilation, bounded AST growth, and end-to-end allocation budgets. */
 public final class CompiledTest {
+  // Write-only blackhole: volatile stores keep benchmark results live.
+  @SuppressWarnings("UnusedVariable")
   private static volatile Object sink;
 
   private static java.lang.ref.WeakReference<Regex.Handle> evictRegexHandle() {
@@ -24,7 +26,7 @@ public final class CompiledTest {
   }
 
   @Test
-  public void compiledScalarAndLazyPathsStayWithinBudgets() throws Exception {
+  public void compiledScalarAndLazyPathsStayWithinBudgets() throws InterruptedException {
     try (Context context =
         Context.newBuilder("cel")
             .allowExperimentalOptions(true)

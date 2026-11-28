@@ -114,7 +114,7 @@ public final class TypeSyntax {
                 0;
             default -> name.startsWith("$") ? 0 : parameters.size();
           };
-      if (parameters.size() != arity || name.startsWith("$") && name.contains(".")) throw error();
+      if (parameters.size() != arity || (name.startsWith("$") && name.contains("."))) throw error();
       return new CelType(name, parameters);
     }
   }

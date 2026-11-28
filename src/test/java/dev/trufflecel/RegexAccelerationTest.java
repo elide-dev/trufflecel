@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import java.util.Objects;
+
 import static org.junit.Assert.*;
 
 import com.oracle.truffle.api.nodes.NodeUtil;
@@ -7,6 +9,7 @@ import com.oracle.truffle.api.utilities.TruffleWeakReference;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import org.graalvm.polyglot.Context;
 import org.junit.Test;
@@ -78,10 +81,10 @@ public class RegexAccelerationTest {
         program = template.instantiate();
         assertEquals(true, program.evaluate(Map.of("s", "alice@example.com")));
         assertTrue(matcher(program).isAccelerated());
-        ownerScope = CelLanguage.currentScope();
-        Regex.Handle handle = ownerScope.regex(EMAIL);
+        ownerScope = Objects.requireNonNull(CelLanguage.currentScope());
+        Regex.Handle handle = Objects.requireNonNull(ownerScope.regex(EMAIL));
         assertSame(handle, ownerScope.regex(EMAIL));
-        assertFalse(handle.isCurrent(new Object()));
+        assertFalse(handle.isCurrent(new Regex.Token()));
         try (var other = context()) {
           other.enter();
           try {
@@ -253,7 +256,8 @@ public class RegexAccelerationTest {
   }
 
   @Test
-  public void sharedProgramCanAccelerateAndFallBackConcurrently() throws Exception {
+  public void sharedProgramCanAccelerateAndFallBackConcurrently()
+      throws InterruptedException, ExecutionException {
     PreparedProgram template = template(EMAIL);
     Program program;
     try (var owner = context();
@@ -366,7 +370,8 @@ public class RegexAccelerationTest {
   }
 
   @Test
-  public void concurrentAdmissionStaysBoundedAndChecksEveryCallersLimit() throws Exception {
+  public void concurrentAdmissionStaysBoundedAndChecksEveryCallersLimit()
+      throws InterruptedException, ExecutionException {
     try (var workers = Executors.newFixedThreadPool(8)) {
       var start = new CountDownLatch(1);
       var jobs = new java.util.ArrayList<java.util.concurrent.Future<?>>();

@@ -37,11 +37,13 @@ public final class PojoTest {
     assertTrue(type.accepts(owned));
     assertEquals("example.User", owned.typeName());
     assertFalse(owned.fields().containsKey("ignored"));
-    assertThrows(UnsupportedOperationException.class, () -> owned.fields().clear());
+    var ownedFields = owned.fields();
+    assertThrows(UnsupportedOperationException.class, () -> ownedFields.clear());
     assertTrue(owned.toString().startsWith("example.User"));
     assertEquals(owned, type.construct(owned.fields()));
     assertEquals(owned.hashCode(), type.construct(owned.fields()).hashCode());
-    assertNotEquals(owned, "other");
+    Object unrelated = "other";
+    assertNotEquals(owned, unrelated);
     assertNotEquals(
         owned, PojoFixtures_AddressCel.INSTANCE.snapshot(new PojoFixtures.Address(123, "Main")));
     assertNotEquals(owned, type.construct(Map.of("id", 0)));
@@ -114,6 +116,8 @@ public final class PojoTest {
   }
 
   @Test
+  // NullAway: fixtures deliberately hold null fields and keys.
+  @SuppressWarnings("NullAway")
   public void constructorsValidateOwnershipTypesAndPresence() {
     var type = PojoFixtures_UserCel.INSTANCE;
     Object partial = type.construct(Map.of("id", 1));
@@ -121,29 +125,31 @@ public final class PojoTest {
     assertFalse(type.has(partial, "state"));
     assertEquals(1L, type.get(partial, "id"));
     assertThrows(CelException.class, () -> type.get(partial, "state"));
-    assertThrows(CelException.class, () -> type.construct(Map.of("missing", 1)));
+    var unknownField = Map.<String, Object>of("missing", 1);
+    assertThrows(CelException.class, () -> type.construct(unknownField));
     assertThrows(CelException.class, () -> type.has(partial, "missing"));
-    assertThrows(CelException.class, () -> type.get(new Object(), "id"));
-    assertThrows(CelException.class, () -> type.construct(Map.of("id", "wrong")));
-    assertThrows(CelException.class, () -> type.construct(Map.of("id", List.of(1))));
-    assertThrows(CelException.class, () -> type.construct(Map.of("id", Map.of())));
-    assertThrows(
-        CelException.class, () -> type.construct(Map.of("addresses", List.of(new Object()))));
-    assertThrows(
-        CelException.class,
-        () -> type.construct(Map.of("addresses", List.of(type.construct(Map.of())))));
-    assertThrows(
-        CelException.class, () -> type.construct(Map.of("groups", Map.of("a", List.of("wrong")))));
+    var foreign = new Object();
+    assertThrows(CelException.class, () -> type.get(foreign, "id"));
+    var stringId = Map.<String, Object>of("id", "wrong");
+    assertThrows(CelException.class, () -> type.construct(stringId));
+    var listId = Map.<String, Object>of("id", List.of(1));
+    assertThrows(CelException.class, () -> type.construct(listId));
+    var mapId = Map.<String, Object>of("id", Map.of());
+    assertThrows(CelException.class, () -> type.construct(mapId));
+    var opaqueAddresses = Map.<String, Object>of("addresses", List.of(new Object()));
+    assertThrows(CelException.class, () -> type.construct(opaqueAddresses));
+    var emptyUser = type.construct(Map.of());
+    var userAddresses = Map.<String, Object>of("addresses", List.of(emptyUser));
+    assertThrows(CelException.class, () -> type.construct(userAddresses));
+    var wrongGroups = Map.<String, Object>of("groups", Map.of("a", List.of("wrong")));
+    assertThrows(CelException.class, () -> type.construct(wrongGroups));
     assertEquals(
         CelNull.INSTANCE,
         type.get(type.construct(Collections.singletonMap("state", null)), "state"));
     assertThrows(NullPointerException.class, () -> type.snapshot(null));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> type.snapshot(new PojoFixtures.User(0, null, null, null, null, null), 0, 1));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> type.snapshot(new PojoFixtures.User(0, null, null, null, null, null), 1, 0));
+    var blank = new PojoFixtures.User(0, null, null, null, null, null);
+    assertThrows(IllegalArgumentException.class, () -> type.snapshot(blank, 0, 1));
+    assertThrows(IllegalArgumentException.class, () -> type.snapshot(blank, 1, 0));
   }
 
   @Test
@@ -166,21 +172,24 @@ public final class PojoTest {
         CelException.Code.RESOURCE_EXHAUSTED,
         assertThrows(CelException.class, () -> type.snapshot(root, 100, 2)).code());
     var context = new PojoType.SnapshotContext(100, 100);
-    assertThrows(CelException.class, () -> context.scalar(new Object()));
+    var opaque = new Object();
+    assertThrows(CelException.class, () -> context.scalar(opaque));
+    var one = List.of(1);
     assertThrows(
         CelException.class,
         () ->
             context.list(
-                List.of(1),
+                one,
                 value -> {
                   throw new CelException(CelException.Code.INVALID_ARGUMENT, "bad value");
                 }));
     assertEquals(List.of(1L), context.list(List.of(1), context::scalar));
+    var entry = Map.of("a", 1);
     assertThrows(
         CelException.class,
         () ->
             context.map(
-                Map.of("a", 1),
+                entry,
                 context::scalar,
                 value -> {
                   throw new CelException(CelException.Code.INVALID_ARGUMENT, "bad value");
@@ -189,18 +198,21 @@ public final class PojoTest {
   }
 
   @Test
+  // NullAway: fixtures deliberately hold null fields and keys.
+  @SuppressWarnings("NullAway")
   public void constructorsBoundExistingOwnedGraphsAndMapsRejectNullKeys() {
     var type = PojoFixtures_RecursiveCel.INSTANCE;
     Object previous = type.construct(Map.of());
     for (int i = 1; i < 100; i++) previous = type.construct(Map.of("next", previous));
     Object deepest = previous;
+    var tooDeepNext = Map.<String, Object>of("next", deepest);
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
-        assertThrows(CelException.class, () -> type.construct(Map.of("next", deepest))).code());
+        assertThrows(CelException.class, () -> type.construct(tooDeepNext)).code());
+    var tooDeepChildren = Map.<String, Object>of("children", List.of(deepest));
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
-        assertThrows(CelException.class, () -> type.construct(Map.of("children", List.of(deepest))))
-            .code());
+        assertThrows(CelException.class, () -> type.construct(tooDeepChildren)).code());
     var userType = PojoFixtures_UserCel.INSTANCE;
     var user =
         userType.snapshot(
@@ -216,15 +228,13 @@ public final class PojoTest {
     Object wrapped = envelope.construct(Map.of("user", user));
     assertEquals(user, envelope.get(wrapped, "user"));
     assertEquals(user, userType.construct(user.fields()));
-    assertThrows(
-        CelException.class,
-        () ->
-            userType.snapshot(
-                new PojoFixtures.User(
-                    1, List.of(), Collections.singletonMap(null, List.of(1)), null, null, null)));
-    assertThrows(
-        CelException.class,
-        () -> userType.construct(Map.of("groups", Collections.singletonMap(null, List.of(1)))));
+    var nullKeyUser =
+        new PojoFixtures.User(
+            1, List.of(), Collections.singletonMap(null, List.of(1)), null, null, null);
+    assertThrows(CelException.class, () -> userType.snapshot(nullKeyUser));
+    var nullKeyGroups =
+        Map.<String, Object>of("groups", Collections.singletonMap(null, List.of(1)));
+    assertThrows(CelException.class, () -> userType.construct(nullKeyGroups));
   }
 
   @Test

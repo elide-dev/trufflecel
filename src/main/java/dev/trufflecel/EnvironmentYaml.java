@@ -3,6 +3,7 @@ package dev.trufflecel;
 import static dev.trufflecel.ConfigurationData.*;
 
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /** Data-only CEL environment declarations; host implementations and adapters stay explicit. */
 public final class EnvironmentYaml {
@@ -304,7 +305,7 @@ public final class EnvironmentYaml {
     return Map.of("name", name, "value", value);
   }
 
-  static CelType type(Object value) {
+  static CelType type(@Nullable Object value) {
     if (value instanceof String text) return TypeSyntax.parse(text);
     var data = object(value);
     keys(data, "type", "type_name", "params", "is_type_param");

@@ -2,6 +2,7 @@ package dev.trufflecel;
 
 import java.util.*;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 /** Base for generated adapters. CEL values own snapshots; they never retain Java bean instances. */
 public abstract class PojoType<T> implements ObjectType {
@@ -115,7 +116,7 @@ public abstract class PojoType<T> implements ObjectType {
     }
 
     @Override
-    public boolean equals(Object other) {
+    public boolean equals(@Nullable Object other) {
       return other instanceof Value value && type.equals(value.type) && fields.equals(value.fields);
     }
 
@@ -139,6 +140,9 @@ public abstract class PojoType<T> implements ObjectType {
     private final int maxDepth;
     private int remaining, depth;
 
+    // Only the public snapshot(value, maxDepth, maxNodes) can pass nonpositive limits; construct()
+    // uses fixed positive limits. The stack trace diagnoses the embedder call.
+    @SuppressWarnings("TruffleStackfulException")
     public SnapshotContext(int maxDepth, int maxNodes) {
       if (maxDepth < 1 || maxNodes < 1)
         throw new IllegalArgumentException("positive snapshot limits required");
@@ -167,7 +171,7 @@ public abstract class PojoType<T> implements ObjectType {
       depth--;
     }
 
-    public Object scalar(Object value) {
+    public Object scalar(@Nullable Object value) {
       count();
       Object scalar =
           Values.in(value instanceof Character character ? character.toString() : value);
@@ -237,11 +241,11 @@ public abstract class PojoType<T> implements ObjectType {
       return Values.error(CelException.Code.TYPE, "invalid POJO field value");
     }
 
-    public Object enumeration(Enum<?> value) {
+    public Object enumeration(@Nullable Enum<?> value) {
       return scalar(value == null ? null : value.name());
     }
 
-    public <T> Object object(T value, PojoType<T> adapter) {
+    public <T> Object object(@Nullable T value, PojoType<T> adapter) {
       if (value == null) return scalar(null);
       enter(value);
       try {
@@ -251,7 +255,7 @@ public abstract class PojoType<T> implements ObjectType {
       }
     }
 
-    public <T> Object list(List<T> value, Function<T, Object> element) {
+    public <T> Object list(@Nullable List<T> value, Function<T, Object> element) {
       if (value == null) return scalar(null);
       enter(value);
       try {
@@ -264,7 +268,7 @@ public abstract class PojoType<T> implements ObjectType {
     }
 
     public <K, V> Object map(
-        Map<K, V> value, Function<K, Object> key, Function<V, Object> element) {
+        @Nullable Map<K, V> value, Function<K, Object> key, Function<V, Object> element) {
       if (value == null) return scalar(null);
       enter(value);
       try {

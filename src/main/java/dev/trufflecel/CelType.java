@@ -104,10 +104,10 @@ public record CelType(String name, List<CelType> parameters) {
     return name.equals("wrapper")
         || name.equals("optional_type")
         || name.contains(".")
-        || !parameters.isEmpty()
+        || (!parameters.isEmpty()
             && !name.equals("list")
             && !name.equals("map")
-            && !name.equals("type");
+            && !name.equals("type"));
   }
 
   @Override

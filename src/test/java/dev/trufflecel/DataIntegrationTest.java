@@ -48,10 +48,10 @@ public class DataIntegrationTest {
                 .row(0)));
     assertThrows(CelException.class, () -> type.get(row, "optional"));
     assertThrows(CelException.class, () -> type.has(row, "absent"));
-    assertThrows(CelException.class, () -> type.construct(Map.of("bad", 1L)));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new DataType("Bad", Schema.of(Field.requiredLong("x"), Field.requiredLong("x"))));
+    Map<String, Object> unknownField = Map.of("bad", 1L);
+    assertThrows(CelException.class, () -> type.construct(unknownField));
+    Schema ambiguousSchema = Schema.of(Field.requiredLong("x"), Field.requiredLong("x"));
+    assertThrows(IllegalArgumentException.class, () -> new DataType("Bad", ambiguousSchema));
     Object nullable =
         type.construct(
             Map.of(
@@ -69,7 +69,8 @@ public class DataIntegrationTest {
     assertEquals(CelNull.INSTANCE, type.get(nullable, "optional"));
     assertSame(row, DataValues.from(row));
     assertEquals(4L, DataValues.from(new ExactNumber(new BigDecimal("4.0"))));
-    assertThrows(CelException.class, () -> DataValues.from(new ExactNumber(new BigDecimal("0.1"))));
+    ExactNumber fractional = new ExactNumber(new BigDecimal("0.1"));
+    assertThrows(CelException.class, () -> DataValues.from(fractional));
     assertThrows(CelException.class, () -> DataValues.from(Missing.INSTANCE));
     assertEquals(2L, DataValues.from(2));
     assertEquals(CelNull.INSTANCE, DataValues.from(DataNull.INSTANCE));
@@ -120,9 +121,10 @@ public class DataIntegrationTest {
     assertFalse(type.equal(row, type.construct(Map.of("id", 8L))));
     assertFalse(type.equal(row, type.construct(Map.of("id", 7L, "absent", "yes"))));
 
-    assertThrows(CelException.class, () -> type.construct(Map.of()));
-    assertThrows(
-        ContractViolation.class, () -> new DataArray(new Object[] {new TruffleObject() {}}));
+    Map<String, Object> missingRequired = Map.of();
+    assertThrows(CelException.class, () -> type.construct(missingRequired));
+    Object[] foreignElements = {new TruffleObject() {}};
+    assertThrows(ContractViolation.class, () -> new DataArray(foreignElements));
   }
 
   @Test

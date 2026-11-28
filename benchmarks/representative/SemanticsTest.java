@@ -10,7 +10,7 @@ import org.junit.Test;
 /** Negative outcomes are compared by phase/category, never incidental diagnostic wording. */
 public final class SemanticsTest {
   @Test
-  public void optimizerCanRejectAConstantFailureBeforeEvaluation() throws Exception {
+  public void optimizerCanRejectAConstantFailureBeforeEvaluation() {
     try (var upstream = new Engines("cel-java-optimized")) {
       assertThrows(
           dev.cel.optimizer.CelOptimizationException.class, () -> upstream.prepare("1 / 0"));

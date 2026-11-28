@@ -73,13 +73,13 @@ public class CostEstimatorTest {
         Cel.newBuilder().function("size", List.of(CelType.STRING), CelType.INT, a -> 1L).build();
     assertTrue(
         CostEstimator.estimate(override, "size('x')").unknowns().contains("host function: size"));
+    Map<String, Long> negativeSize = Map.of("xs", -1L);
     assertThrows(
-        IllegalArgumentException.class, () -> CostEstimator.estimate(env, "1", Map.of("xs", -1L)));
-    assertThrows(
-        IllegalArgumentException.class, () -> CostEstimator.estimate(env, "1", Map.of("", 1L)));
-    assertThrows(
-        CelException.class,
-        () -> CostEstimator.estimate(Cel.newBuilder().maxSourceLength(1).build(), "1+1"));
+        IllegalArgumentException.class, () -> CostEstimator.estimate(env, "1", negativeSize));
+    Map<String, Long> emptyName = Map.of("", 1L);
+    assertThrows(IllegalArgumentException.class, () -> CostEstimator.estimate(env, "1", emptyName));
+    Environment tinySource = Cel.newBuilder().maxSourceLength(1).build();
+    assertThrows(CelException.class, () -> CostEstimator.estimate(tinySource, "1+1"));
   }
 
   @Test
