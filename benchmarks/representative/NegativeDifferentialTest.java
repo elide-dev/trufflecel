@@ -69,7 +69,7 @@ public final class NegativeDifferentialTest {
           new Engine("cel-java-pratt-optimized", true, true));
 
   @Parameterized.Parameters(name = "{0}/{1}")
-  public static Collection<Object[]> cases() {
+  public static List<Object[]> cases() {
     var result = new ArrayList<Object[]>();
     for (Case c : NegativeCases.all())
       if (c.upstream().applicable()) for (Engine e : ENGINES) result.add(new Object[] {c, e});
@@ -85,7 +85,7 @@ public final class NegativeDifferentialTest {
   }
 
   @Test
-  public void upstreamOutcomeMatchesRecord() throws Exception {
+  public void upstreamOutcomeMatchesRecord() {
     Upstream expected = testCase.upstream().forParser(engine.pratt());
     Toolchain tools = toolchain(testCase.config(), engine);
     CelAbstractSyntaxTree ast;
@@ -126,7 +126,7 @@ public final class NegativeDifferentialTest {
           host(value));
   }
 
-  private void assertStage(Stage actual, CelErrorCode code) {
+  private void assertStage(Stage actual, CelErrorCode actualCode) {
     Upstream expected = testCase.upstream().forParser(engine.pratt());
     Stage wanted =
         switch (expected.kind()) {
@@ -137,8 +137,10 @@ public final class NegativeDifferentialTest {
         };
     String context = testCase.id() + " on " + engine + ": " + testCase.source();
     assertEquals(context + " (stage)", wanted, actual);
-    if (actual == Stage.EVALUATE && expected.code() != null)
-      assertEquals(context + " (category)", CelErrorCode.valueOf(expected.code()), code);
+    if (actual == Stage.EVALUATE && expected.code() != null) {
+      CelErrorCode expectedCode = CelErrorCode.valueOf(expected.code());
+      assertEquals(context + " (category)", expectedCode, actualCode);
+    }
   }
 
   private static Stage stage(Phase phase) {
@@ -220,8 +222,8 @@ public final class NegativeDifferentialTest {
                 CelExtensions.lists(),
                 CelExtensions.strings(),
                 CelExtensions.regex(),
-                CelExtensions.math(options),
-                CelExtensions.sets(options),
+                CelExtensions.math(),
+                CelExtensions.sets(),
                 CelExtensions.comprehensions(),
                 CelExtensions.protos())
             .setContainer(CelContainer.ofName(config.container()));
@@ -233,8 +235,8 @@ public final class NegativeDifferentialTest {
                 CelExtensions.lists(),
                 CelExtensions.strings(),
                 CelExtensions.regex(),
-                CelExtensions.math(options),
-                CelExtensions.sets(options),
+                CelExtensions.math(),
+                CelExtensions.sets(),
                 CelExtensions.comprehensions())
             .setContainer(CelContainer.ofName(config.container()));
     // Well-known types are always registered, as TruffleCEL always constructs them; the test

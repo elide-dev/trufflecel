@@ -11,6 +11,10 @@ import org.graalvm.nativeimage.c.type.*;
 
 /** Benchmark-only region hooks. Exceptions never unwind through the C boundary. */
 @CContext(NativeHooks.Headers.class)
+// The static C entry point cannot capture state, so the current measured action and its failure
+// live in static fields for one non-overlapping window. The failure is stored only to rethrow it
+// after the native call returns; changing this state would perturb the measured callback.
+@SuppressWarnings({"NonFinalStaticField", "StaticAssignmentOfThrowable"})
 final class NativeHooks {
   public static final class Headers implements CContext.Directives {
     @Override

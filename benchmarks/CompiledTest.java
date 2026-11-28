@@ -26,7 +26,7 @@ public final class CompiledTest {
   }
 
   @Test
-  public void compiledScalarAndLazyPathsStayWithinBudgets() throws Exception {
+  public void compiledScalarAndLazyPathsStayWithinBudgets() throws InterruptedException {
     try (Context context =
         Context.newBuilder("cel")
             .allowExperimentalOptions(true)
