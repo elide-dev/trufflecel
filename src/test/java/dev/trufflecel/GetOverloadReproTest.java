@@ -28,11 +28,9 @@ public class GetOverloadReproTest {
             .function("getFoo", List.of(CelType.INT, CelType.STRING), CelType.STRING, a -> "B:" + a)
             .build();
 
-    var thrown =
-        assertThrows(
-            CelException.class,
-            () ->
-                cel.compile("getFoo(x, y)").evaluate(Map.of("x", new Object(), "y", new Object())));
+    var program = cel.compile("getFoo(x, y)");
+    var bindings = Map.<String, Object>of("x", new Object(), "y", new Object());
+    var thrown = assertThrows(CelException.class, () -> program.evaluate(bindings));
     assertEquals(CelException.Code.NO_OVERLOAD, thrown.code());
   }
 
@@ -48,11 +46,9 @@ public class GetOverloadReproTest {
             .function("fooBar", List.of(CelType.INT, CelType.STRING), CelType.STRING, a -> "B:" + a)
             .build();
 
-    var thrown =
-        assertThrows(
-            CelException.class,
-            () ->
-                cel.compile("fooBar(x, y)").evaluate(Map.of("x", new Object(), "y", new Object())));
+    var program = cel.compile("fooBar(x, y)");
+    var bindings = Map.<String, Object>of("x", new Object(), "y", new Object());
+    var thrown = assertThrows(CelException.class, () -> program.evaluate(bindings));
     assertEquals(CelException.Code.NO_OVERLOAD, thrown.code());
   }
 
@@ -116,10 +112,9 @@ public class GetOverloadReproTest {
     // A plain opaque object passed to a builtin time getter still throws NO_OVERLOAD (the builtin
     // type-checks concretely and the legacy registry never reaches a stale first binding).
     var env2 = Cel.newBuilder().variable("x", CelType.DYN).build();
-    var thrown =
-        assertThrows(
-            CelException.class,
-            () -> env2.parse("getFullYear(x)").evaluate(Map.of("x", new Object())));
+    var parsed = env2.parse("getFullYear(x)");
+    var opaque = Map.<String, Object>of("x", new Object());
+    var thrown = assertThrows(CelException.class, () -> parsed.evaluate(opaque));
     assertEquals(CelException.Code.NO_OVERLOAD, thrown.code());
   }
 
@@ -144,12 +139,9 @@ public class GetOverloadReproTest {
                 a -> "B:" + a)
             .build();
 
-    var thrown =
-        assertThrows(
-            CelException.class,
-            () ->
-                cel.compile("getTri(x, y, z)")
-                    .evaluate(Map.of("x", new Object(), "y", new Object(), "z", new Object())));
+    var program = cel.compile("getTri(x, y, z)");
+    var bindings = Map.<String, Object>of("x", new Object(), "y", new Object(), "z", new Object());
+    var thrown = assertThrows(CelException.class, () -> program.evaluate(bindings));
     assertEquals(CelException.Code.NO_OVERLOAD, thrown.code());
   }
 }
