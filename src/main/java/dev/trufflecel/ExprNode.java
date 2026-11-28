@@ -700,11 +700,9 @@ class ExprNode extends CelNode {
                   && (Boolean.TRUE.equals(value) || a instanceof OptionalValue)
               ? OptionalValue.of(override)
               : override;
-        if (a instanceof PartialState.Missing missing) {
-          // An unknown key leaves no qualifiable path; otherwise re-test the complete path.
-          if (b instanceof Unknown u) yield u;
-          yield ctx.missing(path, located(missing.error()), false);
-        }
+        // Only observed (partial) evaluation produces Missing; plain compiled code folds this out.
+        if (observe && a instanceof PartialState.Missing missing)
+          yield carry(ctx, path, missing.error(), b, false);
         if (a instanceof Unknown u) yield b instanceof Unknown v ? u.merge(v) : u;
         if (b instanceof Unknown u) yield u;
         if (error != null) throw error;
@@ -721,7 +719,8 @@ class ExprNode extends CelNode {
             throw e;
           if (optional) yield OptionalValue.none();
           // A missing key or index under a deep unknown pattern is carried, not yet unknown.
-          yield ctx.missing(path, located(e), false);
+          if (observe) yield carry(ctx, path, e, null, false);
+          throw e;
         }
       }
       case LIST -> list(frame, ctx);
@@ -773,13 +772,26 @@ class ExprNode extends CelNode {
               && (Boolean.TRUE.equals(value) || operand instanceof OptionalValue)
           ? OptionalValue.of(override)
           : override;
-    if (operand instanceof PartialState.Missing missing)
-      // A missing ancestor overlapped some pattern; re-test this hop's complete path so that a
-      // disjoint sibling restores the ancestor's failure, located where it first occurred.
-      return ctx.missing(path, located(missing.error()), presence);
+    // A missing ancestor overlapped some pattern; re-test this hop's complete path so that a
+    // disjoint sibling restores the ancestor's failure. Only observed evaluation produces Missing.
+    if (observe && operand instanceof PartialState.Missing missing)
+      return carry(ctx, path, missing.error(), null, presence);
     if (fieldRead != null && fieldRead.accepts(operand))
       return presence ? fieldRead.has(operand) : fieldRead.read(operand);
     return selectValue(ctx, presence, operand, path);
+  }
+
+  /**
+   * Carries or rethrows a failed read at this hop, located where it first occurred; see {@link
+   * PartialState#missing}. An unknown index key leaves no qualifiable path and propagates instead.
+   * Kept off the compiled fast path: it runs only for missing reads.
+   */
+  @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary(
+      transferToInterpreterOnException = false)
+  private Object carry(
+      EvalContext ctx, Attribute path, CelException error, Object key, boolean presence) {
+    if (key instanceof Unknown) return key;
+    return ctx.missing(path, located(error), presence);
   }
 
   private CelException located(CelException error) {
@@ -1134,7 +1146,7 @@ class ExprNode extends CelNode {
     }
     Object range = children[0].execute(frame, ctx);
     Attribute rangeAttribute = ctx.attribute();
-    if (range instanceof PartialState.Missing) return ctx.consume(range);
+    if (observe && range instanceof PartialState.Missing) return ctx.consume(range);
     if (range instanceof Unknown) return range;
     String[] variables = (String[]) value;
     if (name.equals("optMap") || name.equals("optFlatMap")) {
