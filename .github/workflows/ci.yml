@@ -46,3 +46,17 @@ jobs:
     with:
       version: ${{ needs.release.outputs.version }}
     secrets: inherit
+  docs:
+    name: API reference
+    needs: [release, publish]
+    if: needs.release.outputs.release_created == 'true'
+    uses: ./.github/workflows/pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    with:
+      version: ${{ needs.release.outputs.version }}
+    secrets:
+      BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
+      BUILDBUDDY_APIKEY: ${{ secrets.BUILDBUDDY_APIKEY }}

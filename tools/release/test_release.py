@@ -7,7 +7,7 @@ import unittest
 import xml.etree.ElementTree as ET
 import zipfile
 
-from maven_repo import MODULES, NAMESPACE, stage, validate_version
+from maven_repo import MODULES, NAMESPACE, SUFFIXES, stage, validate_version
 
 
 class PublicationTest(unittest.TestCase):
@@ -29,7 +29,7 @@ class PublicationTest(unittest.TestCase):
                                  {'MIT License', 'Apache License, Version 2.0'})
                 for entry in licenses:
                     self.assertIn('MIT OR Apache-2.0', entry.findtext('m:comments', namespaces=NAMESPACE))
-                for suffix in ('.jar', '-sources.jar'):
+                for suffix in ('.jar', '-sources.jar', '-javadoc.jar'):
                     with zipfile.ZipFile(str(prefix) + suffix) as jar:
                         for name in ('LICENSE', 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE'):
                             self.assertEqual(jar.read('META-INF/' + name), Path(name).read_bytes())
@@ -60,6 +60,25 @@ class PublicationTest(unittest.TestCase):
                         self.assertIn('dev/trufflecel/CelLanguageProvider.class', names)
                         self.assertNotIn('dev/trufflecel/ProtobufType.class', names)
                         self.assertNotIn('dev/trufflecel/JsonValues.class', names)
+                with zipfile.ZipFile(str(prefix) + '-javadoc.jar') as jar:
+                    names = set(jar.namelist())
+                    documented = {
+                        'core': 'dev/trufflecel/Cel.html',
+                        'protobuf': 'dev/trufflecel/ProtobufType.html',
+                        'json': 'dev/trufflecel/JsonValues.html',
+                        'processor': 'dev/trufflecel/processor/PojoProcessor.html',
+                    }
+                    self.assertLessEqual({'index.html', 'element-list', 'api.json', documented[module], 'assets/licenses/preact.txt'}, names)
+                    # Each reference documents only its own publication's classes.
+                    for other, page in documented.items():
+                        if other != module:
+                            self.assertNotIn(page, names)
+                    self.assertFalse(any(n.endswith(('.class', '.java')) for n in names))
+                    model = json.loads(jar.read('api.json'))
+                    self.assertEqual((model['module']['name'], model['module']['version']), (artifact, version))
+                    self.assertIn(f'<title>{artifact} {version} API', jar.read('index.html').decode())
+                self.assertEqual(sorted(p.name for p in (directory / version).iterdir() if p.suffix in ('.pom', '.jar')),
+                                 sorted(artifact + '-' + version + suffix for suffix in SUFFIXES))
                 for path in (directory / version).iterdir():
                     if path.suffix in ('.pom', '.jar'):
                         self.assertEqual(Path(str(path) + '.sha256').read_text().strip(), hashlib.sha256(path.read_bytes()).hexdigest())
@@ -84,6 +103,10 @@ class PublicationTest(unittest.TestCase):
             tree.write(metadata)
             with self.assertRaises(ValueError):
                 stage(base, repo, version)
+
+    def test_publish_script_uploads_every_published_file(self):
+        script = Path('tools/release/publish.sh').read_text()
+        self.assertIn('for suffix in ' + ' '.join(SUFFIXES) + '; do', script)
 
     def test_unsafe_versions(self):
         for version in ('../escape', '1.0.0/<tag>', '', 'latest'):

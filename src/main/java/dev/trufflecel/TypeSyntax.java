@@ -2,7 +2,10 @@ package dev.trufflecel;
 
 import java.util.*;
 
-/** Bounded CEL type declarations, including list<T>, map<K,V> and optional<T>. */
+/**
+ * Bounded CEL type declarations, including {@code list<T>}, {@code map<K,V>} and {@code
+ * optional<T>}.
+ */
 public final class TypeSyntax {
   private TypeSyntax() {}
 

@@ -25,13 +25,16 @@ tools/release/publish.sh 0.1.0
 ```
 
 The second command prints a unique directory under ignored `build/release-repo.*`.
-It contains binary JARs, source JARs, POMs, Maven metadata and MD5/SHA-1/SHA-256/SHA-512
-checksums. Both JARs are taken from each library's JavaInfo, including generated Truffle
-classes in the binary. No separate source inventory is maintained. Bazel adds
-`META-INF/LICENSE`, `LICENSE-MIT`, `LICENSE-APACHE`, and `NOTICE` to binary and
-source JARs. POMs list both licenses and explicitly identify the choice as
+It contains binary, source and javadoc JARs, POMs, Maven metadata and MD5/SHA-1/SHA-256/SHA-512
+checksums. The binary and source JARs are taken from each library's JavaInfo, including generated
+Truffle classes in the binary. No separate source inventory is maintained. The `-javadoc.jar`
+packages the module's API reference, rendered from the same JavaInfo by
+[elide-dev/doclet](API_DOCS.md); it holds the doclet's HTML and Markdown pages, not the
+standard Javadoc layout. Bazel adds `META-INF/LICENSE`, `LICENSE-MIT`, `LICENSE-APACHE`, and
+`NOTICE` to all three JARs. POMs list both licenses and explicitly identify the choice as
 `MIT OR Apache-2.0`. Publication tests verify these files against the repository
-texts for all four modules. Existing published versions remain immutable.
+texts for all four modules. Existing published versions remain immutable; releases up to
+0.15.0 have no javadoc JARs, and they are not backfilled.
 
 The Bazel build setting defaults to `0.1.0-SNAPSHOT` for CI validation. The release script
 requires an explicit immutable version and rejects snapshots. The example version is
@@ -70,11 +73,14 @@ the native row and optional adapters, generates and evaluates a POJO adapter usi
 processor, and verifies Polyglot language discovery. Processor packaging tests verify its javac
 service registration, and processor source is included in the production coverage gate. POM dependency
 versions are checked against the Maven lock. Core's JAR is checked for optional-code leakage.
+Each javadoc JAR must document its own module's classes only and carry the doclet's model,
+element list and renderer license notices; any doc comment the doclet cannot represent fails
+the build.
 Small repository-layout checks use Python from the pinned RBE image; language and consumer
 tests run on the JVM.
 
-GitHub Actions and BuildBuddy build the publications. GitHub Actions archives the JARs,
-sources and POMs with the test and coverage reports. Release Please now invokes the reusable Maven publisher after successful main checks.
+GitHub Actions and BuildBuddy build the publications. GitHub Actions archives the binary,
+source and javadoc JARs and POMs with the test and coverage reports. Release Please now invokes the reusable Maven publisher after successful main checks.
 Pull requests cannot publish. See [CI setup](CI.md) for credentials, tag verification and
 manual recovery. No external CI secrets or bucket settings are modified by this setup.
 

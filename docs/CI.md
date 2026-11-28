@@ -2,8 +2,8 @@
 
 `ci.yml` is the entry point for main pushes, pull requests and manual checks. It calls
 `check.bazel.yml` and `benchmarks.yml`. Successful main pushes then call
-`release-please.yml`; a newly created release calls `publish.maven.yml` directly in the
-same dependency chain. This avoids relying on a second workflow being triggered by a bot's
+`release-please.yml`; a newly created release calls `publish.maven.yml` and then `pages.yml`
+directly in the same dependency chain. This avoids relying on a second workflow being triggered by a bot's
 GitHub release event. Failed correctness, guest-JIT, allocation, or simulation checks block
 release creation. `check.bazel.yml` runs both the JVM suite (including `//benchmarks:compiled`)
 and `//benchmarks:jit_smoke`, which builds with Truffle blocklist checks enabled and verifies
@@ -64,6 +64,27 @@ Release Please may have created a GitHub release before a Maven upload failure; 
 status and preserved staging artifacts are the evidence of publication success.
 
 See [Publishing](PUBLISHING.md) for local staging and the uploader's integrity checks.
+
+## API reference on GitHub Pages
+
+After a successful Maven publication, `ci.yml` calls `pages.yml` with the same release version.
+Its build job checks out `v<version>`, runs the same tag, version-file and main-ancestry checks as
+the publisher, builds `//tools/docs:site` for that version and uploads it as the Pages artifact.
+It has read-only repository access and receives only the BuildBuddy secret. A separate deploy
+job, in the `github-pages` environment, alone holds `pages: write` and `id-token: write`; it checks
+out and runs no repository code, confirms the Pages URL matches the theme's `baseUrl`, and deploys.
+The `github-pages` concurrency group serializes deployments. Each deployment replaces the site with
+one release's reference. Pull requests never deploy; CI builds the site on every run, so a doc
+comment the doclet rejects fails the Bazel job.
+
+To republish (for example after a failed deployment or a fixed Maven recovery), dispatch
+`pages.yml` on main with an existing release version. Dispatching an older version replaces the
+deployed site with that version. See [API reference](API_DOCS.md) for the build itself.
+
+Pages must be enabled with **GitHub Actions** as its source; until then the deploy job fails
+and the Maven publication is unaffected. The environment's deployment branch policy must allow
+`main`. Releases up to 0.15.0 have no API reference build at their tags, so they cannot be
+deployed with this workflow.
 
 ## Codecov reporting
 

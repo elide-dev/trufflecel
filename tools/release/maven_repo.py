@@ -10,6 +10,9 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 MODULES = ('core', 'protobuf', 'json', 'processor')
+# Every published file of a module version; each is immutable and covered by release provenance.
+SUFFIXES = ('.pom', '.jar', '-sources.jar', '-javadoc.jar')
+CONTENT = {'.jar': '.class', '-sources.jar': '.java', '-javadoc.jar': '.html'}
 NAMESPACE = {'m': 'http://maven.apache.org/POM/4.0.0'}
 
 
@@ -32,7 +35,7 @@ def stage(publications, repository, version):
         source = publications / module / relative / version
         target = repository / relative / version
         target.mkdir(parents=True, exist_ok=True)
-        for suffix in ('.pom', '.jar', '-sources.jar'):
+        for suffix in SUFFIXES:
             name = artifact + '-' + version + suffix
             path = source / name
             if suffix == '.pom':
@@ -43,8 +46,10 @@ def stage(publications, repository, version):
             else:
                 with zipfile.ZipFile(path) as jar:
                     names = jar.namelist()
-                    if not any(n.endswith('.java' if suffix == '-sources.jar' else '.class') for n in names):
+                    if not any(n.endswith(CONTENT[suffix]) for n in names):
                         raise ValueError('Empty artifact: ' + str(path))
+                    if suffix == '-javadoc.jar' and not {'index.html', 'element-list'} <= set(names):
+                        raise ValueError('Incomplete API reference: ' + str(path))
                     if any(n.startswith(('org/', 'com/')) for n in names):
                         raise ValueError('Bundled third-party classes: ' + str(path))
             shutil.copyfile(path, target / name)

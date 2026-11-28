@@ -66,6 +66,32 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn('needs: [bazel, benchmarks]', ci)
         self.assertIn("needs.release.outputs.release_created == 'true'", ci)
 
+    def test_api_reference_deploys_verified_release_with_isolated_pages_permissions(self):
+        workflow = (ROOT / '.github/workflows/pages.yml').read_text()
+        top = re.search(r'^permissions:\n(.*?)(?=^[^\s])', workflow, re.M | re.S).group(1)
+        self.assertEqual(top.strip(), 'contents: read')
+        build, deploy = workflow.split('\n  deploy:\n')
+        self.assertIn("if: github.ref == 'refs/heads/main'", build)
+        self.assertIn('ref: v${{ inputs.version }}', build)
+        self.assertIn('run: python3 .github/scripts/verify-release.py', build)
+        self.assertIn('bazel build //tools/docs:site "--//tools/release:version=$RELEASE_VERSION"', build)
+        self.assertNotIn('pages: write', build)
+        self.assertNotIn('id-token', build)
+        self.assertIn('actions/upload-pages-artifact@', build)
+        self.assertIn('    permissions:\n      pages: write\n      id-token: write\n    environment:\n      name: github-pages\n', deploy)
+        self.assertNotIn('actions/checkout@', deploy)
+        self.assertIn('actions/configure-pages@', deploy)
+        self.assertIn('actions/deploy-pages@', deploy)
+        theme = json.loads((ROOT / 'docs/doclet/theme.json').read_text())
+        self.assertIn(theme['baseUrl'].rstrip('/'), deploy)
+        ci = (ROOT / '.github/workflows/ci.yml').read_text()
+        docs = ci.split('\n  docs:\n')[1]
+        self.assertIn('needs: [release, publish]', docs)
+        self.assertIn("if: needs.release.outputs.release_created == 'true'", docs)
+        self.assertIn('uses: ./.github/workflows/pages.yml', docs)
+        self.assertNotIn('secrets: inherit', docs)
+        self.assertIn('//tools/docs:site', (ROOT / '.github/workflows/check.bazel.yml').read_text())
+
     def test_release_write_permissions_are_isolated(self):
         workflow = (ROOT / '.github/workflows/release-please.yml').read_text()
         top = re.search(r'^permissions:\n(.*?)(?=^[^\s])', workflow, re.M | re.S).group(1)

@@ -13,6 +13,7 @@ import subprocess
 spec = importlib.util.spec_from_file_location('verify_release', Path(__file__).with_name('verify-release.py'))
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
+from maven_repo import MODULES, SUFFIXES  # noqa: E402 (verify-release.py puts tools/release on sys.path)
 
 BUILD_TYPE = 'https://github.com/elide-dev/trufflecel/blob/main/docs/PROVENANCE.md#build-type-v1'
 # GitHub's attestation service rejects slsa.dev/provenance/v1 statements whose buildType it
@@ -35,9 +36,9 @@ def describe(root, staged, version, env, git):
     if staged.parent != (root / 'build').resolve() or not staged.name.startswith('release-repo.'):
         raise ValueError('Expected a repository staged by publish.sh')
     subjects = []
-    for module in ('core', 'protobuf', 'json', 'processor'):
+    for module in MODULES:
         artifact = 'trufflecel-' + module
-        for suffix in ('.jar', '-sources.jar', '.pom'):
+        for suffix in SUFFIXES:
             name = f'{artifact}-{version}{suffix}'
             path = staged / 'dev/elide' / artifact / version / name
             if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(staged):

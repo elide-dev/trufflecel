@@ -39,6 +39,7 @@ DEPENDENCIES = {
     dependencies = dependencies,
     optional_dependencies = ["com.google.re2j:re2j:1.9"] if module == "core" else [],
     library = "//:trufflecel" + ("" if module == "core" else "-" + module),
+    javadoc = "//tools/docs:" + module,
     module = module,
 ) for module, dependencies in DEPENDENCIES.items()]
 
@@ -50,7 +51,7 @@ filegroup(
 sh_test(
     name = "test",
     srcs = ["test.sh"],
-    data = ["maven_repo.py", "test_release.py", ":publications", "//:maven_install.json", "//:LICENSE", "//:LICENSE-MIT", "//:LICENSE-APACHE", "//:NOTICE"],
+    data = ["maven_repo.py", "publish.sh", "test_release.py", ":publications", "//:maven_install.json", "//:LICENSE", "//:LICENSE-MIT", "//:LICENSE-APACHE", "//:NOTICE"],
 )
 
 [filegroup(

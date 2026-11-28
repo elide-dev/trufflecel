@@ -1,7 +1,7 @@
 # Release provenance
 
 Future Maven publications produce a Sigstore-signed in-toto statement covering
-all four modules' binary JARs, source JARs and POMs. The publisher first builds,
+all four modules' binary, source and javadoc JARs and POMs. The publisher first builds,
 tests, uploads and byte-compares the public Maven artifacts. Only then does it
 sign their SHA-256 digests with GitHub Actions' short-lived OIDC identity.
 The attestation is stored in GitHub's attestation service. A separate job attaches
@@ -42,7 +42,7 @@ project-specific semantics:
 | `internalParameters.workflowRef` / `workflowSha` | GitHub's workflow context, which can differ from the checked-out source tag during manual publication |
 | `runDetails.builder.id` | The main-branch Maven publishing workflow |
 | `runDetails.metadata.invocationId` | Workflow run and attempt that built and verified these bytes |
-| Statement subjects | SHA-256 of each of the twelve Maven files; mutable Maven discovery metadata is excluded |
+| Statement subjects | SHA-256 of each of the sixteen Maven files (per module: POM, binary, sources and javadoc JARs); mutable Maven discovery metadata is excluded. Releases up to 0.15.0 had no javadoc JARs |
 
 The publisher invokes `bazel test //...`, builds `//tools/release:publications`
 with the release version, and stages files using `tools/release/maven_repo.py`.

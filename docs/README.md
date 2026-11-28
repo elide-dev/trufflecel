@@ -7,6 +7,7 @@ configuration, runtime dependencies and artifact verification.
 | Goal | Guide |
 | --- | --- |
 | Embed CEL in Java, Elide or Polyglot | [Integration, ownership and adapters](INTEGRATION.md) |
+| Browse the Java API | [API reference](https://elide-dev.github.io/trufflecel/) for the latest release, once GitHub Pages is enabled; [how it is built](API_DOCS.md) |
 | Understand the frontend and runtime | [Architecture](ARCHITECTURE.md) |
 | Check supported behavior and limits | [Compatibility](COMPATIBILITY.md), [extensions](EXTENSIONS.md), [validation](VALIDATION.md) |
 | Import/export ASTs or run conformance RPC | [Interchange](INTERCHANGE.md) |

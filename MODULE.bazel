@@ -133,3 +133,35 @@ http_archive(
     sha256 = "c815ce50b4930e97a6e5678387d62aa6f6705032222b923489a907f5519a3882",
     urls = ["https://github.com/elide-dev/trufflecheck/releases/download/v0.1.1/trufflecheck-profiles-0.1.1.tar.gz"],
 )
+
+# API reference generator (bazel/doclet.bzl): elide-dev/doclet's standalone Javadoc doclet. GitHub release asset,
+# byte-identical to dev.elide:elide-doclet:0.3.0 on maven.elide.dev; see docs/API_DOCS.md for how it was verified.
+http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+http_file(
+    name = "elide_doclet",
+    downloaded_file_path = "elide-doclet.jar",
+    sha256 = "781206316cea4fc4c7ee07482c8a412f380b538435b9304b1ea7d491f8f365f9",
+    urls = [
+        "https://github.com/elide-dev/doclet/releases/download/v0.3.0/elide-doclet-0.3.0.jar",
+        "https://maven.elide.dev/dev/elide/elide-doclet/0.3.0/elide-doclet-0.3.0.jar",
+    ],
+)
+
+# Node.js LTS runs the doclet's bundled renderer. Digests from the release's GPG-signed SHASUMS256.txt.
+NODE_VERSION = "26.13.1"
+
+http_archive(
+    name = "nodejs_linux_amd64",
+    build_file_content = 'exports_files(["bin/node"])',
+    sha256 = "5c063e46bab0fbc1c17cc445d7ff129cbdcd0471be6ed83b6ab864f8143bc864",
+    strip_prefix = "node-v%s-linux-x64" % NODE_VERSION,
+    urls = ["https://nodejs.org/dist/v{0}/node-v{0}-linux-x64.tar.xz".format(NODE_VERSION)],
+)
+
+http_archive(
+    name = "nodejs_macos_aarch64",
+    build_file_content = 'exports_files(["bin/node"])',
+    sha256 = "af6202f5370a3a5209e85dc543758dfd9f44c8726626a236730cd603a67a8559",
+    strip_prefix = "node-v%s-darwin-arm64" % NODE_VERSION,
+    urls = ["https://nodejs.org/dist/v{0}/node-v{0}-darwin-arm64.tar.xz".format(NODE_VERSION)],
+)
