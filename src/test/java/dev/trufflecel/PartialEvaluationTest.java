@@ -677,4 +677,57 @@ public class PartialEvaluationTest {
         "P",
         Cel.compile("data[1]").partialEvaluate(activation.resolve(Map.of(uintKey, "P"))).value());
   }
+
+  @Test
+  public void equivalentQualifierKeysRejectNonInterchangeableValues() {
+    // Values.equal treats 1 == 1u, -0.0 == 0.0 and [1] == [1u] as equal, but type(), overload
+    // dispatch and map iteration observe the difference. Collapsing such duplicates would keep
+    // whichever entry the caller's map happened to list first, so both orders must be rejected.
+    var activation = PartialActivation.of(Map.of(), AttributePattern.of("data").wildcard());
+    var longKey = Attribute.of("data").qualify(1L);
+    var uintKey = Attribute.of("data").qualify(new UInt(1));
+    Object[][] conflicts = {
+      {1L, new UInt(1)},
+      {-0.0, 0.0},
+      {List.of(1L), List.of(new UInt(1))},
+      {List.of(1L), List.of(1L, 2L)},
+      {orderedMap(1L, "a", 2L, "b"), orderedMap(2L, "b", 1L, "a")},
+      {Map.of(1L, "a"), Map.of(new UInt(1), "a")},
+      {OptionalValue.of(1L), OptionalValue.of(new UInt(1))},
+      {OptionalValue.of(1L), OptionalValue.none()},
+      // Different kinds never stand in for each other.
+      {orderedMap(1L, "a"), List.of(1L, "a")},
+      {OptionalValue.of(1L), 1L},
+      {List.of(1L), 1L},
+    };
+    for (Object[] pair : conflicts) {
+      var first = new LinkedHashMap<Attribute, Object>();
+      first.put(longKey, pair[0]);
+      first.put(uintKey, pair[1]);
+      var reversed = new LinkedHashMap<Attribute, Object>();
+      reversed.put(uintKey, pair[1]);
+      reversed.put(longKey, pair[0]);
+      assertThrows(IllegalArgumentException.class, () -> activation.resolve(first));
+      assertThrows(IllegalArgumentException.class, () -> activation.resolve(reversed));
+    }
+
+    // Representation-identical values still collapse, whatever container implementations hold them.
+    var program = Cel.compile("type(data[1]) == list && data[1][0] == 1 && data[1][1].x == 2u");
+    var same = new LinkedHashMap<Attribute, Object>();
+    same.put(longKey, List.of(1L, orderedMap("x", new UInt(2))));
+    same.put(uintKey, new ArrayList<>(List.of(1L, new HashMap<>(Map.of("x", new UInt(2))))));
+    assertEquals(true, program.partialEvaluate(activation.resolve(same)).value());
+    var empty = new LinkedHashMap<Attribute, Object>();
+    empty.put(longKey, OptionalValue.none());
+    empty.put(uintKey, OptionalValue.none());
+    assertEquals(
+        false,
+        Cel.compile("data[1].hasValue()").partialEvaluate(activation.resolve(empty)).value());
+  }
+
+  private static Map<Object, Object> orderedMap(Object... entries) {
+    var map = new LinkedHashMap<Object, Object>();
+    for (int i = 0; i < entries.length; i += 2) map.put(entries[i], entries[i + 1]);
+    return map;
+  }
 }
