@@ -571,6 +571,9 @@ public final class NegativeCases {
 
   private static final List<Case> ALL = new ArrayList<>();
   private static final Set<String> CASES = new HashSet<>();
+
+  // Set only while the static initializer registers each area's cases; c() tags them with it.
+  @SuppressWarnings("NonFinalStaticField")
   private static Area current;
 
   private static Builder c(String id, String source) {
@@ -1151,7 +1154,7 @@ public final class NegativeCases {
         .bind("d", Double.POSITIVE_INFINITY)
         .error(CelException.Code.OVERFLOW, "NUMERIC_OVERFLOW");
     c("int-of-two-pow-63", "int(d)")
-        .bind("d", 9223372036854775808.0)
+        .bind("d", 0x1p63)
         .error(CelException.Code.OVERFLOW, "NUMERIC_OVERFLOW");
     c("uint-of-negative-int", "uint(x)")
         .bind("x", -1L)

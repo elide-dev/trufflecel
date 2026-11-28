@@ -13,7 +13,7 @@ import org.junit.runners.Parameterized;
 @RunWith(Parameterized.class)
 public class PolicyConformanceTest {
   @Parameterized.Parameters(name = "{0}")
-  public static Collection<Object[]> cases() throws Exception {
+  public static List<Object[]> cases() throws Exception {
     try (var paths = Files.walk(Path.of("third_party/cel-policy/testdata"))) {
       var result =
           paths
@@ -116,6 +116,9 @@ public class PolicyConformanceTest {
     UNREACHABLE(CelException.Code.TYPE, "unreachable");
 
     private final CelException.Code code;
+
+    // List.of(...) is unmodifiable; the checker only sees the List interface type.
+    @SuppressWarnings("ImmutableEnumChecker")
     private final List<String> concepts;
 
     Failure(CelException.Code code, String... concepts) {

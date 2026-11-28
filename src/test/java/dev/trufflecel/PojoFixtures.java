@@ -32,6 +32,9 @@ public final class PojoFixtures {
   @CelPojo
   public static final class Bean {
     public int count;
+
+    // Deliberately mutable static: the processor must ignore static fields, final or not.
+    @SuppressWarnings("NonFinalStaticField")
     public static int unrelated;
 
     @CelField(ignore = true)

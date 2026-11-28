@@ -12,7 +12,7 @@ import static org.junit.Assert.*;
 @RunWith(Parameterized.class)
 public class ConformanceTest {
   @Parameterized.Parameters(name = "{0}")
-  public static Collection<Object[]> cases() throws Exception {
+  public static List<Object[]> cases() throws Exception {
     var result = new ArrayList<Object[]>();
     for (JsonElement file :
         JsonParser.parseString(Files.readString(Path.of("third_party/cel-spec/corpus.json")))
