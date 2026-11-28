@@ -180,6 +180,8 @@ public final class AstValidationTest {
             "$iter:-1:2",
             "$iter:+1:2",
             "$iter:2147483648:2",
+            "$iter:1:2:",
+            "$iter:1:2::",
             ".null",
             "a..b"))
       assertThrows(

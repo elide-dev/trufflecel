@@ -145,7 +145,7 @@ public final class Unparser {
 
   private static String identifier(String name) {
     if (name.startsWith("$iter:")) {
-      String[] parts = name.split(":");
+      String[] parts = name.split(":", -1);
       if (parts.length == 3 && iterationIndex(parts[1]) && iterationIndex(parts[2]))
         return "cel.iterVar(" + parts[1] + ", " + parts[2] + ")";
     }
