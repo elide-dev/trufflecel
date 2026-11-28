@@ -24,7 +24,7 @@ public final class CoverageCheck {
         observed.add(path);
       } else if (line.startsWith("DA:")) {
         lines++;
-        if (Long.parseLong(line.split(",")[1]) > 0) covered++;
+        if (Long.parseLong(line.split(",", -1)[1]) > 0) covered++;
       } else if (line.startsWith("BRDA:")) {
         branches++;
         String count = line.substring(line.lastIndexOf(',') + 1);

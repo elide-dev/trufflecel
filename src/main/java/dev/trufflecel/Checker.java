@@ -72,7 +72,7 @@ final class Checker {
       env.libraryPolicy.library("proto.getExt", CelType.DYN, n.offset);
     }
     String qualified = n.qualifiedName();
-    if (qualified != null && !locals.containsKey(qualified.split("\\.")[0])) {
+    if (qualified != null && !locals.containsKey(rootSegment(qualified))) {
       String name = env.resolve(qualified, declarations.keySet());
       if (name != null) {
         n.kind = ExprNode.Kind.IDENT;
@@ -312,8 +312,16 @@ final class Checker {
     };
   }
 
+  /**
+   * The text before the first dot, or all of {@code name}; an empty leading segment stays empty.
+   */
+  private static String rootSegment(String name) {
+    int dot = name.indexOf('.');
+    return dot < 0 ? name : name.substring(0, dot);
+  }
+
   private boolean boundPrefix(String prefix, Map<String, CelType> locals) {
-    String root = prefix.split("\\.")[0];
+    String root = rootSegment(prefix);
     return locals.containsKey(root)
         || env.resolve(root, declarations.keySet()) != null
         || env.resolve(root, env.constants.keySet()) != null;
