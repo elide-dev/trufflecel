@@ -252,13 +252,19 @@ sealed class EvalContext {
   }
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-  Object getRootBoundary(String name) {
-    return getRoot(name);
+  Object getRootBoundary(String name, boolean containerLookup) {
+    return getRoot(name, containerLookup);
   }
 
-  Object getRoot(String name) {
+  /**
+   * Reads a root binding. {@code containerLookup} is set only for names unchecked planning left
+   * unresolved; checker-resolved names must read exactly the selected declaration.
+   */
+  Object getRoot(String name, boolean containerLookup) {
     boolean absolute = name.startsWith(".");
-    return rootBinding(absolute ? absoluteName(name) : name, absolute);
+    return rootBinding(
+        absolute ? absoluteName(name) : name,
+        containerLookup && !absolute && !environment.container.isEmpty());
   }
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
@@ -271,13 +277,12 @@ sealed class EvalContext {
     return readStored(((Scoped) this).scopes[slot * 2 + 1]);
   }
 
-  private Object rootBinding(String name, boolean absolute) {
+  private Object rootBinding(String name, boolean walk) {
     Attribute path = evaluation == null || evaluation.partial == null ? null : Attribute.of(name);
     Object override = attributeRead(path, false);
     if (override != PartialState.NONE) return override;
     // Program normalizes host nulls to CelNull, so null denotes an absent binding.
     Object value;
-    boolean walk = !absolute && !environment.container.isEmpty();
     if (activation instanceof Object[] arguments) {
       Object binding = arguments[0];
       value =

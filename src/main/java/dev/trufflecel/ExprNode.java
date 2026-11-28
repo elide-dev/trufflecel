@@ -117,6 +117,8 @@ class ExprNode extends CelNode {
   }
 
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal boolean boundaryReads;
+  // Unchecked root reads resolve against container-qualified bindings; checked reads are exact.
+  @com.oracle.truffle.api.CompilerDirectives.CompilationFinal private boolean containerLookup;
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal private int localSlot = -1;
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal private boolean frameLocalReads;
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal private boolean countResult;
@@ -124,6 +126,12 @@ class ExprNode extends CelNode {
 
   ExprNode() {
     this(Kind.CONSTANT, "", null, 0);
+  }
+
+  // The checker plans names before any call target exists, so no compiled code has folded it.
+  @SuppressWarnings("TruffleCompilationFinalWrite")
+  void containerLookup(boolean enabled) {
+    containerLookup = enabled;
   }
 
   ExprNode sourceRange(int start, int end) {
@@ -661,7 +669,9 @@ class ExprNode extends CelNode {
                   ? (frameLocalReads
                       ? ctx.readStored(frame.getAuxiliarySlot(localSlot))
                       : ctx.getLocal(localSlot))
-                  : boundaryReads ? ctx.getRootBoundary(name) : ctx.getRoot(name),
+                  : boundaryReads
+                      ? ctx.getRootBoundary(name, containerLookup)
+                      : ctx.getRoot(name, containerLookup),
               frame);
       case SELECT -> select(frame, ctx, false);
       case INDEX -> {

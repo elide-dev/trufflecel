@@ -133,8 +133,8 @@ public class BoundaryTest {
     context.push("x", 2L);
     context.push("y", 3L);
     assertEquals(2L, context.getLocal(0));
-    assertEquals(1L, context.getRoot(".x"));
-    assertThrows(CelException.class, () -> context.getRoot("missing"));
+    assertEquals(1L, context.getRoot(".x", true));
+    assertThrows(CelException.class, () -> context.getRoot("missing", false));
     assertThrows(CelException.class, () -> context.charge(-1));
     var scope = new CelNode.DebugScope(context.visibleBindings());
     var interop = InteropLibrary.getUncached();

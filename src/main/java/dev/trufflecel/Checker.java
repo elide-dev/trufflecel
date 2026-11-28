@@ -77,6 +77,8 @@ final class Checker {
       if (name != null) {
         n.kind = ExprNode.Kind.IDENT;
         n.name = qualified.startsWith(".") ? "." + name : name;
+        // Only unchecked planning leaves the name unresolved; checked names are exact.
+        n.containerLookup(!strict);
         rootBinding(name);
         return declarations.get(name);
       }
@@ -149,6 +151,7 @@ final class Checker {
       case IDENT -> {
         if (locals.containsKey(n.name)) yield locals.get(n.name);
         if (strict) throw failure(n, "undeclared reference: " + n.name);
+        n.containerLookup(true);
         rootBinding(n.name.startsWith(".") ? n.name.substring(1) : n.name);
         yield CelType.DYN;
       }
