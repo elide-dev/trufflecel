@@ -156,13 +156,13 @@ public class MapSnapshotTest {
     Map<?, ?> again = (Map<?, ?>) ((Map<?, ?>) program.evaluate(activation)).get("nested");
     assertArrayEquals(new byte[] {1}, (byte[]) again.get("bytes"));
     assertThrows(UnsupportedOperationException.class, outputNested::clear);
-    assertThrows(
-        UnsupportedOperationException.class,
-        () -> outputNested.entrySet().iterator().next().setValue(null));
+    Map.Entry<?, ?> entry = outputNested.entrySet().iterator().next();
+    assertThrows(UnsupportedOperationException.class, () -> entry.setValue(null));
   }
 
   @Test
-  public void nestedOneShotInputsAreConsumedOnceAndSnapshotsCanBeShared() throws Exception {
+  public void nestedOneShotInputsAreConsumedOnceAndSnapshotsCanBeShared()
+      throws InterruptedException, ExecutionException {
     var iterations = new AtomicInteger();
     Iterable<Integer> oneShot =
         () -> {

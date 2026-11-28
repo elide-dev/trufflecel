@@ -72,8 +72,9 @@ public class TraceAsyncTest {
     assertEquals(
         List.of("IDENT", "SELECT", "MACRO"), events.stream().map(TraceEvent::kind).toList());
     events.clear();
-    assertThrows(
-        CelException.class, () -> Cel.compile("has(data.x)").trace(events::add).evaluate(Map.of()));
+    var traced = Cel.compile("has(data.x)").trace(events::add);
+    Map<String, Object> noBindings = Map.of();
+    assertThrows(CelException.class, () -> traced.evaluate(noBindings));
     assertEquals(
         List.of("IDENT", "SELECT", "MACRO"), events.stream().map(TraceEvent::kind).toList());
     assertEquals(
@@ -117,11 +118,11 @@ public class TraceAsyncTest {
   public void traceRecordsFailuresAndLeavesOrdinaryExecutionIndependent() {
     var events = new ArrayList<TraceEvent>();
     var program = Cel.compile("x && (1 / 0 == 0)");
+    var traced = program.trace(events::add);
+    Map<String, Object> enabled = Map.of("x", true);
     assertEquals(
         CelException.Code.DIVIDE_BY_ZERO,
-        assertThrows(
-                CelException.class, () -> program.trace(events::add).evaluate(Map.of("x", true)))
-            .code());
+        assertThrows(CelException.class, () -> traced.evaluate(enabled)).code());
     assertTrue(
         events.stream()
             .anyMatch(
@@ -138,14 +139,12 @@ public class TraceAsyncTest {
             .evaluateWithDetails(Map.of("x", false), EvaluationOptions.newBuilder().build());
     assertEquals(false, details.value());
     assertTrue(details.actualCost() > 0);
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            Cel.compile("1")
-                .trace(e -> {
-                  throw new IllegalStateException("listener");
-                })
-                .evaluate());
+    var failingListener =
+        Cel.compile("1")
+            .trace(e -> {
+              throw new IllegalStateException("listener");
+            });
+    assertThrows(IllegalStateException.class, () -> failingListener.evaluate());
     assertThrows(NullPointerException.class, () -> program.trace(null));
     var bytes = Cel.compile("b'ab'");
     bytes.trace(e -> ((byte[]) e.value())[0] = 0).evaluate();
@@ -154,7 +153,7 @@ public class TraceAsyncTest {
 
   @Test
   public void preparedInstancesTraceConcurrentlyAndInstrumentedProgramsNeedNoContextForTracing()
-      throws Exception {
+      throws InterruptedException, ExecutionException {
     var prepared =
         Cel.newBuilder().variable("x", CelType.INT).build().prepare("cel.bind(v,x+1,v+v)");
     var first = prepared.instantiate();
@@ -187,7 +186,8 @@ public class TraceAsyncTest {
   }
 
   @Test
-  public void asyncOwnsInputsAndPropagatesErrorsRejectionAndCancellation() throws Exception {
+  public void asyncOwnsInputsAndPropagatesErrorsRejectionAndCancellation()
+      throws InterruptedException, ExecutionException {
     var queued = new ArrayList<Runnable>();
     Executor executor = queued::add;
     var input = new ArrayList<Long>(List.of(1L, 2L));
@@ -197,17 +197,18 @@ public class TraceAsyncTest {
     queued.removeFirst().run();
     assertEquals(2L, result.get());
     var cancelled = program.evalAsync(Map.of("xs", input), executor);
-    assertTrue(cancelled.cancel(true));
+    assertTrue(cancelled.cancel(false));
     queued.removeFirst().run();
     assertThrows(CancellationException.class, cancelled::join);
     var failed = Cel.compile("1/0").evalAsync(Map.of(), Runnable::run);
     assertTrue(
         assertThrows(CompletionException.class, failed::join).getCause() instanceof CelException);
+    Map<String, Object> noBindings = Map.of();
     assertThrows(
         RejectedExecutionException.class,
         () ->
             program.evalAsync(
-                Map.of(),
+                noBindings,
                 task -> {
                   throw new RejectedExecutionException();
                 }));
@@ -219,7 +220,7 @@ public class TraceAsyncTest {
                 EvaluationOptions.newBuilder().build(),
                 Runnable::run)
             .get());
-    assertThrows(NullPointerException.class, () -> program.evalAsync(Map.of(), null));
+    assertThrows(NullPointerException.class, () -> program.evalAsync(noBindings, null));
   }
 
   @Test

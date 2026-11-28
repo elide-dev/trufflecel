@@ -18,15 +18,11 @@ public class PolicyCompilerTest {
             .evaluate());
     for (String variable :
         List.of("{name: a, description: 1, expression: '1'}", "{name: a, description: missing}")) {
+      String malformed =
+          "name: malformed\nrule: {variables: [" + variable + "], match: [{output: '1'}]}";
       var failure =
           assertThrows(
-              IllegalArgumentException.class,
-              () ->
-                  PolicyCompiler.compile(
-                      environment,
-                      "name: malformed\nrule: {variables: ["
-                          + variable
-                          + "], match: [{output: '1'}]}"));
+              IllegalArgumentException.class, () -> PolicyCompiler.compile(environment, malformed));
       assertTrue(failure.getMessage().contains("string"));
     }
   }
@@ -41,8 +37,8 @@ public class PolicyCompilerTest {
               + "\n      output: '1'\n";
       if (!fallback.isEmpty()) yaml += "    - output: '2'\n";
       String invalid = yaml;
-      assertThrows(
-          CelException.class, () -> PolicyCompiler.compile(Cel.newBuilder().build(), invalid));
+      var environment = Cel.newBuilder().build();
+      assertThrows(CelException.class, () -> PolicyCompiler.compile(environment, invalid));
     }
   }
 
@@ -71,20 +67,19 @@ public class PolicyCompilerTest {
           PolicyCompiler.compile(
               Cel.newBuilder().build(),
               "name: deferred\nrule: {match: [{condition: '" + condition + "', output: '1'}]}");
-      assertThrows(CelException.class, () -> deferred.evaluate(Map.of()));
+      Map<String, Object> noBindings = Map.of();
+      assertThrows(CelException.class, () -> deferred.evaluate(noBindings));
     }
     var tiny = Cel.newBuilder().evaluationBudget(1).build();
     var bounded =
         PolicyCompiler.compile(
             tiny,
             "name: bounded\nrule: {aggregate: [{condition: '1+1 == 2', output: '1'}, {condition: '2+2 == 4', output: '2'}]}");
-    assertThrows(CelException.class, () -> bounded.evaluate(Map.of()));
-    assertThrows(
-        CelException.class,
-        () ->
-            PolicyCompiler.compile(
-                tiny,
-                "name: bounded\nrule: {aggregate: [{condition: '1+1 == 2', output: '1'}, {condition: 'false', output: '2'}]}"));
+    Map<String, Object> noBindings = Map.of();
+    assertThrows(CelException.class, () -> bounded.evaluate(noBindings));
+    String overBudget =
+        "name: bounded\nrule: {aggregate: [{condition: '1+1 == 2', output: '1'}, {condition: 'false', output: '2'}]}";
+    assertThrows(CelException.class, () -> PolicyCompiler.compile(tiny, overBudget));
   }
 
   @Test
@@ -97,20 +92,19 @@ public class PolicyCompilerTest {
                 enums,
                 "name: enums\nimports: [{name: example.Color}]\nrule: {match: [{output: Color.RED}]}")
             .evaluate(Map.of()));
+    var oneChar = Cel.newBuilder().maxSourceLength(1).build();
     var oversized =
         assertThrows(
             CelException.class,
-            () ->
-                PolicyCompiler.compile(
-                    Cel.newBuilder().maxSourceLength(1).build(),
-                    "name: size\nrule: {match: [{output: '1+1'}]}"));
+            () -> PolicyCompiler.compile(oneChar, "name: size\nrule: {match: [{output: '1+1'}]}"));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, oversized.code());
+    var shallow = Cel.newBuilder().maxDepth(1).build();
     var deep =
         assertThrows(
             CelException.class,
             () ->
                 PolicyCompiler.compile(
-                    Cel.newBuilder().maxDepth(1).build(),
+                    shallow,
                     "name: depth\nrule: {match: [{rule: {match: [{rule: {match: [{output: '1'}]}}]}}]}"));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, deep.code());
     assertThrows(
@@ -139,12 +133,11 @@ public class PolicyCompilerTest {
                 Cel.newBuilder().maxSourceLength(3).build(),
                 "name: unicode\nrule: {match: [{output: \"'😀'\"}]}")
             .evaluate(Map.of()));
+    var twoChars = Cel.newBuilder().maxSourceLength(2).build();
     assertThrows(
         CelException.class,
         () ->
-            PolicyCompiler.compile(
-                Cel.newBuilder().maxSourceLength(2).build(),
-                "name: unicode\nrule: {match: [{output: \"'😀'\"}]}"));
+            PolicyCompiler.compile(twoChars, "name: unicode\nrule: {match: [{output: \"'😀'\"}]}"));
   }
 
   @Test
@@ -196,7 +189,8 @@ public class PolicyCompilerTest {
     for (String style : List.of("|", ">")) {
       String failure = "name: '😀'\nrule:\n  match:\n    - output: " + style + "\n        x / 0\n";
       var program = PolicyCompiler.compile(env, failure);
-      var error = assertThrows(CelException.class, () -> program.evaluate(Map.of("x", 1)));
+      Map<String, Object> one = Map.of("x", 1);
+      var error = assertThrows(CelException.class, () -> program.evaluate(one));
       assertEquals(CelException.Code.DIVIDE_BY_ZERO, error.code());
       assertEquals(failure.indexOf('/'), error.offset());
       assertEquals(5, error.line());
@@ -215,10 +209,9 @@ public class PolicyCompilerTest {
     String plainValid = "name: '😀'\nrule:\n  match:\n    - output: x +\n        2\n";
     assertEquals(5L, PolicyCompiler.compile(env, plainValid).evaluate(Map.of("x", 3)));
     String plainRuntime = "name: '😀'\nrule:\n  match:\n    - output: x\n        / 0\n";
-    var plainError =
-        assertThrows(
-            CelException.class,
-            () -> PolicyCompiler.compile(env, plainRuntime).evaluate(Map.of("x", 1)));
+    var plainProgram = PolicyCompiler.compile(env, plainRuntime);
+    Map<String, Object> one = Map.of("x", 1);
+    var plainError = assertThrows(CelException.class, () -> plainProgram.evaluate(one));
     assertEquals(CelException.Code.DIVIDE_BY_ZERO, plainError.code());
     assertEquals(plainRuntime.indexOf('/'), plainError.offset());
     assertEquals(5, plainError.line());

@@ -55,7 +55,8 @@ public class LateFunctionTest {
   }
 
   @Test
-  public void implementationsArePerCallAndOverloadIdsAreChecked() throws Exception {
+  public void implementationsArePerCallAndOverloadIdsAreChecked()
+      throws InterruptedException, ExecutionException {
     var env =
         Cel.newBuilder()
             .lateFunction("f", "f_int", false, List.of(CelType.INT), CelType.INT)
@@ -75,15 +76,12 @@ public class LateFunctionTest {
             .evaluate(
                 Map.of(), EvaluationOptions.newBuilder().function("f_string", a -> "ok").build()));
     assertThrows(CelException.class, () -> env.compile("f(true)"));
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            program.evaluate(
-                Map.of(), EvaluationOptions.newBuilder().function("unknown_id", a -> 1L).build()));
-    assertThrows(
-        IllegalArgumentException.class, () -> EvaluationOptions.newBuilder().function("", a -> 1L));
-    assertThrows(
-        NullPointerException.class, () -> EvaluationOptions.newBuilder().function("f_int", null));
+    Map<String, Object> noBindings = Map.of();
+    var unknownId = EvaluationOptions.newBuilder().function("unknown_id", a -> 1L).build();
+    assertThrows(IllegalArgumentException.class, () -> program.evaluate(noBindings, unknownId));
+    var optionsBuilder = EvaluationOptions.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> optionsBuilder.function("", a -> 1L));
+    assertThrows(NullPointerException.class, () -> optionsBuilder.function("f_int", null));
     try (var pool = Executors.newFixedThreadPool(4)) {
       var jobs = new ArrayList<Callable<Object>>();
       for (long i = 0; i < 100; i++) {
@@ -130,23 +128,15 @@ public class LateFunctionTest {
             .evaluate(
                 Map.of(),
                 EvaluationOptions.newBuilder().function("late_int", args -> "handled").build()));
+    var recoverTwo = env.compile("recover(2)");
+    Map<String, Object> noBindings = Map.of();
+    var tinyBudget = EvaluationOptions.newBuilder().budget(1).build();
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
-        assertThrows(
-                CelException.class,
-                () ->
-                    env.compile("recover(2)")
-                        .evaluate(Map.of(), EvaluationOptions.newBuilder().budget(1).build()))
-            .code());
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            env.compile("recover(2)")
-                .evaluate(
-                    Map.of(),
-                    EvaluationOptions.newBuilder()
-                        .function("recover_int", args -> "overridden")
-                        .build()));
+        assertThrows(CelException.class, () -> recoverTwo.evaluate(noBindings, tinyBudget)).code());
+    var overridden =
+        EvaluationOptions.newBuilder().function("recover_int", args -> "overridden").build();
+    assertThrows(IllegalArgumentException.class, () -> recoverTwo.evaluate(noBindings, overridden));
   }
 
   @Test

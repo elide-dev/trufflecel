@@ -59,21 +59,17 @@ public class ExtensionsTest {
             "regex.replace('x', 'x', r'\\')",
             "regex.extract('ab', '(a)(b)')",
             "regex.extractAll('z', '(a)(b)')")) invalid(expression);
-    assertThrows(
-        CelException.class,
-        () ->
-            Cel.newBuilder()
-                .variable("r", CelType.STRING)
-                .build()
-                .compile("regex.replace('x', 'x', r)")
-                .evaluate(Map.of("r", "\\")));
+    var dynamicReplacement =
+        Cel.newBuilder()
+            .variable("r", CelType.STRING)
+            .build()
+            .compile("regex.replace('x', 'x', r)");
+    Map<String, Object> trailingBackslash = Map.of("r", "\\");
+    assertThrows(CelException.class, () -> dynamicReplacement.evaluate(trailingBackslash));
     var env = Cel.newBuilder().variable("s", CelType.STRING).evaluationBudget(80).build();
-    var error =
-        assertThrows(
-            CelException.class,
-            () ->
-                env.compile("regex.replace(s, '(x)', r'\\1\\1\\1\\1\\1\\1\\1\\1')")
-                    .evaluate(Map.of("s", "xxxxxxxxxx")));
+    var amplifying = env.compile("regex.replace(s, '(x)', r'\\1\\1\\1\\1\\1\\1\\1\\1')");
+    Map<String, Object> input = Map.of("s", "xxxxxxxxxx");
+    var error = assertThrows(CelException.class, () -> amplifying.evaluate(input));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, error.code());
   }
 
@@ -260,9 +256,8 @@ public class ExtensionsTest {
   public void nestedFormattingConsumesBudgetBeforeBuildingOutput() {
     var env = Cel.newBuilder().variable("items", CelType.DYN).evaluationBudget(100).build();
     var program = env.compile("'%s'.format([items])");
-    CelException e =
-        assertThrows(
-            CelException.class, () -> program.evaluate(Map.of("items", List.of("x".repeat(200)))));
+    Map<String, Object> items = Map.of("items", List.of("x".repeat(200)));
+    CelException e = assertThrows(CelException.class, () -> program.evaluate(items));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, e.code());
   }
 
@@ -489,7 +484,8 @@ public class ExtensionsTest {
   }
 
   @Test
-  public void blockCachesErrorsAndKeepsConcurrentEvaluationsSeparate() throws Exception {
+  public void blockCachesErrorsAndKeepsConcurrentEvaluationsSeparate()
+      throws InterruptedException, java.util.concurrent.ExecutionException {
     var calls = new java.util.concurrent.atomic.AtomicInteger();
     var env =
         Cel.newBuilder()

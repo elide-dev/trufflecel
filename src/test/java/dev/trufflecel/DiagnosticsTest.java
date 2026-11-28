@@ -9,8 +9,8 @@ public final class DiagnosticsTest {
   @Test
   public void checkerReportsIndependentFindingsInSourceOrder() {
     String source = "[1 + true,\n missing, {'x': unknown}, Missing{a: nope}]";
-    CelException error =
-        assertThrows(CelException.class, () -> Cel.newBuilder().build().compile(source));
+    Environment env = Cel.newBuilder().build();
+    CelException error = assertThrows(CelException.class, () -> env.compile(source));
     assertEquals(5, error.issues().size());
     assertEquals(CelException.Code.TYPE, error.code());
     int previous = -1;
@@ -22,23 +22,21 @@ public final class DiagnosticsTest {
     assertTrue(error.getMessage(), error.getMessage().contains("unknown object type"));
     assertTrue(error.getMessage(), error.getMessage().contains("undeclared reference: nope"));
     assertTrue(error.format(source).contains("\n^") || error.format(source).contains(" ^"));
-    assertThrows(UnsupportedOperationException.class, () -> error.issues().clear());
+    var issues = error.issues();
+    assertThrows(UnsupportedOperationException.class, issues::clear);
   }
 
   @Test
   public void checkerBoundsDiagnosticVolumeAndKeepsDynamicParsing() {
     var entries = new ArrayList<String>();
     for (int i = 0; i < 150; i++) entries.add("missing" + i);
-    CelException error =
-        assertThrows(
-            CelException.class,
-            () -> Cel.newBuilder().build().compile("[" + String.join(",", entries) + "]"));
+    Environment env = Cel.newBuilder().build();
+    String undeclared = "[" + String.join(",", entries) + "]";
+    CelException error = assertThrows(CelException.class, () -> env.compile(undeclared));
     assertEquals(CelException.MAX_ISSUES, error.issues().size());
     assertEquals(3L, Cel.newBuilder().build().parse("x + y").evaluate(Map.of("x", 1, "y", 2)));
-    CelException bounded =
-        assertThrows(
-            CelException.class,
-            () -> Cel.newBuilder().maxAstNodes(2).build().compile("[missing, other]"));
+    Environment tiny = Cel.newBuilder().maxAstNodes(2).build();
+    CelException bounded = assertThrows(CelException.class, () -> tiny.compile("[missing, other]"));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, bounded.code());
     assertEquals(1, bounded.issues().size());
   }
@@ -76,11 +74,13 @@ public final class DiagnosticsTest {
     assertEquals(original.runtimeObjectTypes.length, copy.runtimeObjectTypes.length);
     assertEquals(original.libraryPolicy.libraries, copy.libraryPolicy.libraries);
     assertEquals(original.aliases, copy.aliases);
+    Environment.Builder copyBuilder = copy.toBuilder();
+    List<CelType> noParameters = List.of();
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            copy.toBuilder()
-                .function("another", "plus_int", false, List.of(), CelType.INT, args -> 0L));
+            copyBuilder.function(
+                "another", "plus_int", false, noParameters, CelType.INT, args -> 0L));
     Environment limited =
         Cel.newBuilder()
             .macros(false)

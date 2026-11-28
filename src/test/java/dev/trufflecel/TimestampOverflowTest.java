@@ -136,9 +136,9 @@ public final class TimestampOverflowTest {
     var builder = nested.newBuilder();
     builder.set(0, 1_000_000_000_000L);
     Object value = type.input(type.plan().newBuilder().set(0, builder.build()).build());
-    CelException e =
-        assertThrows(
-            CelException.class, () -> env.compile("r.created").evaluate(Map.of("r", value)));
+    var program = env.compile("r.created");
+    Map<String, Object> bindings = Map.of("r", value);
+    CelException e = assertThrows(CelException.class, () -> program.evaluate(bindings));
     assertEquals(CelException.Code.OVERFLOW, e.code());
   }
 
@@ -177,9 +177,9 @@ public final class TimestampOverflowTest {
           }
         };
     var env = Cel.newBuilder().objectType(type).build();
-    CelException e =
-        assertThrows(
-            CelException.class, () -> env.compile("test.Overflowing{value: 1}").evaluate(Map.of()));
+    var program = env.compile("test.Overflowing{value: 1}");
+    Map<String, Object> noBindings = Map.of();
+    CelException e = assertThrows(CelException.class, () -> program.evaluate(noBindings));
     assertEquals(CelException.Code.OVERFLOW, e.code());
   }
 

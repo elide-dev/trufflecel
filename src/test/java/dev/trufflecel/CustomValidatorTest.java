@@ -26,7 +26,8 @@ public final class CustomValidatorTest {
               assertEquals(CelType.of("map"), context.type(context.root()));
               assertEquals(context.resultType(), context.type(context.root()));
               assertEquals(CelType.DYN, context.type(Ast.Node.identifier("other")));
-              assertThrows(UnsupportedOperationException.class, () -> context.types().clear());
+              Map<Long, CelType> types = context.types();
+              assertThrows(UnsupportedOperationException.class, types::clear);
               return List.of();
             })
             .build();
@@ -104,7 +105,8 @@ public final class CustomValidatorTest {
   }
 
   @Test
-  public void callbacksArePerCompilationAndMalformedCallbackResultsFailClearly() throws Exception {
+  public void callbacksArePerCompilationAndMalformedCallbackResultsFailClearly()
+      throws InterruptedException, ExecutionException {
     var calls = new AtomicInteger();
     var environment =
         Cel.newBuilder()
@@ -119,24 +121,20 @@ public final class CustomValidatorTest {
       for (var result : executor.invokeAll(work)) assertEquals(3L, result.get());
     }
     assertEquals(32, calls.get());
-    assertThrows(NullPointerException.class, () -> Cel.newBuilder().validator(null));
+    Environment.Builder builder = Cel.newBuilder();
+    assertThrows(NullPointerException.class, () -> builder.validator(null));
+    Environment nullIssues = Cel.newBuilder().validator(context -> null).build();
+    assertThrows(NullPointerException.class, () -> nullIssues.compile("true"));
+    Environment nullIssue =
+        Cel.newBuilder().validator(context -> Collections.singletonList(null)).build();
+    assertThrows(NullPointerException.class, () -> nullIssue.compile("true"));
+    Ast.Node truth = Ast.Node.literal(true);
+    Map<Long, CelType> noTypes = Map.of();
     assertThrows(
         NullPointerException.class,
-        () -> Cel.newBuilder().validator(context -> null).build().compile("true"));
+        () -> new Validator.Context(null, truth, CelType.BOOL, noTypes));
     assertThrows(
-        NullPointerException.class,
-        () ->
-            Cel.newBuilder()
-                .validator(context -> Collections.singletonList(null))
-                .build()
-                .compile("true"));
-    assertThrows(
-        NullPointerException.class,
-        () -> new Validator.Context(null, Ast.Node.literal(true), CelType.BOOL, Map.of()));
-    assertThrows(
-        NullPointerException.class, () -> new Validator.Context("", null, CelType.BOOL, Map.of()));
-    assertThrows(
-        NullPointerException.class,
-        () -> new Validator.Context("", Ast.Node.literal(true), null, Map.of()));
+        NullPointerException.class, () -> new Validator.Context("", null, CelType.BOOL, noTypes));
+    assertThrows(NullPointerException.class, () -> new Validator.Context("", truth, null, noTypes));
   }
 }

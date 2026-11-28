@@ -8,13 +8,12 @@ import org.junit.Test;
 public class TruffleRegexOnlyTest {
   @Test
   public void explicitPolicyPreservesBoundsAndConfiguration() {
-    assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().truffleRegexOnly(0));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Cel.newBuilder().maxRegexProgramSize(3).truffleRegexOnly(100));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Cel.newBuilder().truffleRegexOnly(100).maxRegexProgramSize(3));
+    var fresh = Cel.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> fresh.truffleRegexOnly(0));
+    var programSizeLimited = Cel.newBuilder().maxRegexProgramSize(3);
+    assertThrows(IllegalArgumentException.class, () -> programSizeLimited.truffleRegexOnly(100));
+    var regexOnly = Cel.newBuilder().truffleRegexOnly(100);
+    assertThrows(IllegalArgumentException.class, () -> regexOnly.maxRegexProgramSize(3));
     var limited = Cel.newBuilder().maxRegexProgramSize(3).build().toBuilder();
     assertThrows(IllegalArgumentException.class, () -> limited.truffleRegexOnly(100));
     var environment =
@@ -23,9 +22,10 @@ public class TruffleRegexOnlyTest {
     assertEquals(
         10000, EnvironmentYaml.read(EnvironmentYaml.write(environment)).regexParserTreeLimit);
     assertThrows(CelException.class, () -> Regex.compile("a", environment));
+    String oversizedPattern = "a".repeat(4097);
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
-        assertThrows(CelException.class, () -> Regex.compile("a".repeat(4097), environment))
+        assertThrows(CelException.class, () -> Regex.compile(oversizedPattern, environment))
             .code());
   }
 
@@ -51,32 +51,24 @@ public class TruffleRegexOnlyTest {
             CelException.Code.INVALID_ARGUMENT,
             assertThrows(CelException.class, () -> environment.compile("s.matches('[')")).code());
         assertThrows(CelException.class, () -> environment.compile("s.matches('.{0,1000}x')"));
-        assertThrows(
-            CelException.class,
-            () ->
-                Cel.newBuilder()
-                    .validation(Environment.Validation.STRICT)
-                    .truffleRegexOnly(1)
-                    .build()
-                    .compile("'abc'.matches('(a|b)+c')"));
-        assertThrows(
-            CelException.class,
-            () -> environment.compile("regex.extract(s,'a')").evaluate(Map.of("s", "a")));
-        assertThrows(CelException.class, () -> Regex.compile("a", environment).programSize());
+        var tinyParserTree =
+            Cel.newBuilder().validation(Environment.Validation.STRICT).truffleRegexOnly(1).build();
+        assertThrows(CelException.class, () -> tinyParserTree.compile("'abc'.matches('(a|b)+c')"));
+        var extract = environment.compile("regex.extract(s,'a')");
+        Map<String, Object> input = Map.of("s", "a");
+        assertThrows(CelException.class, () -> extract.evaluate(input));
+        var compiled = Regex.compile("a", environment);
+        assertThrows(CelException.class, () -> compiled.programSize());
         // Parser budgets are part of cache identity: a generous compilation cannot bypass a
         // stricter caller.
-        assertThrows(
-            CelException.class,
-            () ->
-                Cel.newBuilder()
-                    .validation(Environment.Validation.STRICT)
-                    .truffleRegexOnly(1)
-                    .build()
-                    .compile("'abc'.matches('^[a-z]+$')"));
+        var stricterCaller =
+            Cel.newBuilder().validation(Environment.Validation.STRICT).truffleRegexOnly(1).build();
+        assertThrows(CelException.class, () -> stricterCaller.compile("'abc'.matches('^[a-z]+$')"));
       } finally {
         context.leave();
       }
-      assertThrows(CelException.class, () -> program.test(Map.of("s", "abc")));
+      Map<String, Object> lowercase = Map.of("s", "abc");
+      assertThrows(CelException.class, () -> program.test(lowercase));
     }
   }
 

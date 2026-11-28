@@ -35,9 +35,8 @@ public class ActivationTest {
     assertArrayEquals(new byte[] {1, 2}, first);
     first[0] = 99;
     assertArrayEquals(new byte[] {1, 2}, (byte[]) read.evaluate(activation));
-    assertThrows(
-        UnsupportedOperationException.class,
-        () -> ((List<?>) Cel.compile("data.items").evaluate(activation)).clear());
+    List<?> items = (List<?>) Cel.compile("data.items").evaluate(activation);
+    assertThrows(UnsupportedOperationException.class, items::clear);
   }
 
   @Test
@@ -84,7 +83,8 @@ public class ActivationTest {
   }
 
   @Test
-  public void scopesAndBudgetsAreIndependentAcrossProgramsThreadsAndFailures() throws Exception {
+  public void scopesAndBudgetsAreIndependentAcrossProgramsThreadsAndFailures()
+      throws InterruptedException, ExecutionException {
     var env =
         Cel.newBuilder()
             .variable("x", CelType.INT)

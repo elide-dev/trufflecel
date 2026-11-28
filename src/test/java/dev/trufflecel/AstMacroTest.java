@@ -69,15 +69,18 @@ public final class AstMacroTest {
     Ast edited = editor.replace(constant.id(), Ast.Node.literal(2)).freeze();
     assertEquals(4L, edited.compile(DYNAMIC).evaluate(Map.of("x", 2L)));
     assertEquals(3L, original.compile(DYNAMIC).evaluate(Map.of("x", 2L)));
-    assertThrows(IllegalArgumentException.class, () -> editor.replace(999, Ast.Node.literal(0)));
+    Ast.Node zero = Ast.Node.literal(0);
+    assertThrows(IllegalArgumentException.class, () -> editor.replace(999, zero));
     Ast changed =
         edited
             .editor()
             .transform(n -> n.kind() == Ast.Kind.CONSTANT ? Ast.Node.literal(3) : n)
             .freeze();
     assertEquals(5L, changed.compile(DYNAMIC).evaluate(Map.of("x", 2L)));
-    assertThrows(UnsupportedOperationException.class, () -> original.root().children().clear());
-    assertThrows(CelException.class, () -> original.compile(Cel.newBuilder().build()));
+    List<Ast.Node> rootChildren = original.root().children();
+    assertThrows(UnsupportedOperationException.class, rootChildren::clear);
+    Environment undeclared = Cel.newBuilder().build();
+    assertThrows(CelException.class, () -> original.compile(undeclared));
   }
 
   @Test
@@ -125,8 +128,10 @@ public final class AstMacroTest {
         Ast.of(Ast.Node.index(Ast.Node.list(Ast.Node.literal(2)), Ast.Node.literal(0), false))
             .compile(DYNAMIC)
             .evaluate());
-    assertThrows(IllegalArgumentException.class, () -> Ast.Node.literal(List.of(1)));
-    assertThrows(IllegalArgumentException.class, () -> Ast.Node.literal(new Object()));
+    List<Integer> aggregate = List.of(1);
+    assertThrows(IllegalArgumentException.class, () -> Ast.Node.literal(aggregate));
+    Object unsupported = new Object();
+    assertThrows(IllegalArgumentException.class, () -> Ast.Node.literal(unsupported));
   }
 
   @Test
@@ -231,12 +236,10 @@ public final class AstMacroTest {
     assertEquals(4, generated.offset);
     assertEquals(4, generated.bindings[0].sourceStart);
     assertEquals("sum([1, 2])", Ast.parse(env, "sum([1,2])").unparse());
-    assertThrows(
-        CelException.class,
-        () -> Cel.newBuilder().macro(sum).maxAstNodes(5).build().compile("sum([1])"));
-    assertThrows(
-        CelException.class,
-        () -> Cel.newBuilder().macro(sum).maxDepth(2).build().compile("sum([1])"));
+    Environment fewNodes = Cel.newBuilder().macro(sum).maxAstNodes(5).build();
+    assertThrows(CelException.class, () -> fewNodes.compile("sum([1])"));
+    Environment shallow = Cel.newBuilder().macro(sum).maxDepth(2).build();
+    assertThrows(CelException.class, () -> shallow.compile("sum([1])"));
     var reject =
         Cel.newBuilder()
             .macro(
@@ -262,29 +265,22 @@ public final class AstMacroTest {
             .build()
             .compile("has({'a':1}.a)")
             .evaluate());
-    assertThrows(
-        CelException.class,
-        () -> Cel.newBuilder().standardMacros(Set.of()).build().compile("[1].all(x,true)"));
-    assertThrows(
-        CelException.class,
-        () -> Cel.newBuilder().standardMacros(Set.of()).build().compile("has({'a':1}.a)"));
-    assertThrows(
-        CelException.class,
-        () -> Cel.newBuilder().standardMacros(Set.of()).build().compile("cel.bind(x,1,x)"));
+    Environment noStandardMacros = Cel.newBuilder().standardMacros(Set.of()).build();
+    assertThrows(CelException.class, () -> noStandardMacros.compile("[1].all(x,true)"));
+    assertThrows(CelException.class, () -> noStandardMacros.compile("has({'a':1}.a)"));
+    assertThrows(CelException.class, () -> noStandardMacros.compile("cel.bind(x,1,x)"));
     Macro identity = Macro.global("identity", 1, (ctx, target, args) -> args.get(0));
-    assertThrows(
-        CelException.class,
-        () -> Cel.newBuilder().macro(identity).macros(false).build().compile("identity(1)"));
-    assertThrows(
-        IllegalArgumentException.class, () -> Cel.newBuilder().macro(identity).macro(identity));
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            Cel.newBuilder()
-                .macro(Macro.globalVarargs("x", 0, (c, t, a) -> Ast.Node.literal(0)))
-                .macro(Macro.globalVarargs("x", 1, (c, t, a) -> Ast.Node.literal(0))));
-    assertThrows(
-        IllegalArgumentException.class, () -> Cel.newBuilder().standardMacros(Set.of("missing")));
+    Environment macrosDisabled = Cel.newBuilder().macro(identity).macros(false).build();
+    assertThrows(CelException.class, () -> macrosDisabled.compile("identity(1)"));
+    Environment.Builder withIdentity = Cel.newBuilder().macro(identity);
+    assertThrows(IllegalArgumentException.class, () -> withIdentity.macro(identity));
+    Environment.Builder withVarargs =
+        Cel.newBuilder().macro(Macro.globalVarargs("x", 0, (c, t, a) -> Ast.Node.literal(0)));
+    Macro overlappingVarargs = Macro.globalVarargs("x", 1, (c, t, a) -> Ast.Node.literal(0));
+    assertThrows(IllegalArgumentException.class, () -> withVarargs.macro(overlappingVarargs));
+    Environment.Builder builder = Cel.newBuilder();
+    Set<String> unknownMacros = Set.of("missing");
+    assertThrows(IllegalArgumentException.class, () -> builder.standardMacros(unknownMacros));
     assertThrows(
         IllegalArgumentException.class,
         () -> Macro.global("", 0, (c, t, a) -> Ast.Node.literal(0)));
@@ -292,58 +288,46 @@ public final class AstMacroTest {
         IllegalArgumentException.class,
         () -> Macro.global("x", -1, (c, t, a) -> Ast.Node.literal(0)));
     assertThrows(IllegalArgumentException.class, () -> Ast.Node.identifier(""));
-    assertThrows(IllegalArgumentException.class, () -> Ast.of(Ast.Node.map(Ast.Node.literal(1))));
+    Ast.Node oddMap = Ast.Node.map(Ast.Node.literal(1));
+    assertThrows(IllegalArgumentException.class, () -> Ast.of(oddMap));
+    List<Ast.Node> none = List.of();
+    Ast.Node emptyIndex = new Ast.Node(0, Ast.Kind.INDEX, "", false, none, false, 0);
+    assertThrows(IllegalArgumentException.class, () -> Ast.of(emptyIndex));
+    Ast.Node receiverlessCall = new Ast.Node(0, Ast.Kind.CALL, "x", true, none, false, 0);
+    assertThrows(IllegalArgumentException.class, () -> Ast.of(receiverlessCall));
+    Ast.Node emptyBlock = new Ast.Node(0, Ast.Kind.BLOCK, "", null, none, false, 0);
+    assertThrows(IllegalArgumentException.class, () -> Ast.of(emptyBlock));
+    Ast.Node negativeBlockIndex = new Ast.Node(0, Ast.Kind.BLOCK_INDEX, "", -1L, none, false, 0);
+    assertThrows(IllegalArgumentException.class, () -> Ast.of(negativeBlockIndex));
+    Ast.Node duplicateId =
+        new Ast.Node(
+            1,
+            Ast.Kind.LIST,
+            "",
+            null,
+            List.of(new Ast.Node(1, Ast.Kind.IDENT, "x", null, none, false, 0)),
+            false,
+            0);
+    assertThrows(IllegalArgumentException.class, () -> Ast.of(duplicateId));
     assertThrows(
         IllegalArgumentException.class,
-        () -> Ast.of(new Ast.Node(0, Ast.Kind.INDEX, "", false, List.of(), false, 0)));
+        () -> new Ast.Node(-1, Ast.Kind.IDENT, "x", null, none, false, 0));
+    List<Integer> nonNames = List.of(1);
     assertThrows(
         IllegalArgumentException.class,
-        () -> Ast.of(new Ast.Node(0, Ast.Kind.CALL, "x", true, List.of(), false, 0)));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Ast.of(new Ast.Node(0, Ast.Kind.BLOCK, "", null, List.of(), false, 0)));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Ast.of(new Ast.Node(0, Ast.Kind.BLOCK_INDEX, "", -1L, List.of(), false, 0)));
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            Ast.of(
-                new Ast.Node(
-                    1,
-                    Ast.Kind.LIST,
-                    "",
-                    null,
-                    List.of(new Ast.Node(1, Ast.Kind.IDENT, "x", null, List.of(), false, 0)),
-                    false,
-                    0)));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new Ast.Node(-1, Ast.Kind.IDENT, "x", null, List.of(), false, 0));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new Ast.Node(0, Ast.Kind.OBJECT, "x", List.of(1), List.of(), false, 0));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Ast.of(new Ast.Node(Long.MAX_VALUE, Ast.Kind.IDENT, "x", null, List.of(), false, 0)));
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            Ast.of(
-                new Ast.Node(
-                    Long.MAX_VALUE - 1,
-                    Ast.Kind.LIST,
-                    "",
-                    null,
-                    List.of(Ast.Node.literal(1)),
-                    false,
-                    0)));
+        () -> new Ast.Node(0, Ast.Kind.OBJECT, "x", nonNames, none, false, 0));
+    Ast.Node maxId = new Ast.Node(Long.MAX_VALUE, Ast.Kind.IDENT, "x", null, none, false, 0);
+    assertThrows(IllegalArgumentException.class, () -> Ast.of(maxId));
+    Ast.Node overflowingIds =
+        new Ast.Node(
+            Long.MAX_VALUE - 1, Ast.Kind.LIST, "", null, List.of(Ast.Node.literal(1)), false, 0);
+    assertThrows(IllegalArgumentException.class, () -> Ast.of(overflowingIds));
     Ast.Node deep = Ast.Node.literal(0);
     for (int i = 0; i < 257; i++) deep = Ast.Node.list(deep);
     Ast.Node excessive = deep;
     assertThrows(CelException.class, () -> Ast.of(excessive));
-    assertThrows(
-        CelException.class, () -> Ast.parse(Cel.newBuilder().maxSourceLength(1).build(), "12"));
+    Environment tinySource = Cel.newBuilder().maxSourceLength(1).build();
+    assertThrows(CelException.class, () -> Ast.parse(tinySource, "12"));
     assertThrows(CelException.class, () -> Ast.parse(DYNAMIC, "!"));
   }
 
@@ -381,9 +365,9 @@ public final class AstMacroTest {
       }
 
     // Collision with the standard has macro (global style).
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Cel.newBuilder().macro(Macro.global("has", 1, noop)).build());
+    Environment.Builder hasBuilder = Cel.newBuilder();
+    Macro globalHas = Macro.global("has", 1, noop);
+    assertThrows(IllegalArgumentException.class, () -> hasBuilder.macro(globalHas));
 
     // Collisions with cel.* macros: receiver-style with the simple name.
     for (Macro conflicting :
@@ -428,15 +412,15 @@ public final class AstMacroTest {
       }
 
     // Variadic custom macros that overlap with standard macro arities.
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Cel.newBuilder().macro(Macro.receiverVarargs("map", 2, noop)).build());
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Cel.newBuilder().macro(Macro.receiverVarargs("map", 3, noop)).build());
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Cel.newBuilder().macro(Macro.globalVarargs("has", 1, noop)).build());
+    Environment.Builder mapVarargs2Builder = Cel.newBuilder();
+    Macro mapVarargs2 = Macro.receiverVarargs("map", 2, noop);
+    assertThrows(IllegalArgumentException.class, () -> mapVarargs2Builder.macro(mapVarargs2));
+    Environment.Builder mapVarargs3Builder = Cel.newBuilder();
+    Macro mapVarargs3 = Macro.receiverVarargs("map", 3, noop);
+    assertThrows(IllegalArgumentException.class, () -> mapVarargs3Builder.macro(mapVarargs3));
+    Environment.Builder hasVarargsBuilder = Cel.newBuilder();
+    Macro hasVarargs = Macro.globalVarargs("has", 1, noop);
+    assertThrows(IllegalArgumentException.class, () -> hasVarargsBuilder.macro(hasVarargs));
 
     // Non-matching arity does not collide: map with arity 4 is not a standard map arity.
     Cel.newBuilder().macro(Macro.receiver("map", 4, noop)).build();
@@ -458,10 +442,10 @@ public final class AstMacroTest {
     Cel.newBuilder().standardMacros(Set.of("has")).macro(Macro.receiver("bind", 3, noop)).build();
 
     // The error message identifies the conflicting macro.
+    Environment.Builder mapBuilder = Cel.newBuilder();
+    Macro receiverMap = Macro.receiver("map", 2, noop);
     String message =
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> Cel.newBuilder().macro(Macro.receiver("map", 2, noop)).build())
+        assertThrows(IllegalArgumentException.class, () -> mapBuilder.macro(receiverMap))
             .getMessage();
     assertTrue(message.contains("map"));
     assertTrue(message.contains("standard"));
@@ -483,9 +467,8 @@ public final class AstMacroTest {
             .standardMacros(Set.of("has"))
             .macro(Macro.receiver("map", 2, noop))
             .build();
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> base.toBuilder().macro(Macro.global("has", 1, noop)).build());
+    Environment.Builder baseBuilder = base.toBuilder();
+    assertThrows(IllegalArgumentException.class, () -> baseBuilder.macro(globalHas));
 
     // An unknown standard-macro name never shadows anything.
     assertFalse(Macro.shadows("unknown", Macro.global("has", 1, noop)));

@@ -8,13 +8,9 @@ public class LibraryPolicyTest {
   private static void disabled(Environment env, String source) {
     for (boolean checked : List.of(true, false)) {
       CelException e =
-          assertThrows(
-              source,
-              CelException.class,
-              () -> {
-                if (checked) env.compile(source);
-                else env.parse(source);
-              });
+          checked
+              ? assertThrows(source, CelException.class, () -> env.compile(source))
+              : assertThrows(source, CelException.class, () -> env.parse(source));
       assertEquals(source, CelException.Code.UNDECLARED, e.code());
       assertTrue(e.offset() >= 0);
     }
@@ -132,14 +128,10 @@ public class LibraryPolicyTest {
         Cel.newBuilder().allowedFunctions(Set.of("cel.block")).build(),
         "cel.block([1], cel.index(0))");
     var ast = CanonicalAst.parse(Cel.newBuilder().build(), "cel.block([1 + 1], cel.index(0))");
-    assertThrows(
-        CelException.class,
-        () -> CanonicalAst.program(Cel.newBuilder().libraries(Map.of()).build(), ast));
-    assertThrows(
-        CelException.class,
-        () ->
-            CanonicalAst.program(
-                Cel.newBuilder().allowedFunctions(Set.of("+", "size")).build(), ast));
+    var noLibraries = Cel.newBuilder().libraries(Map.of()).build();
+    assertThrows(CelException.class, () -> CanonicalAst.program(noLibraries, ast));
+    var arithmeticOnly = Cel.newBuilder().allowedFunctions(Set.of("+", "size")).build();
+    assertThrows(CelException.class, () -> CanonicalAst.program(arithmeticOnly, ast));
     assertEquals(
         2L,
         CanonicalAst.program(Cel.newBuilder().libraries(Map.of("bindings", 0)).build(), ast)
@@ -176,8 +168,10 @@ public class LibraryPolicyTest {
     disabled(
         Cel.newBuilder().libraries(Map.of("optional", 0)).build(),
         "optional.of(1).optFlatMap(x, optional.of(x))");
-    for (var bad : List.of(Map.of("unknown", 0), Map.of("math", -1), Map.of("strings", 4)))
-      assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().libraries(bad));
+    for (var bad : List.of(Map.of("unknown", 0), Map.of("math", -1), Map.of("strings", 4))) {
+      var fresh = Cel.newBuilder();
+      assertThrows(IllegalArgumentException.class, () -> fresh.libraries(bad));
+    }
   }
 
   @Test
@@ -263,8 +257,7 @@ public class LibraryPolicyTest {
     disabled(env, "host()");
     disabled(env, "[1].map(x,x)");
     var ast = CanonicalAst.parse(Cel.newBuilder().build(), "json.parse('{}')");
-    assertThrows(
-        CelException.class,
-        () -> CanonicalAst.program(Cel.newBuilder().libraries(Map.of()).build(), ast));
+    var noLibraries = Cel.newBuilder().libraries(Map.of()).build();
+    assertThrows(CelException.class, () -> CanonicalAst.program(noLibraries, ast));
   }
 }

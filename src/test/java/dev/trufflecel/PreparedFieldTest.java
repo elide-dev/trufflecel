@@ -16,7 +16,8 @@ import org.junit.Test;
 
 public final class PreparedFieldTest {
   @Test
-  public void runtimeCopiesReleasePlanningDataWithoutMutatingSharedTemplates() throws Exception {
+  public void runtimeCopiesReleasePlanningDataWithoutMutatingSharedTemplates()
+      throws InterruptedException, ExecutionException {
     var environment =
         Cel.newBuilder()
             .variable("x", CelType.INT)
@@ -421,8 +422,8 @@ public final class PreparedFieldTest {
     assertEquals(List.of(20L, 30L), program.evaluate(activation));
     assertEquals(List.of(1L, 2L, 3L, 20L, 30L), visits);
     var read = env.compile("r.items");
-    assertThrows(
-        UnsupportedOperationException.class, () -> ((List<?>) read.evaluate(activation)).clear());
+    var items = (List<?>) read.evaluate(activation);
+    assertThrows(UnsupportedOperationException.class, () -> items.clear());
     assertEquals(List.of(1L, 2L, 3L), read.evaluate(activation));
     try (var context = Context.newBuilder("cel").build()) {
       context.enter();
@@ -579,12 +580,10 @@ public final class PreparedFieldTest {
     }
     var env = environment(type, 1000);
     var snapshot = Activation.snapshot(Map.of("r", input));
-    assertThrows(
-        UnsupportedOperationException.class,
-        () -> ((Map<?, ?>) env.compile("r.labels").evaluate(snapshot)).clear());
-    assertThrows(
-        UnsupportedOperationException.class,
-        () -> ((List<?>) env.compile("r.children").evaluate(snapshot)).clear());
+    var labels = (Map<?, ?>) env.compile("r.labels").evaluate(snapshot);
+    assertThrows(UnsupportedOperationException.class, () -> labels.clear());
+    var children = (List<?>) env.compile("r.children").evaluate(snapshot);
+    assertThrows(UnsupportedOperationException.class, () -> children.clear());
     assertEquals(
         List.of(14L, 14L), env.compile("r.children.map(v, v.count * 2)").evaluate(snapshot));
     // Duplicate wire entries retain protobuf's last-value-wins behavior.
@@ -711,12 +710,11 @@ public final class PreparedFieldTest {
         };
     Object generatedInput = type.input(type.plan().newBuilder().set(2, generated).build());
     reads.set(0);
-    assertThrows(
-        ClassCastException.class,
-        () -> reference.compile("r.count").evaluate(Map.of("r", generatedInput)));
-    assertThrows(
-        ClassCastException.class,
-        () -> env.compile("r.count").evaluate(Map.of("r", generatedInput)));
+    var referenceCount = reference.compile("r.count");
+    var count = env.compile("r.count");
+    Map<String, Object> generatedBindings = Map.of("r", generatedInput);
+    assertThrows(ClassCastException.class, () -> referenceCount.evaluate(generatedBindings));
+    assertThrows(ClassCastException.class, () -> count.evaluate(generatedBindings));
     assertEquals(0, reads.get());
     var descriptorFields = descriptor.getFields();
     // Direct native builders can represent invalid well-known values; both paths must validate

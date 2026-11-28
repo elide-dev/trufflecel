@@ -241,7 +241,8 @@ public class InstrumentationTest {
         assertTrue(events.sections.containsAll(List.of("x * 2 + 1", "x * 2", "x", "2", "1")));
         var other =
             com.oracle.truffle.api.source.Source.newBuilder("cel", "x - 1", "other.cel").build();
-        assertThrows(IllegalArgumentException.class, () -> env.prepare("x + 1").instantiate(other));
+        var increment = env.prepare("x + 1");
+        assertThrows(IllegalArgumentException.class, () -> increment.instantiate(other));
         var foreign =
             com.oracle.truffle.api.source.Source.newBuilder("js", "x + 1", "other.js").build();
         assertThrows(IllegalArgumentException.class, () -> env.compile(foreign));

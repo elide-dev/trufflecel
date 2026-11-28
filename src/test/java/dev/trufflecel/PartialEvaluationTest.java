@@ -31,9 +31,10 @@ public class PartialEvaluationTest {
             .advanceEvaluation(
                 partial, Map.of(Attribute.of("data"), Map.of("known", 2L, "secret", 6L)))
             .value());
+    var unrelated = Cel.compile("1");
+    Map<Attribute, Object> noValues = Map.of();
     assertThrows(
-        IllegalArgumentException.class,
-        () -> Cel.compile("1").advanceEvaluation(partial, Map.of()));
+        IllegalArgumentException.class, () -> unrelated.advanceEvaluation(partial, noValues));
     assertEquals(Unknown.of("data"), Cel.compile("data").partialEvaluate(data()).value());
     assertEquals(Unknown.of("data"), Cel.compile("size(data)").partialEvaluate(data()).value());
     assertEquals(3L, Cel.compile("dyn(data).known").partialEvaluate(data()).value());
@@ -165,7 +166,8 @@ public class PartialEvaluationTest {
   }
 
   @Test
-  public void activationAndResolutionSnapshotsAreIndependent() throws Exception {
+  public void activationAndResolutionSnapshotsAreIndependent()
+      throws InterruptedException, ExecutionException {
     var bindings = new HashMap<String, Object>();
     bindings.put("data", new HashMap<>(Map.of("known", 3L)));
     var activation = PartialActivation.of(bindings, SECRET);
@@ -185,20 +187,18 @@ public class PartialEvaluationTest {
       var results = executor.invokeAll(work);
       for (int i = 0; i < results.size(); i++) assertEquals((long) i, results.get(i).get());
     }
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> activation.resolve(Map.of(Attribute.of("other"), 1L)));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> activation.resolve(Map.of(Attribute.of("data"), Unknown.of("x"))));
+    Map<Attribute, Object> undeclared = Map.of(Attribute.of("other"), 1L);
+    assertThrows(IllegalArgumentException.class, () -> activation.resolve(undeclared));
+    Map<Attribute, Object> unknownValue = Map.of(Attribute.of("data"), Unknown.of("x"));
+    assertThrows(IllegalArgumentException.class, () -> activation.resolve(unknownValue));
     for (Object value :
         List.of(
             List.of(Unknown.of("nested")),
             Map.of("x", Unknown.of("nested")),
-            OptionalValue.of(Unknown.of("nested"))))
-      assertThrows(
-          IllegalArgumentException.class,
-          () -> activation.resolve(Map.of(Attribute.of("data"), value)));
+            OptionalValue.of(Unknown.of("nested")))) {
+      Map<Attribute, Object> nestedUnknown = Map.of(Attribute.of("data"), value);
+      assertThrows(IllegalArgumentException.class, () -> activation.resolve(nestedUnknown));
+    }
     for (Object value : List.of(List.of(1L), OptionalValue.of(1L), OptionalValue.none()))
       assertEquals(
           value,
@@ -207,7 +207,8 @@ public class PartialEvaluationTest {
               .advanceEvaluation(Map.of(Attribute.of("data").qualify("secret"), value))
               .value());
     assertEquals(List.of(SECRET), activation.unknownPatterns());
-    assertThrows(UnsupportedOperationException.class, () -> activation.unknownPatterns().clear());
+    var patterns = activation.unknownPatterns();
+    assertThrows(UnsupportedOperationException.class, patterns::clear);
   }
 
   @Test
@@ -392,12 +393,10 @@ public class PartialEvaluationTest {
         OptionalValue.of(8L), Cel.compile("data.secret").partialEvaluate(optional).value());
     assertEquals(
         OptionalValue.of(8L), Cel.compile("data['secret']").partialEvaluate(optional).value());
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            data()
-                .resolve(
-                    Map.of(Attribute.of("data"), new CelException(CelException.Code.TYPE, "bad"))));
+    var unresolved = data();
+    Map<Attribute, Object> errorValue =
+        Map.of(Attribute.of("data"), new CelException(CelException.Code.TYPE, "bad"));
+    assertThrows(IllegalArgumentException.class, () -> unresolved.resolve(errorValue));
     var context = new EvalContext.Scoped(Cel.newBuilder().build(), Map.of());
     context.configure(EvaluationOptions.newBuilder().build().withPartial(data()));
     context.attribute(Attribute.of("data"));
@@ -437,8 +436,10 @@ public class PartialEvaluationTest {
     assertEquals("v['a\\'b\\\\c\\n\\r\\t']", Attribute.of("v").qualify("a'b\\c\n\r\t").toString());
     assertThrows(IllegalArgumentException.class, () -> Attribute.of(""));
     assertThrows(IllegalArgumentException.class, () -> AttributePattern.of(""));
-    assertThrows(IllegalArgumentException.class, () -> Attribute.of("v").qualify(1.5));
-    assertThrows(IllegalArgumentException.class, () -> AttributePattern.of("v").qualify(null));
+    var root = Attribute.of("v");
+    assertThrows(IllegalArgumentException.class, () -> root.qualify(1.5));
+    var rootPattern = AttributePattern.of("v");
+    assertThrows(IllegalArgumentException.class, () -> rootPattern.qualify(null));
     assertFalse(SECRET.matches(Attribute.of("data")));
     assertTrue(SECRET.intersects(Attribute.of("data")));
     assertFalse(SECRET.intersects(Attribute.of("data").qualify("known")));
@@ -535,8 +536,8 @@ public class PartialEvaluationTest {
     for (String expr :
         List.of(
             "Msg{a: 1/0, b: data.secret}", "[1/0, data.secret]", "{'a': 1/0, 'b': data.secret}")) {
-      assertThrows(
-          expr, CelException.class, () -> env.compile(expr).partialEvaluate(resolved).value());
+      var advanced = env.compile(expr).partialEvaluate(resolved);
+      assertThrows(expr, CelException.class, advanced::value);
     }
 
     // Without the error, advancing produces a complete value.
@@ -561,22 +562,20 @@ public class PartialEvaluationTest {
     assertTrue(mapAdvanced.isComplete());
 
     // Error-only (no unknown) still throws.
-    assertThrows(
-        CelException.class,
-        () -> env.compile("Msg{a: 1/0, b: 2}").partialEvaluate(activation).value());
-    assertThrows(
-        CelException.class, () -> env.compile("[1/0, 2]").partialEvaluate(activation).value());
-    assertThrows(
-        CelException.class,
-        () -> env.compile("{'a': 1/0, 'b': 2}").partialEvaluate(activation).value());
+    var msgError = env.compile("Msg{a: 1/0, b: 2}").partialEvaluate(activation);
+    assertThrows(CelException.class, msgError::value);
+    var listError = env.compile("[1/0, 2]").partialEvaluate(activation);
+    assertThrows(CelException.class, listError::value);
+    var mapError = env.compile("{'a': 1/0, 'b': 2}").partialEvaluate(activation);
+    assertThrows(CelException.class, mapError::value);
 
     // Normal (no error, no unknown) constructs successfully.
     assertTrue(env.compile("Msg{a: 1, b: 2}").partialEvaluate(activation).isComplete());
     assertEquals(List.of(1L, 2L), env.compile("[1, 2]").partialEvaluate(activation).value());
 
     // A non-budget error in a map key is captured and rethrown after the literal.
-    assertThrows(
-        CelException.class, () -> env.compile("{(1/0): 1}").partialEvaluate(activation).value());
+    var keyError = env.compile("{(1/0): 1}").partialEvaluate(activation);
+    assertThrows(CelException.class, keyError::value);
 
     // Multiple unknowns in an object literal merge into a single unknown result.
     assertEquals(

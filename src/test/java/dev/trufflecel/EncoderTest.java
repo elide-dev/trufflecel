@@ -39,12 +39,11 @@ public final class EncoderTest {
             }
           };
       var context = new EvalContext(Cel.newBuilder().build(), Map.of());
+      Map<String, Object> value = Map.of("value", List.of(1L, true));
       var error =
           assertThrows(
               IllegalArgumentException.class,
-              () ->
-                  EncoderFunctions.writeJson(
-                      Map.of("value", List.of(1L, true)), destination, context));
+              () -> EncoderFunctions.writeJson(value, destination, context));
       assertSame(phase, failure, error.getCause());
     }
   }
@@ -167,22 +166,22 @@ public final class EncoderTest {
 
           @Override
           public Object construct(Map<String, Object> values) {
-            return new Record(values);
+            return new FieldRecord(values);
           }
 
           @Override
           public boolean accepts(Object value) {
-            return value instanceof Record;
+            return value instanceof FieldRecord;
           }
 
           @Override
           public boolean has(Object value, String name) {
-            return ((Record) value).fields().containsKey(name);
+            return ((FieldRecord) value).fields().containsKey(name);
           }
 
           @Override
           public Object get(Object value, String name) {
-            return ((Record) value).fields().getOrDefault(name, 0L);
+            return ((FieldRecord) value).fields().getOrDefault(name, 0L);
           }
         };
     var env =
@@ -193,16 +192,14 @@ public final class EncoderTest {
     assertEquals(true, env.compile("!json.parse('true', Record).hasValue()").evaluate());
     assertEquals(
         "{\"count\":1}",
-        env.compile("json.encode(r)").evaluate(Map.of("r", new Record(Map.of("count", 1L)))));
-    assertEquals("{}", env.compile("json.encode(r)").evaluate(Map.of("r", new Record(Map.of()))));
-    assertThrows(
-        CelException.class,
-        () -> env.compile("json.encode(r)").evaluate(Map.of("r", new Object())));
-    assertThrows(
-        CelException.class,
-        () ->
-            env.compile("json.encode(r)")
-                .evaluate(Map.of("r", Map.of(new Bytes(new byte[] {1}), 1L))));
+        env.compile("json.encode(r)").evaluate(Map.of("r", new FieldRecord(Map.of("count", 1L)))));
+    assertEquals(
+        "{}", env.compile("json.encode(r)").evaluate(Map.of("r", new FieldRecord(Map.of()))));
+    var encode = env.compile("json.encode(r)");
+    Map<String, Object> opaque = Map.of("r", new Object());
+    assertThrows(CelException.class, () -> encode.evaluate(opaque));
+    Map<String, Object> bytesKeyed = Map.of("r", Map.of(new Bytes(new byte[] {1}), 1L));
+    assertThrows(CelException.class, () -> encode.evaluate(bytesKeyed));
     assertEquals("{\"true\":1}", env.compile("json.encode({true:1})").evaluate());
     for (String source :
         List.of("json.encode(timestamp('2020-01-01T00:00:00Z'))", "json.encode(duration('-1.5s'))"))
@@ -283,12 +280,11 @@ public final class EncoderTest {
     // snakeyaml-engine's reader, so the encode path must translate the engine exception
     // into a catchable CEL error instead of letting a RuntimeException escape.
     var env = Cel.newBuilder().inferVariables(true).build();
-    var error =
-        assertThrows(
-            CelException.class,
-            () -> env.compile("yaml.encode(s)").evaluate(Map.of("s", "\u0080")));
+    var encode = env.compile("yaml.encode(s)");
+    Map<String, Object> bindings = Map.of("s", "\u0080");
+    var error = assertThrows(CelException.class, () -> encode.evaluate(bindings));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, error.code());
   }
 
-  private record Record(Map<String, Object> fields) {}
+  private record FieldRecord(Map<String, Object> fields) {}
 }

@@ -188,7 +188,8 @@ public final class AstLocationTest {
 
   private static void assertFailure(
       Program program, int offset, CelException.OffsetEncoding encoding, int line, int column) {
-    CelException failure = assertThrows(CelException.class, () -> program.evaluate(Map.of("x", 0)));
+    var zero = Map.of("x", 0);
+    CelException failure = assertThrows(CelException.class, () -> program.evaluate(zero));
     assertEquals(CelException.Code.DIVIDE_BY_ZERO, failure.code());
     assertEquals(offset, failure.offset());
     assertEquals(encoding, failure.offsetEncoding());
