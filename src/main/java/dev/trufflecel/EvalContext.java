@@ -178,14 +178,10 @@ sealed class EvalContext {
         : evaluation.partial.override(path, presence);
   }
 
-  /**
-   * Overlap-based unknown fallback for SELECT/INDEX hops; see {@link
-   * PartialState#unknownIntersect}.
-   */
-  Object attributeIntersect(Attribute path) {
-    return evaluation == null || evaluation.partial == null
-        ? PartialState.NONE
-        : evaluation.partial.unknownIntersect(path);
+  /** Carries or rethrows a failed attribute read; see {@link PartialState#missing}. */
+  Object missing(Attribute path, CelException error, boolean presence) {
+    if (evaluation == null || evaluation.partial == null) throw error;
+    return evaluation.partial.missing(path, error, presence);
   }
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
@@ -296,7 +292,8 @@ sealed class EvalContext {
               : null;
     else value = walk ? resolveRoot(activation, name) : lookup(activation, name);
     if (value != null) return value;
-    if (path != null && evaluation.partial.containsUnknown(path)) return PartialState.MISSING;
+    if (path != null && evaluation.partial.containsUnknown(path))
+      return PartialState.Missing.attribute(path);
     throw undeclared(name);
   }
 

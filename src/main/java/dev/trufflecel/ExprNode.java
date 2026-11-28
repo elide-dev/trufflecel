@@ -700,15 +700,10 @@ class ExprNode extends CelNode {
                   && (Boolean.TRUE.equals(value) || a instanceof OptionalValue)
               ? OptionalValue.of(override)
               : override;
-        if (a == PartialState.MISSING) {
-          // Mirror the SELECT hop: a deep unknown pattern intersecting this read path produces an
-          // Unknown instead of a hard UNDECLARED error so resolve-and-retry can make progress.
-          // `attributeIntersect` only ever returns NONE or an Unknown, so the optional-lifting form
-          // used for `override` above is not needed here.
-          Object intersect = ctx.attributeIntersect(path);
-          if (intersect != PartialState.NONE) yield intersect;
+        if (a instanceof PartialState.Missing missing) {
+          // An unknown key leaves no qualifiable path; otherwise re-test the complete path.
           if (b instanceof Unknown u) yield u;
-          throw missingAttribute(parent);
+          yield ctx.missing(path, located(missing.error()), false);
         }
         if (a instanceof Unknown u) yield b instanceof Unknown v ? u.merge(v) : u;
         if (b instanceof Unknown u) yield u;
@@ -722,19 +717,11 @@ class ExprNode extends CelNode {
           Object result = Values.index(a, b);
           yield optional ? OptionalValue.of(result) : result;
         } catch (CelException e) {
-          if (optional
-              && (e.code() == CelException.Code.NO_SUCH_KEY || e.code() == CelException.Code.INDEX))
-            yield OptionalValue.none();
-          if (!optional
-              && (e.code() == CelException.Code.NO_SUCH_KEY
-                  || e.code() == CelException.Code.INDEX)) {
-            // Container present but the key/index is missing: a deep unknown pattern intersecting
-            // this read path turns the hard error into an Unknown for resolve-and-retry; a
-            // resolution that supplies (or has supplied) an ancestor still raises the error.
-            Object intersect = ctx.attributeIntersect(path);
-            if (intersect != PartialState.NONE) yield intersect;
-          }
-          throw e;
+          if (e.code() != CelException.Code.NO_SUCH_KEY && e.code() != CelException.Code.INDEX)
+            throw e;
+          if (optional) yield OptionalValue.none();
+          // A missing key or index under a deep unknown pattern is carried, not yet unknown.
+          yield ctx.missing(path, located(e), false);
         }
       }
       case LIST -> list(frame, ctx);
@@ -786,25 +773,17 @@ class ExprNode extends CelNode {
               && (Boolean.TRUE.equals(value) || operand instanceof OptionalValue)
           ? OptionalValue.of(override)
           : override;
-    if (operand == PartialState.MISSING) {
-      // A deep unknown pattern (deeper than this hop) was invisible to `override` because
-      // AttributePattern.matches is one-directional; fall back to overlap semantics so that a
-      // missing receiver at this hop yields an Unknown instead of a hard UNDECLARED error,
-      // mirroring cel-go / cel-java. A resolution that has supplied an ancestor is left to
-      // surface the existing error. `attributeIntersect` only ever returns NONE or an Unknown,
-      // so the optional-lifting form used for `override` above is not needed here.
-      Object intersect = ctx.attributeIntersect(path);
-      if (intersect != PartialState.NONE) return intersect;
-      throw missingAttribute(parent);
-    }
+    if (operand instanceof PartialState.Missing missing)
+      // A missing ancestor overlapped some pattern; re-test this hop's complete path so that a
+      // disjoint sibling restores the ancestor's failure, located where it first occurred.
+      return ctx.missing(path, located(missing.error()), presence);
     if (fieldRead != null && fieldRead.accepts(operand))
       return presence ? fieldRead.has(operand) : fieldRead.read(operand);
     return selectValue(ctx, presence, operand, path);
   }
 
-  @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-  private static CelException missingAttribute(Attribute attribute) {
-    return Values.error(CelException.Code.UNDECLARED, "no value for attribute: " + attribute);
+  private CelException located(CelException error) {
+    return error.at(errorOffset, canonicalId, errorLine, errorColumn, errorOffsetEncoding);
   }
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
@@ -829,24 +808,20 @@ class ExprNode extends CelNode {
       boolean present = map.containsKey(name);
       if (presence) return present;
       if (lifted) return present ? OptionalValue.of(map.get(name)) : OptionalValue.none();
-      if (!present) {
-        // The container is present but the key is missing: a deep unknown pattern intersecting
-        // this read path means the missing key is part of the unknown attribute subtree, so
-        // surface an Unknown for resolve-and-retry instead of a hard NO_SUCH_KEY; a resolution
-        // that supplies (or has supplied) an ancestor steers the existing error path.
-        Object intersect = ctx.attributeIntersect(path);
-        if (intersect != PartialState.NONE) return intersect;
-        throw Values.error(CelException.Code.NO_SUCH_KEY, "no such key: " + name);
-      }
+      if (!present)
+        return ctx.missing(
+            path,
+            located(Values.error(CelException.Code.NO_SUCH_KEY, "no such key: " + name)),
+            false);
       return map.get(name);
     }
     for (ObjectType type : ctx.environment.runtimeObjectTypes)
       if (type.accepts(operand)) {
-        if (!type.fields().containsKey(name)) {
-          Object intersect = ctx.attributeIntersect(path);
-          if (intersect != PartialState.NONE) return intersect;
-          throw Values.error(CelException.Code.NO_SUCH_FIELD, "no such field: " + name);
-        }
+        if (!type.fields().containsKey(name))
+          return ctx.missing(
+              path,
+              located(Values.error(CelException.Code.NO_SUCH_FIELD, "no such field: " + name)),
+              presence);
         if (presence) return type.has(operand, name);
         if (lifted)
           return type.has(operand, name)
@@ -1159,7 +1134,7 @@ class ExprNode extends CelNode {
     }
     Object range = children[0].execute(frame, ctx);
     Attribute rangeAttribute = ctx.attribute();
-    if (range == PartialState.MISSING) return ctx.consume(range);
+    if (range instanceof PartialState.Missing) return ctx.consume(range);
     if (range instanceof Unknown) return range;
     String[] variables = (String[]) value;
     if (name.equals("optMap") || name.equals("optFlatMap")) {

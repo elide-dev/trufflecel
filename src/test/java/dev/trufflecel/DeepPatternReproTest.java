@@ -12,17 +12,16 @@ import org.junit.Test;
  * <p>When a declared unknown {@link AttributePattern} is deeper than the receiver chain evaluated
  * at some attribute hop, {@code PartialState.override()} previously only consulted patterns where
  * {@link AttributePattern#matches} returned true (pattern shallower-or-equal to the hop), so a
- * {@code PartialState#MISSING} receiver fell through to a hard {@code UNDECLARED} / {@code
- * NO_SUCH_KEY} / {@code NO_SUCH_FIELD} error instead of an {@link Unknown}. That dead-ended the
- * documented resolve-and-retry loop: {@link PartialResult#isComplete()} was {@code false} while
- * {@link PartialResult#unknownAttributes()} returned an empty set, and the caller had no attribute
- * to resolve.
+ * missing receiver fell through to a hard {@code UNDECLARED} / {@code NO_SUCH_KEY} / {@code
+ * NO_SUCH_FIELD} error instead of an {@link Unknown}. That dead-ended the documented
+ * resolve-and-retry loop: {@link PartialResult#isComplete()} was {@code false} while {@link
+ * PartialResult#unknownAttributes()} returned an empty set, and the caller had no attribute to
+ * resolve.
  *
- * <p>The fix adds an overlap-based fallback at the SELECT and INDEX hops (mirroring {@code
- * PartialState.consume} / {@code PartialState.containsUnknown}) so any pattern that intersects the
- * hop path returns an {@link Unknown} rooted at the longest common prefix, matching cel-go /
- * cel-java, where the pattern check runs against the resolved attribute path before the activation
- * is consulted.
+ * <p>A missing hop whose path overlaps a deeper pattern now carries its failure ({@code
+ * PartialState.Missing}) through later hops. The final read surfaces an {@link Unknown} at its
+ * complete path when that path still overlaps a pattern, and otherwise rethrows the original
+ * failure, so a missing ancestor never masks a disjoint sibling.
  */
 public class DeepPatternReproTest {
 
@@ -193,7 +192,7 @@ public class DeepPatternReproTest {
    * When the receiver is missing (undeclared) and the index key is itself an {@link Unknown}, the
    * unknown key propagates instead of a hard {@code UNDECLARED} error, so resolve-and-retry can
    * supply the key's attribute. No pattern intersects the read path (the key is the unknown), so
-   * the overlap fallback declines and the {@code b instanceof Unknown} arm fires.
+   * the missing receiver is not carried and the {@code b instanceof Unknown} arm fires.
    */
   @Test
   public void missingReceiverWithUnknownIndexKeyYieldsUnknownKey() {
@@ -233,8 +232,8 @@ public class DeepPatternReproTest {
   }
 
   /**
-   * Two deeper-than-the-hop patterns intersecting the same SELECT path merge their {@link Unknown}
-   * roots via {@link PartialState#unknownIntersect}, exercising the multi-pattern merge arm.
+   * Two deeper-than-the-hop patterns intersecting the same SELECT path yield one {@link Unknown} at
+   * the read path.
    */
   @Test
   public void multipleDeepPatternsIntersectingSameHopMergeUnknowns() {
@@ -251,12 +250,171 @@ public class DeepPatternReproTest {
   }
 
   /**
-   * The intersect fallback is a no-op outside partial evaluation: a non-partial read of a missing
+   * A missing ancestor that only overlaps a deep pattern must not mask a sibling read: {@code
+   * data.secret.public} is disjoint from {@code data.secret.deep}, so the absent {@code secret} key
+   * keeps its {@code NO_SUCH_KEY} error instead of an {@code Unknown("data.secret")}.
+   */
+  @Test
+  public void deepPatternDoesNotMaskMissingSiblingKey() {
+    var activation = PartialActivation.of(Map.of("data", Map.of()), SECRET_DEEP);
+    for (String expr :
+        List.of("data.secret.public", "data['secret']['public']", "has(data.secret.public)")) {
+      var partial = Cel.compile(expr).partialEvaluate(activation);
+      assertNotNull(expr + " should keep the missing-key error", partial.error());
+      assertEquals(expr, CelException.Code.NO_SUCH_KEY, partial.error().code());
+      assertTrue(expr, partial.error().getMessage().contains("no such key: secret"));
+      assertEquals(expr, Set.of(), partial.unknownAttributes());
+    }
+  }
+
+  /** A missing root that only overlaps a deep pattern keeps its error on disjoint sibling paths. */
+  @Test
+  public void deepPatternDoesNotMaskMissingRootSibling() {
+    var activation = PartialActivation.of(Map.of(), SECRET_DEEP);
+    for (String expr : List.of("data.secret.public", "data['secret'].public")) {
+      var partial = Cel.compile(expr).partialEvaluate(activation);
+      assertNotNull(expr + " should keep the missing-attribute error", partial.error());
+      assertEquals(expr, CelException.Code.UNDECLARED, partial.error().code());
+      assertEquals(expr, Set.of(), partial.unknownAttributes());
+    }
+  }
+
+  /** A missing runtime-object field that only overlaps a deep pattern keeps its error. */
+  @Test
+  public void deepPatternDoesNotMaskMissingSiblingField() {
+    var schema =
+        new ProtoSchema(
+            Map.of(
+                "Msg", Map.of("count", new ProtoSchema.Field(1, 5, "", false, false, false, 0L))));
+    var builder = Cel.newBuilder();
+    schema.register(builder);
+    var env = builder.variable("m", CelType.of("Msg")).build();
+    var activation =
+        PartialActivation.of(
+            Map.of("m", schema.construct("Msg", Map.of("count", 1L))),
+            AttributePattern.of("m").qualify("missing").qualify("deep"));
+    for (String expr : List.of("dyn(m).missing.other", "has(dyn(m).missing.other)")) {
+      var partial = env.compile(expr).partialEvaluate(activation);
+      assertNotNull(expr + " should keep the missing-field error", partial.error());
+      assertEquals(expr, CelException.Code.NO_SUCH_FIELD, partial.error().code());
+      assertEquals(expr, Set.of(), partial.unknownAttributes());
+    }
+    assertEquals(
+        Unknown.of("m.missing.deep"),
+        env.compile("dyn(m).missing.deep").partialEvaluate(activation).value());
+    assertEquals(
+        Unknown.of("m.missing"),
+        env.compile("has(dyn(m).missing)").partialEvaluate(activation).value());
+  }
+
+  /**
+   * Reads that do overlap the deep pattern still surface an {@link Unknown} at the read path
+   * (prefix reads, the patterned leaf, its descendants and presence tests), for missing roots,
+   * missing keys and missing indexes alike.
+   */
+  @Test
+  public void overlappingReadsThroughMissingAncestorsStillYieldUnknown() {
+    for (Map<String, Object> bindings :
+        List.<Map<String, Object>>of(Map.of(), Map.of("data", Map.of()))) {
+      var activation = PartialActivation.of(bindings, SECRET_DEEP);
+      for (var entry :
+          Map.of(
+                  "data.secret", "data.secret",
+                  "data.secret.deep", "data.secret.deep",
+                  "data.secret.deep.x", "data.secret.deep",
+                  "data['secret']['deep'][1]", "data.secret.deep",
+                  "has(data.secret.deep)", "data.secret.deep",
+                  "has(data.secret.deep.x)", "data.secret.deep",
+                  "has(data.secret)", "data.secret",
+                  "dyn(data.secret).deep", "data.secret.deep",
+                  "[data.secret][0].deep", "data.secret")
+              .entrySet()) {
+        if (!bindings.isEmpty() && entry.getKey().equals("has(data.secret)")) continue;
+        var partial = Cel.compile(entry.getKey()).partialEvaluate(activation);
+        assertNull(entry.getKey(), partial.error());
+        assertEquals(entry.getKey(), Unknown.of(entry.getValue()), partial.value());
+      }
+    }
+  }
+
+  /** The restored failure keeps the location of the hop that first failed. */
+  @Test
+  public void restoredFailureKeepsItsOriginalLocation() {
+    var empty = Map.<String, Object>of("data", Map.of());
+    var original =
+        assertThrows(CelException.class, () -> Cel.compile("data.secret").evaluate(empty));
+    var partial =
+        Cel.compile("data.secret.public")
+            .partialEvaluate(PartialActivation.of(empty, SECRET_DEEP))
+            .error();
+    assertNotNull(partial);
+    assertEquals(original.offset(), partial.offset());
+    var root =
+        Cel.compile("data.secret.public")
+            .partialEvaluate(PartialActivation.of(Map.of(), SECRET_DEEP))
+            .error();
+    var direct =
+        Cel.compile("data.public")
+            .partialEvaluate(PartialActivation.of(Map.of(), SECRET_DEEP))
+            .error();
+    assertNotNull(root);
+    assertNotNull(direct);
+    assertEquals(direct.offset(), root.offset());
+    assertEquals(direct.getMessage(), root.getMessage());
+  }
+
+  /** Receivers without an attribute path never carry a missing read in partial evaluation. */
+  @Test
+  public void missingReadsOnUnattributedReceiversKeepTheirErrors() {
+    var activation = PartialActivation.of(Map.of(), SECRET_DEEP);
+    for (String expr : List.of("{'a': 1}.b", "{'a': 1}['b']")) {
+      var partial = Cel.compile(expr).partialEvaluate(activation);
+      assertNotNull(expr, partial.error());
+      assertEquals(expr, CelException.Code.NO_SUCH_KEY, partial.error().code());
+    }
+    // A failed key leaves no qualifiable path, so the missing receiver's own failure is kept.
+    var partial = Cel.compile("data[{'a': 1}['b']]").partialEvaluate(activation);
+    assertNotNull(partial.error());
+    assertEquals(CelException.Code.UNDECLARED, partial.error().code());
+  }
+
+  /** Common-subexpression blocks carry missing reads to the final read like plain selects. */
+  @Test
+  public void commonSubexpressionBlocksCarryMissingReads() {
+    var env = Cel.newBuilder().inferVariables(true).commonSubexpressions(true).build();
+    var activation = PartialActivation.of(Map.of("data", Map.of()), SECRET_DEEP);
+    var partial = env.compile("data.secret.other + data.secret.other").partialEvaluate(activation);
+    assertNotNull(partial.error());
+    assertEquals(CelException.Code.NO_SUCH_KEY, partial.error().code());
+    assertEquals(
+        Unknown.of("data.secret.deep"),
+        env.compile("data.secret.deep + data.secret.deep").partialEvaluate(activation).value());
+    assertEquals(
+        Unknown.of("data.secret"),
+        env.compile("size(data.secret) + size(data.secret)").partialEvaluate(activation).value());
+  }
+
+  /** A missing list index that only overlaps a deep pattern keeps its index error. */
+  @Test
+  public void deepPatternDoesNotMaskMissingSiblingIndex() {
+    var activation =
+        PartialActivation.of(
+            Map.of("rows", List.of()), AttributePattern.of("rows").qualify(0).qualify("deep"));
+    var partial = Cel.compile("rows[0].shallow").partialEvaluate(activation);
+    assertNotNull(partial.error());
+    assertEquals(CelException.Code.INDEX, partial.error().code());
+    assertEquals(
+        Unknown.of("rows[0].deep"),
+        Cel.compile("rows[0].deep").partialEvaluate(activation).value());
+    assertEquals(Unknown.of("rows[0]"), Cel.compile("rows[0]").partialEvaluate(activation).value());
+  }
+
+  /**
+   * Carrying a missing read is a no-op outside partial evaluation: a non-partial read of a missing
    * map key still raises {@code NO_SUCH_KEY}. This exercises the {@code evaluation.partial == null}
-   * arm of {@link EvalContext#attributeIntersect} so the PR's new error-path call is covered. The
-   * {@code evaluate(Map, EvaluationOptions)} entry is used (not the bare {@code evaluate(Map)})
-   * because only the options-bearing path configures an {@link EvaluationState} with a non-null
-   * {@code evaluation} and a null {@code partial}.
+   * arm of {@link EvalContext#missing}. The {@code evaluate(Map, EvaluationOptions)} entry is used
+   * (not the bare {@code evaluate(Map)}) because only the options-bearing path configures an {@link
+   * EvaluationState} with a non-null {@code evaluation} and a null {@code partial}.
    */
   @Test
   public void nonPartialMissingKeyStillThrowsNoSuchKey() {
