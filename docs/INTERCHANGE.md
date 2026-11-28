@@ -86,6 +86,9 @@ values, preorder `nodes()` / ID `find()` navigation, and a thread-confined
 `editor()` with `replace`, bottom-up `transform`, and `freeze`. Edits preserve
 untouched expression IDs, assign IDs to new nodes, discard stale macro source
 metadata, and recheck structure and types when `prepare` or `compile` is called.
+Editors validate edits and frozen snapshots against the node and depth limits the
+tree was accepted under (environment limits for `Ast.parse` and `CanonicalAst.ast`,
+explicit limits for `Ast.of(root, maxNodes, maxDepth)`).
 No mutable Truffle nodes or opaque host constant values are exposed.
 
 Each node exposes `offsetEncoding`, `offset`, `line` and `column`. Source parsing

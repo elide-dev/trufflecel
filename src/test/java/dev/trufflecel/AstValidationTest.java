@@ -70,6 +70,43 @@ public final class AstValidationTest {
                     0, Ast.Kind.CONSTANT, "", 1L, List.of(), false, -1, false, excessive)));
   }
 
+  @Test
+  public void explicitLimitsApplyToEditsAndFreezing() {
+    Ast.Node deep = ONE;
+    for (int i = 0; i < 280; i++) deep = Ast.Node.list(deep);
+    // A tree accepted under explicit limits above the defaults stays editable under those limits.
+    Ast relaxed = Ast.of(deep, 100_000, 300);
+    assertEquals(relaxed.nodes(), relaxed.editor().freeze().nodes());
+    Ast.Node leaf = relaxed.nodes().get(relaxed.nodes().size() - 1);
+    Ast edited = relaxed.editor().replace(leaf.id(), Ast.Node.literal(2L)).freeze();
+    assertEquals(2L, edited.nodes().get(edited.nodes().size() - 1).value());
+    Ast.Node overLimit = ONE;
+    for (int i = 0; i < 25; i++) overLimit = Ast.Node.list(overLimit);
+    Ast.Node tooDeep = overLimit;
+    assertThrows(CelException.class, () -> relaxed.editor().replace(leaf.id(), tooDeep));
+    assertThrows(
+        CelException.class,
+        () -> relaxed.editor().transform(n -> n.id() == leaf.id() ? tooDeep : n));
+    // Stricter explicit limits are retained by the editor rather than widened to the defaults.
+    Ast strict = Ast.of(Ast.Node.list(ONE), 3, 2);
+    long strictLeaf = strict.root().children().get(0).id();
+    Ast.Node nested = Ast.Node.list(ONE);
+    assertThrows(CelException.class, () -> strict.editor().replace(strictLeaf, nested));
+    assertThrows(
+        CelException.class,
+        () -> strict.editor().transform(n -> n.id() == strictLeaf ? nested : n));
+    assertEquals(
+        2L,
+        strict
+            .editor()
+            .replace(strictLeaf, Ast.Node.literal(2L))
+            .freeze()
+            .root()
+            .children()
+            .get(0)
+            .value());
+  }
+
   private static Ast.Node macro(String name, Object names, Ast.Node... children) {
     return new Ast.Node(0, Ast.Kind.MACRO, name, names, List.of(children), false, -1);
   }

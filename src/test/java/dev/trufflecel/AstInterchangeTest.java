@@ -492,6 +492,49 @@ public final class AstInterchangeTest {
     assertEquals(281L, relaxed.compile(unparse(relaxed, parsed)).evaluate());
   }
 
+  /**
+   * A tree imported under relaxed environment limits must remain editable under those limits: the
+   * editor reuses the configured bounds for replacement, transformation and freezing rather than
+   * falling back to the 100,000-node/256-depth defaults, while still rejecting edits that exceed
+   * them.
+   */
+  @Test
+  public void canonicalAstImportEditsUnderEnvironmentLimitsAboveDefaults() {
+    Environment relaxed = Cel.newBuilder().maxDepth(300).build();
+    StringBuilder source = new StringBuilder("1");
+    for (int i = 0; i < 280; i++) source.append(" + 1");
+    Ast imported = ast(relaxed, CanonicalAst.parse(relaxed, source.toString()));
+    // Freezing an unedited snapshot keeps the 281-deep tree.
+    assertEquals(imported.nodes(), imported.editor().freeze().nodes());
+    Ast.Node deepest = imported.root();
+    while (!deepest.children().isEmpty()) deepest = deepest.children().get(0);
+    // A size-preserving replacement of the deepest leaf.
+    Ast replaced = imported.editor().replace(deepest.id(), Ast.Node.literal(2L)).freeze();
+    assertEquals(282L, replaced.compile(relaxed).evaluate());
+    // A size-preserving transformation over the whole tree.
+    Ast transformed =
+        imported
+            .editor()
+            .transform(node -> node.kind() == Ast.Kind.CONSTANT ? Ast.Node.literal(2L) : node)
+            .freeze();
+    assertEquals(562L, transformed.compile(relaxed).evaluate());
+    // Edits are re-frozen under the same limits, so a frozen edit is itself editable.
+    assertEquals(282L, replaced.editor().freeze().compile(relaxed).evaluate());
+    // Edits that genuinely exceed the configured depth are still rejected.
+    Ast.Node tooDeep = Ast.Node.literal(1L);
+    for (int i = 0; i < 20; i++) tooDeep = Ast.Node.list(tooDeep);
+    Ast.Node overLimit = tooDeep;
+    long leaf = deepest.id();
+    CelException replaceFailure =
+        assertThrows(CelException.class, () -> imported.editor().replace(leaf, overLimit));
+    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, replaceFailure.code());
+    CelException transformFailure =
+        assertThrows(
+            CelException.class,
+            () -> imported.editor().transform(node -> node.id() == leaf ? overLimit : node));
+    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, transformFailure.code());
+  }
+
   @Test
   public void canonicalAstImportRejectsDeepTreeUnderDefaultEnvironment() {
     Environment relaxed = Cel.newBuilder().maxDepth(300).build();
