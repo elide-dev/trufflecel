@@ -30,7 +30,7 @@ class ProvenanceTest(unittest.TestCase):
         for module in ('core', 'protobuf', 'json', 'processor'):
             directory = self.stage / f'dev/elide/trufflecel-{module}/{self.version}'
             directory.mkdir(parents=True)
-            for suffix in ('.jar', '-sources.jar', '.pom'):
+            for suffix in ('.jar', '-sources.jar', '-javadoc.jar', '.pom'):
                 path = directory / f'trufflecel-{module}-{self.version}{suffix}'
                 path.write_bytes(path.name.encode())
                 path.with_name(path.name + '.sha256').write_text(hashlib.sha256(path.read_bytes()).hexdigest() + '\n')
@@ -47,7 +47,7 @@ class ProvenanceTest(unittest.TestCase):
         self.assertEqual(definition['externalParameters'], {'version': '0.11.0', 'ref': 'refs/tags/v0.11.0'})
         self.assertEqual(predicate['runDetails']['metadata']['invocationId'],
                          'https://github.com/elide-dev/trufflecel/actions/runs/123/attempts/2')
-        self.assertEqual(len(checksums.splitlines()), 12)
+        self.assertEqual(len(checksums.splitlines()), 16)
         for path in self.paths:
             self.assertIn(f'{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n', checksums)
 

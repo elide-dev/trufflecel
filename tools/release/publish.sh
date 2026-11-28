@@ -54,7 +54,7 @@ for module in "${modules[@]}"; do
   path=dev/elide/$artifact/$version
   rclone copy "$repo/$path" "$bucket/$path" --immutable --checksum
   rclone check "$repo/$path" "$bucket/$path" --one-way
-  for suffix in .pom .jar -sources.jar; do
+  for suffix in .pom .jar -sources.jar -javadoc.jar; do
     file=$artifact-$version$suffix
     curl --fail --silent --show-error "$public/$path/$file" -o "$repo/public-check"
     cmp "$repo/$path/$file" "$repo/public-check"

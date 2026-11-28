@@ -1,6 +1,7 @@
 """Thin Maven publications from the same JavaInfo used by Bazel consumers."""
 
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
+load("//bazel:doclet.bzl", "DocletSiteInfo")
 load("//bazel:version.bzl", "VersionInfo", _release_version = "release_version")
 
 release_version = _release_version
@@ -35,7 +36,10 @@ def _publication_impl(ctx):
 """.format(graalvm_version = graalvm_version, artifact = artifact, version = version, module = ctx.attr.module, dependencies = "\n    ".join(dependencies)))
     info = ctx.attr.library[JavaInfo]
     outputs = [pom]
-    for suffix, source in [(".jar", info.runtime_output_jars[0]), ("-sources.jar", info.source_jars[0])]:
+    javadoc = ctx.attr.javadoc[DocletSiteInfo]
+    if javadoc.module != ctx.attr.module:
+        fail("The javadoc site documents %s, not %s" % (javadoc.module, ctx.attr.module))
+    for suffix, source in [(".jar", info.runtime_output_jars[0]), ("-sources.jar", info.source_jars[0]), ("-javadoc.jar", javadoc.zip)]:
         output = ctx.actions.declare_file(prefix + suffix)
         args = ctx.actions.args()
         args.add_all(["--output", output.path, "--normalize", "--sources", source.path, "--resources"])
@@ -54,6 +58,7 @@ maven_publication = rule(
     implementation = _publication_impl,
     attrs = {
         "library": attr.label(providers = [JavaInfo], mandatory = True),
+        "javadoc": attr.label(providers = [DocletSiteInfo], mandatory = True, doc = "The library's doclet_site."),
         "module": attr.string(mandatory = True),
         "dependencies": attr.string_list(),
         "optional_dependencies": attr.string_list(),
