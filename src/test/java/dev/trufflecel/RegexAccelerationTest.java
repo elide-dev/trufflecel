@@ -7,6 +7,7 @@ import com.oracle.truffle.api.utilities.TruffleWeakReference;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import org.graalvm.polyglot.Context;
 import org.junit.Test;
@@ -253,7 +254,8 @@ public class RegexAccelerationTest {
   }
 
   @Test
-  public void sharedProgramCanAccelerateAndFallBackConcurrently() throws Exception {
+  public void sharedProgramCanAccelerateAndFallBackConcurrently()
+      throws InterruptedException, ExecutionException {
     PreparedProgram template = template(EMAIL);
     Program program;
     try (var owner = context();
@@ -366,7 +368,8 @@ public class RegexAccelerationTest {
   }
 
   @Test
-  public void concurrentAdmissionStaysBoundedAndChecksEveryCallersLimit() throws Exception {
+  public void concurrentAdmissionStaysBoundedAndChecksEveryCallersLimit()
+      throws InterruptedException, ExecutionException {
     try (var workers = Executors.newFixedThreadPool(8)) {
       var start = new CountDownLatch(1);
       var jobs = new java.util.ArrayList<java.util.concurrent.Future<?>>();

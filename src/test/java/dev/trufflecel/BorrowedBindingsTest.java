@@ -71,7 +71,7 @@ public class BorrowedBindingsTest {
 
   @Test
   public void preparedAndSeparatelyCompiledProgramsKeepIndependentConversionCaches()
-      throws Exception {
+      throws InterruptedException, ExecutionException {
     var environment =
         Cel.newBuilder()
             .variable("left", CelType.list(CelType.INT))
@@ -224,7 +224,7 @@ public class BorrowedBindingsTest {
 
   @Test
   public void returnedValuesOwnStorageAndConcurrentEvaluationsHaveIndependentCaches()
-      throws Exception {
+      throws InterruptedException, ExecutionException {
     byte[] bytes = {1};
     var list = new ArrayList<Object>(List.of(bytes));
     Program read = Cel.compile("xs");
