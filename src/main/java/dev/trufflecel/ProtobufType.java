@@ -1211,7 +1211,8 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
             output.writeByteArray(3, payload);
             output.writeTag(1, 4);
           } else output.writeByteArray(number, payload);
-        } else if (kind == 3 && groupType(number) instanceof ProtobufType groupType) {
+        } else if (kind == 3 && groupType(number) != null) {
+          ProtobufType groupType = Objects.requireNonNull(groupType(number));
           var group = UnknownFieldSet.newBuilder();
           input.readGroup(number, group, ExtensionRegistryLite.getEmptyRegistry());
           byte[] payload = groupType.wire(group.build().toByteArray(), ingest, depth + 1);

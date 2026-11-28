@@ -539,6 +539,8 @@ final class Parser {
     return result;
   }
 
+  // Lexing the first token can fail before token is assigned, so the check is not redundant.
+  @SuppressWarnings("RedundantNullCheck")
   private CelException error(String message) {
     return new CelException(
         CelException.Code.SYNTAX, message, token == null ? locate(cursor) : token.offset);
