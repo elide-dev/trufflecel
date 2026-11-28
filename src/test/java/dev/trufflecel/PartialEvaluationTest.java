@@ -461,14 +461,17 @@ public class PartialEvaluationTest {
   public void objectListAndMapLiteralsPreferUnknownOverErrorRegardlessOfOrder() {
     ObjectType adapter =
         new ObjectType() {
+          @Override
           public String name() {
             return "app.Msg";
           }
 
+          @Override
           public Map<String, CelType> fields() {
             return Map.of("a", CelType.DYN, "b", CelType.DYN, "c", CelType.DYN);
           }
 
+          @Override
           public Object construct(Map<String, Object> fields) {
             return Map.of(
                 "a", fields.getOrDefault("a", 0L),
@@ -476,14 +479,17 @@ public class PartialEvaluationTest {
                 "c", fields.getOrDefault("c", 0L));
           }
 
+          @Override
           public Object get(Object value, String field) {
             return ((Map<?, ?>) value).get(field);
           }
 
+          @Override
           public boolean has(Object value, String field) {
             return ((Map<?, ?>) value).containsKey(field);
           }
 
+          @Override
           public boolean accepts(Object value) {
             return value instanceof Map<?, ?>;
           }

@@ -878,26 +878,32 @@ public class RuntimeTest {
     record Item(long id, boolean present) {}
     ObjectType adapter =
         new ObjectType() {
+          @Override
           public String name() {
             return "app.Item";
           }
 
+          @Override
           public Map<String, CelType> fields() {
             return Map.of("id", CelType.INT);
           }
 
+          @Override
           public Object construct(Map<String, Object> fields) {
             return new Item((long) fields.getOrDefault("id", 0L), fields.containsKey("id"));
           }
 
+          @Override
           public Object get(Object value, String field) {
             return ((Item) value).id;
           }
 
+          @Override
           public boolean has(Object value, String field) {
             return ((Item) value).present;
           }
 
+          @Override
           public boolean accepts(Object value) {
             return value instanceof Item;
           }

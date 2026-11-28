@@ -338,26 +338,32 @@ public class EnvironmentYamlTest {
   public void contextFieldsHaveDistinctValidatedDeclarations() {
     ObjectType record =
         new ObjectType() {
+          @Override
           public String name() {
             return "example.Context";
           }
 
+          @Override
           public Map<String, CelType> fields() {
             return Map.of("value", CelType.INT);
           }
 
+          @Override
           public Object construct(Map<String, Object> fields) {
             return fields;
           }
 
+          @Override
           public Object get(Object value, String field) {
             return ((Map<?, ?>) value).get(field);
           }
 
+          @Override
           public boolean has(Object value, String field) {
             return ((Map<?, ?>) value).containsKey(field);
           }
 
+          @Override
           public boolean accepts(Object value) {
             return value instanceof Map<?, ?>;
           }

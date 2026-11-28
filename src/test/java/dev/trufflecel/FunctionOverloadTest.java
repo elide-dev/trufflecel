@@ -199,26 +199,32 @@ public class FunctionOverloadTest {
     record Box(long value) {}
     ObjectType type =
         new ObjectType() {
+          @Override
           public String name() {
             return "Box";
           }
 
+          @Override
           public Map<String, CelType> fields() {
             return Map.of("value", CelType.INT);
           }
 
+          @Override
           public Object construct(Map<String, Object> fields) {
             return new Box((Long) fields.get("value"));
           }
 
+          @Override
           public Object get(Object value, String field) {
             return ((Box) value).value();
           }
 
+          @Override
           public boolean has(Object value, String field) {
             return field.equals("value");
           }
 
+          @Override
           public boolean accepts(Object value) {
             return value instanceof Box;
           }

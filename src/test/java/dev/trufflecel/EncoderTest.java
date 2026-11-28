@@ -23,14 +23,17 @@ public final class EncoderTest {
       var failure = new IOException("failure during " + phase);
       Writer destination =
           new Writer() {
+            @Override
             public void write(char[] chars, int offset, int count) throws IOException {
               if (phase.equals("write")) throw failure;
             }
 
+            @Override
             public void flush() throws IOException {
               if (phase.equals("flush")) throw failure;
             }
 
+            @Override
             public void close() throws IOException {
               if (phase.equals("close")) throw failure;
             }
@@ -152,26 +155,32 @@ public final class EncoderTest {
   public void dynamicTypesObjectsAndMalformedValues() {
     var type =
         new ObjectType() {
+          @Override
           public String name() {
             return "Record";
           }
 
+          @Override
           public Map<String, CelType> fields() {
             return Map.of("count", CelType.INT, "absent", CelType.INT);
           }
 
+          @Override
           public Object construct(Map<String, Object> values) {
             return new Record(values);
           }
 
+          @Override
           public boolean accepts(Object value) {
             return value instanceof Record;
           }
 
+          @Override
           public boolean has(Object value, String name) {
             return ((Record) value).fields().containsKey(name);
           }
 
+          @Override
           public Object get(Object value, String name) {
             return ((Record) value).fields().getOrDefault(name, 0L);
           }

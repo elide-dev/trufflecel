@@ -146,26 +146,32 @@ public final class TimestampOverflowTest {
   public void constructArithmeticOverflowBecomesCelException() {
     var type =
         new ObjectType() {
+          @Override
           public String name() {
             return "test.Overflowing";
           }
 
+          @Override
           public Map<String, CelType> fields() {
             return Map.of("value", CelType.INT);
           }
 
+          @Override
           public Object construct(Map<String, Object> values) {
             throw new ArithmeticException();
           }
 
+          @Override
           public Object get(Object value, String field) {
             throw Values.overload("test field selection");
           }
 
+          @Override
           public boolean has(Object value, String field) {
             return false;
           }
 
+          @Override
           public boolean accepts(Object value) {
             return false;
           }
@@ -217,26 +223,32 @@ public final class TimestampOverflowTest {
 
   private static ObjectType generic(ProtobufType type) {
     return new ObjectType() {
+      @Override
       public String name() {
         return type.name();
       }
 
+      @Override
       public Map<String, CelType> fields() {
         return type.fields();
       }
 
+      @Override
       public Object construct(Map<String, Object> values) {
         return type.construct(values);
       }
 
+      @Override
       public Object get(Object value, String field) {
         return type.get(value, field);
       }
 
+      @Override
       public boolean has(Object value, String field) {
         return type.has(value, field);
       }
 
+      @Override
       public boolean accepts(Object value) {
         return type.accepts(value);
       }

@@ -53,14 +53,17 @@ public class InteropTest {
       assertTrue(context.eval("cel", "lookup[1] == 'one' && lookup.two == 2").asBoolean());
       ProxyArray huge =
           new ProxyArray() {
+            @Override
             public Object get(long index) {
               throw new AssertionError("oversize array must not be read");
             }
 
+            @Override
             public void set(long index, Value value) {
               throw new UnsupportedOperationException();
             }
 
+            @Override
             public long getSize() {
               return 1_000_001;
             }
@@ -194,14 +197,17 @@ public class InteropTest {
       var bindings = context.getBindings("cel");
       ProxyArray million =
           new ProxyArray() {
+            @Override
             public long getSize() {
               return 1_000_000;
             }
 
+            @Override
             public Object get(long index) {
               return 1L;
             }
 
+            @Override
             public void set(long index, Value value) {
               throw new UnsupportedOperationException();
             }
@@ -209,30 +215,37 @@ public class InteropTest {
       assertThrows(IllegalArgumentException.class, () -> bindings.putMember("large", million));
       ProxyObject tooManyKeys =
           new ProxyObject() {
+            @Override
             public Object getMember(String name) {
               throw new AssertionError("must reject key count before values");
             }
 
+            @Override
             public Object getMemberKeys() {
               return new ProxyArray() {
+                @Override
                 public long getSize() {
                   return 1_000_001;
                 }
 
+                @Override
                 public Object get(long index) {
                   return "key";
                 }
 
+                @Override
                 public void set(long index, Value value) {
                   throw new UnsupportedOperationException();
                 }
               };
             }
 
+            @Override
             public boolean hasMember(String name) {
               return true;
             }
 
+            @Override
             public void putMember(String name, Value value) {
               throw new UnsupportedOperationException();
             }

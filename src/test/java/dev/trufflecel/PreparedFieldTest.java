@@ -127,28 +127,34 @@ public final class PreparedFieldTest {
     var visits = new ArrayList<String>();
     ObjectType overlap =
         new ObjectType() {
+          @Override
           public String name() {
             return "other.Record";
           }
 
+          @Override
           public Map<String, CelType> fields() {
             return Map.of("count", CelType.INT);
           }
 
+          @Override
           public Object construct(Map<String, Object> values) {
             return values;
           }
 
+          @Override
           public Object get(Object value, String field) {
             visits.add("get");
             return 42L;
           }
 
+          @Override
           public boolean has(Object value, String field) {
             visits.add("has");
             return true;
           }
 
+          @Override
           public boolean accepts(Object value) {
             visits.add("accepts");
             return value instanceof ProtobufType.Value;
@@ -261,26 +267,32 @@ public final class PreparedFieldTest {
 
   private static ObjectType generic(ProtobufType type) {
     return new ObjectType() {
+      @Override
       public String name() {
         return type.name();
       }
 
+      @Override
       public Map<String, CelType> fields() {
         return type.fields();
       }
 
+      @Override
       public Object construct(Map<String, Object> values) {
         return type.construct(values);
       }
 
+      @Override
       public Object get(Object value, String field) {
         return type.get(value, field);
       }
 
+      @Override
       public boolean has(Object value, String field) {
         return type.has(value, field);
       }
 
+      @Override
       public boolean accepts(Object value) {
         return type.accepts(value);
       }
@@ -686,11 +698,13 @@ public final class PreparedFieldTest {
     var reads = new java.util.concurrent.atomic.AtomicInteger();
     var generated =
         new GeneratedMessage(type.plan().nested(2), 1, new byte[0]) {
+          @Override
           public Object get(int ordinal) {
             reads.incrementAndGet();
             return 7L;
           }
 
+          @Override
           public byte[] encode() {
             return new byte[] {8, 7};
           }

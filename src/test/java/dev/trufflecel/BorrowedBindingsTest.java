@@ -121,16 +121,19 @@ public class BorrowedBindingsTest {
     int[] value = {2};
     Map<String, Object> source =
         new AbstractMap<>() {
+          @Override
           public int size() {
             return 2;
           }
 
+          @Override
           public Object get(Object key) {
             assertEquals("x", key);
             reads[0]++;
             return value[0];
           }
 
+          @Override
           public Set<Entry<String, Object>> entrySet() {
             throw new AssertionError("Borrowed evaluation must not enumerate unused bindings");
           }

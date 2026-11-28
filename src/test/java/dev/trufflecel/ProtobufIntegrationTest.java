@@ -947,26 +947,32 @@ public class ProtobufIntegrationTest {
     assertTrue(env.compile(".proto.hasExt(m, .ext.string_one)").test(Map.of("m", value)));
     var ordinary =
         new ObjectType() {
+          @Override
           public String name() {
             return "Ordinary";
           }
 
+          @Override
           public Map<String, CelType> fields() {
             return Map.of();
           }
 
+          @Override
           public Object construct(Map<String, Object> f) {
             return new Object();
           }
 
+          @Override
           public Object get(Object v, String f) {
             return 0L;
           }
 
+          @Override
           public boolean has(Object v, String f) {
             return false;
           }
 
+          @Override
           public boolean accepts(Object v) {
             return false;
           }

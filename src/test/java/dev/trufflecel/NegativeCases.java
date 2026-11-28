@@ -425,6 +425,7 @@ public final class NegativeCases {
       Outcome unchecked,
       Outcome strict,
       Upstream upstream) {
+    @Override
     public Outcome unchecked() {
       return unchecked == null ? checked : unchecked;
     }

@@ -351,26 +351,32 @@ public class BoundaryTest {
   public void inferredConstantsAndEmptyObjectPresence() {
     ObjectType type =
         new ObjectType() {
+          @Override
           public String name() {
             return "Record";
           }
 
+          @Override
           public Map<String, CelType> fields() {
             return Map.of("value", CelType.INT);
           }
 
+          @Override
           public Object construct(Map<String, Object> fields) {
             return fields;
           }
 
+          @Override
           public Object get(Object value, String name) {
             return ((Map<?, ?>) value).get(name);
           }
 
+          @Override
           public boolean has(Object value, String name) {
             return ((Map<?, ?>) value).containsKey(name);
           }
 
+          @Override
           public boolean accepts(Object value) {
             return value instanceof Map;
           }
