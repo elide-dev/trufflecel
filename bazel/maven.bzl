@@ -1,13 +1,9 @@
 """Thin Maven publications from the same JavaInfo used by Bazel consumers."""
 
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
+load("//bazel:version.bzl", "VersionInfo", _release_version = "release_version")
 
-VersionInfo = provider(fields = ["value"])
-
-def _version_impl(ctx):
-    return [VersionInfo(value = ctx.build_setting_value)]
-
-release_version = rule(implementation = _version_impl, build_setting = config.string(flag = True))
+release_version = _release_version
 
 def _publication_impl(ctx):
     version = ctx.attr._version[VersionInfo].value

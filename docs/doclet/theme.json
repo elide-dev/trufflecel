@@ -1,0 +1,14 @@
+{
+  "name": "trufflecel",
+  "productName": "TruffleCEL",
+  "brand": "TruffleCEL API",
+  "baseUrl": "https://elide-dev.github.io/trufflecel/",
+  "sourceLink": "https://github.com/elide-dev/trufflecel/blob/{ref}/src/main/java/{path}#L{line}",
+  "links": {
+    "footer": [
+      {"label": "GitHub", "url": "https://github.com/elide-dev/trufflecel"},
+      {"label": "Changelog", "url": "https://github.com/elide-dev/trufflecel/blob/main/CHANGELOG.md"}
+    ]
+  },
+  "footer": "TruffleCEL is licensed under Apache-2.0 OR MIT. CEL on GraalVM Truffle, built on TruffleData."
+}

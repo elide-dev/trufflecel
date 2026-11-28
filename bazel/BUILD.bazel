@@ -1,1 +1,24 @@
-exports_files(["maven.bzl"])
+exports_files(["maven.bzl", "doclet.bzl", "version.bzl", "doclet.sh", "doclet_catalog.sh"])
+
+config_setting(
+    name = "linux_amd64",
+    constraint_values = ["@platforms//os:linux", "@platforms//cpu:x86_64"],
+)
+
+config_setting(
+    name = "macos_aarch64",
+    constraint_values = ["@platforms//os:macos", "@platforms//cpu:aarch64"],
+)
+
+# Checksum-pinned Node.js (MODULE.bazel) for the doclet's renderer, on the same platforms as the GraalVM toolchains.
+alias(
+    name = "node",
+    actual = select(
+        {
+            ":linux_amd64": "@nodejs_linux_amd64//:bin/node",
+            ":macos_aarch64": "@nodejs_macos_aarch64//:bin/node",
+        },
+        no_match_error = "The API reference builds on Linux x86-64 and macOS arm64 only.",
+    ),
+    visibility = ["//visibility:public"],
+)

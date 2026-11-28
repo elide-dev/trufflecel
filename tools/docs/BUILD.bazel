@@ -1,0 +1,27 @@
+load("//bazel:doclet.bzl", "doclet_catalog", "doclet_site")
+
+# One API reference per Maven publication (tools/release), rendered from the same library JavaInfo. Each site also
+# backs that publication's -javadoc.jar. Version and source links follow --//tools/release:version.
+MODULES = {
+    "core": "//:trufflecel",
+    "protobuf": "//:trufflecel-protobuf",
+    "json": "//:trufflecel-json",
+    "processor": "//:trufflecel-processor",
+}
+
+[doclet_site(
+    name = module,
+    library = library,
+    module = module,
+    theme = "//docs/doclet:theme.json",
+    visibility = ["//tools/release:__pkg__"],
+) for module, library in MODULES.items()]
+
+# The GitHub Pages site (.github/workflows/pages.yml): every module for one release plus a latest/ copy.
+doclet_catalog(
+    name = "site",
+    home = "api/core/",
+    modules = [":" + module for module in MODULES],
+    theme = "//docs/doclet:theme.json",
+    title = "TruffleCEL API reference",
+)
