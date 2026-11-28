@@ -62,6 +62,9 @@ jobs:
         run: .github/scripts/configure-buildbuddy.sh
       - name: Install Bazelisk
         run: .github/scripts/install-bazelisk.sh
+      - name: Enforce the profile on production code
+        # src/main has no findings: Error Prone, NullAway and trufflecheck errors there fail the job.
+        run: bazel build --config=trufflecheck //src/main/...
       - name: Analyze
         # Findings are reported, not enforced: code scanning tracks them against the baseline and flags new ones on PRs.
         run: >-
