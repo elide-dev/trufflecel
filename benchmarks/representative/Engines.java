@@ -225,6 +225,7 @@ final class Engines implements AutoCloseable {
     return environment != null && environment.regexParserTreeLimit != 0;
   }
 
+  @Override
   public void close() {
     if (context != null) {
       context.leave();
