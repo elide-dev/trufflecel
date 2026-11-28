@@ -125,6 +125,8 @@ public class EvaluationControlsTest {
   }
 
   @Test
+  // NullAway: deliberately passes null to check that the API rejects it.
+  @SuppressWarnings("NullAway")
   public void cancellationAndDeadlinesAreCheckedBeforeReturning() {
     var program = Cel.compile("1");
     for (EvaluationOptions options :

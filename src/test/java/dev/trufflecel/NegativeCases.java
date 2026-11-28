@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import org.jspecify.annotations.Nullable;
+
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -99,7 +101,12 @@ public final class NegativeCases {
    * disagree.
    */
   public record Upstream(
-      Kind kind, Phase phase, String code, boolean folds, String note, Upstream pratt) {
+      Kind kind,
+      @Nullable Phase phase,
+      @Nullable String code,
+      boolean folds,
+      @Nullable String note,
+      @Nullable Upstream pratt) {
     public enum Kind {
       REJECTS,
       ACCEPTS,

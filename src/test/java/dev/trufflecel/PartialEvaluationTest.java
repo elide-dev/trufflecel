@@ -423,6 +423,8 @@ public class PartialEvaluationTest {
   }
 
   @Test
+  // NullAway: deliberately passes null to check that the API rejects it.
+  @SuppressWarnings("NullAway")
   public void attributePatternsAreTypedImmutableAndValidated() {
     assertEquals(
         "v.a['x.y'][1][2u][false]",

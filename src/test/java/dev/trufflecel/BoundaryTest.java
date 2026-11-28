@@ -438,7 +438,8 @@ public class BoundaryTest {
 
   @Test
   public void embedderConfigurationErrorsKeepTheirStackTrace() {
-    var error = assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().maxDepth(0));
+    var depthBuilder = Cel.newBuilder();
+    var error = assertThrows(IllegalArgumentException.class, () -> depthBuilder.maxDepth(0));
     assertTrue(error.getStackTrace().length > 0);
   }
 }

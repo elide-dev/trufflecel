@@ -116,6 +116,8 @@ public final class PojoTest {
   }
 
   @Test
+  // NullAway: fixtures deliberately hold null fields and keys.
+  @SuppressWarnings("NullAway")
   public void constructorsValidateOwnershipTypesAndPresence() {
     var type = PojoFixtures_UserCel.INSTANCE;
     Object partial = type.construct(Map.of("id", 1));
@@ -196,6 +198,8 @@ public final class PojoTest {
   }
 
   @Test
+  // NullAway: fixtures deliberately hold null fields and keys.
+  @SuppressWarnings("NullAway")
   public void constructorsBoundExistingOwnedGraphsAndMapsRejectNullKeys() {
     var type = PojoFixtures_RecursiveCel.INSTANCE;
     Object previous = type.construct(Map.of());

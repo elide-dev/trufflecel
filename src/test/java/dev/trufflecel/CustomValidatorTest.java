@@ -105,6 +105,8 @@ public final class CustomValidatorTest {
   }
 
   @Test
+  // NullAway: deliberately passes null to check that the API rejects it.
+  @SuppressWarnings("NullAway")
   public void callbacksArePerCompilationAndMalformedCallbackResultsFailClearly()
       throws InterruptedException, ExecutionException {
     var calls = new AtomicInteger();

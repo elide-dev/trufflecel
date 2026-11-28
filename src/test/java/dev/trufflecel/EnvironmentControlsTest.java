@@ -66,6 +66,8 @@ public class EnvironmentControlsTest {
   }
 
   @Test
+  // NullAway: deliberately passes null to check that the API rejects it.
+  @SuppressWarnings("NullAway")
   public void expectedTypeConstrainsSourceTemplatesAndCanonicalImports() {
     var env = Cel.newBuilder().expectedResultType(CelType.BOOL).build();
     assertEquals(true, env.prepare("1 < 2").instantiate().evaluate());

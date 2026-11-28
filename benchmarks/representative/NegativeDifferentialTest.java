@@ -132,7 +132,9 @@ public final class NegativeDifferentialTest {
         switch (expected.kind()) {
           case ACCEPTS -> Stage.VALUE;
           case REJECTS ->
-              expected.folds() && engine.optimized() ? Stage.OPTIMIZE : stage(expected.phase());
+              expected.folds() && engine.optimized()
+                  ? Stage.OPTIMIZE
+                  : stage(Objects.requireNonNull(expected.phase()));
           case NOT_APPLICABLE -> throw new AssertionError();
         };
     String context = testCase.id() + " on " + engine + ": " + testCase.source();

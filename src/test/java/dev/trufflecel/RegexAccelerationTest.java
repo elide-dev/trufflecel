@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import java.util.Objects;
+
 import static org.junit.Assert.*;
 
 import com.oracle.truffle.api.nodes.NodeUtil;
@@ -79,8 +81,8 @@ public class RegexAccelerationTest {
         program = template.instantiate();
         assertEquals(true, program.evaluate(Map.of("s", "alice@example.com")));
         assertTrue(matcher(program).isAccelerated());
-        ownerScope = CelLanguage.currentScope();
-        Regex.Handle handle = ownerScope.regex(EMAIL);
+        ownerScope = Objects.requireNonNull(CelLanguage.currentScope());
+        Regex.Handle handle = Objects.requireNonNull(ownerScope.regex(EMAIL));
         assertSame(handle, ownerScope.regex(EMAIL));
         assertFalse(handle.isCurrent(new Regex.Token()));
         try (var other = context()) {

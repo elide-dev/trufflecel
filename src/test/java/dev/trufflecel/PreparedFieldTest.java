@@ -422,7 +422,7 @@ public final class PreparedFieldTest {
     assertEquals(List.of(20L, 30L), program.evaluate(activation));
     assertEquals(List.of(1L, 2L, 3L, 20L, 30L), visits);
     var read = env.compile("r.items");
-    var items = (List<?>) read.evaluate(activation);
+    var items = (List<?>) Objects.requireNonNull(read.evaluate(activation));
     assertThrows(UnsupportedOperationException.class, () -> items.clear());
     assertEquals(List.of(1L, 2L, 3L), read.evaluate(activation));
     try (var context = Context.newBuilder("cel").build()) {
@@ -580,9 +580,9 @@ public final class PreparedFieldTest {
     }
     var env = environment(type, 1000);
     var snapshot = Activation.snapshot(Map.of("r", input));
-    var labels = (Map<?, ?>) env.compile("r.labels").evaluate(snapshot);
+    var labels = (Map<?, ?>) Objects.requireNonNull(env.compile("r.labels").evaluate(snapshot));
     assertThrows(UnsupportedOperationException.class, () -> labels.clear());
-    var children = (List<?>) env.compile("r.children").evaluate(snapshot);
+    var children = (List<?>) Objects.requireNonNull(env.compile("r.children").evaluate(snapshot));
     assertThrows(UnsupportedOperationException.class, () -> children.clear());
     assertEquals(
         List.of(14L, 14L), env.compile("r.children.map(v, v.count * 2)").evaluate(snapshot));

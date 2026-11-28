@@ -55,6 +55,8 @@ public class LateFunctionTest {
   }
 
   @Test
+  // NullAway: deliberately passes null to check that the API rejects it.
+  @SuppressWarnings("NullAway")
   public void implementationsArePerCallAndOverloadIdsAreChecked()
       throws InterruptedException, ExecutionException {
     var env =

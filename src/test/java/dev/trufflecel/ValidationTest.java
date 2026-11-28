@@ -654,6 +654,8 @@ public final class ValidationTest {
   }
 
   @Test
+  // NullAway: deliberately passes null to check that the API rejects it.
+  @SuppressWarnings("NullAway")
   public void comprehensionNestingValidator() {
     Environment env =
         Cel.newBuilder().maxComprehensionNesting(1).variable("x", CelType.INT).build();

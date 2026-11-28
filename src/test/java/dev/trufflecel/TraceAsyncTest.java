@@ -186,6 +186,8 @@ public class TraceAsyncTest {
   }
 
   @Test
+  // NullAway: deliberately passes null to check that the API rejects it.
+  @SuppressWarnings("NullAway")
   public void asyncOwnsInputsAndPropagatesErrorsRejectionAndCancellation()
       throws InterruptedException, ExecutionException {
     var queued = new ArrayList<Runnable>();

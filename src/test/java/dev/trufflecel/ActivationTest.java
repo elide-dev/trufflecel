@@ -31,11 +31,12 @@ public class ActivationTest {
             .test(activation));
     assertEquals(List.of(2L, 3.5), Cel.compile("array").evaluate(activation));
     Program read = Cel.compile("data.items[2]");
-    byte[] first = (byte[]) read.evaluate(activation);
+    byte[] first = (byte[]) Objects.requireNonNull(read.evaluate(activation));
     assertArrayEquals(new byte[] {1, 2}, first);
     first[0] = 99;
     assertArrayEquals(new byte[] {1, 2}, (byte[]) read.evaluate(activation));
-    List<?> items = (List<?>) Cel.compile("data.items").evaluate(activation);
+    List<?> items =
+        (List<?>) Objects.requireNonNull(Cel.compile("data.items").evaluate(activation));
     assertThrows(UnsupportedOperationException.class, items::clear);
   }
 
