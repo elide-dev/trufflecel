@@ -23,6 +23,9 @@ import org.junit.Test;
  * complete path when that path still overlaps a pattern, and otherwise rethrows the original
  * failure, so a missing ancestor never masks a disjoint sibling.
  */
+// jspecify is not yet a dependency (dev.trufflecel is not @NullMarked package-by-package;
+// see docs/TRUFFLECHECK_BASELINE.md), so this top-level test class is not @NullMarked.
+@SuppressWarnings("RequireExplicitNullMarking")
 public class DeepPatternReproTest {
 
   private static final AttributePattern SECRET_DEEP =
@@ -341,8 +344,8 @@ public class DeepPatternReproTest {
   @Test
   public void restoredFailureKeepsItsOriginalLocation() {
     var empty = Map.<String, Object>of("data", Map.of());
-    var original =
-        assertThrows(CelException.class, () -> Cel.compile("data.secret").evaluate(empty));
+    var prefix = Cel.compile("data.secret");
+    var original = assertThrows(CelException.class, () -> prefix.evaluate(empty));
     var partial =
         Cel.compile("data.secret.public")
             .partialEvaluate(PartialActivation.of(empty, SECRET_DEEP))
@@ -419,13 +422,10 @@ public class DeepPatternReproTest {
   @Test
   public void nonPartialMissingKeyStillThrowsNoSuchKey() {
     var env = Cel.newBuilder().variable("m", CelType.map(CelType.STRING, CelType.INT)).build();
-    var thrown =
-        assertThrows(
-            CelException.class,
-            () ->
-                env.compile("m.missing")
-                    .evaluate(
-                        Map.of("m", Map.of("other", 1L)), EvaluationOptions.newBuilder().build()));
+    var program = env.compile("m.missing");
+    var bindings = Map.<String, Object>of("m", Map.of("other", 1L));
+    var options = EvaluationOptions.newBuilder().build();
+    var thrown = assertThrows(CelException.class, () -> program.evaluate(bindings, options));
     assertEquals(CelException.Code.NO_SUCH_KEY, thrown.code());
   }
 }

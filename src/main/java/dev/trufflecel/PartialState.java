@@ -4,7 +4,15 @@ import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 
 /** Attribute metadata is per evaluation and never stored in program or caller values. */
 final class PartialState {
-  static final Object NONE = new Object();
+  /**
+   * Result of {@link #override} when no resolution or pattern applies. An enum constant, like
+   * {@link CelNull#INSTANCE}, so identity comparison is its value equality.
+   */
+  enum NoOverride {
+    NONE
+  }
+
+  static final NoOverride NONE = NoOverride.NONE;
 
   record Slot(Object value, Attribute attribute) {}
 
