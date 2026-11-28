@@ -525,13 +525,15 @@ public final class AstInterchangeTest {
     for (int i = 0; i < 20; i++) tooDeep = Ast.Node.list(tooDeep);
     Ast.Node overLimit = tooDeep;
     long leaf = deepest.id();
+    Ast.Editor editor = imported.editor();
     CelException replaceFailure =
-        assertThrows(CelException.class, () -> imported.editor().replace(leaf, overLimit));
+        assertThrows(CelException.class, () -> editor.replace(leaf, overLimit));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, replaceFailure.code());
+    Ast.Editor transformEditor = imported.editor();
     CelException transformFailure =
         assertThrows(
             CelException.class,
-            () -> imported.editor().transform(node -> node.id() == leaf ? overLimit : node));
+            () -> transformEditor.transform(node -> node.id() == leaf ? overLimit : node));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, transformFailure.code());
   }
 

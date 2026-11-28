@@ -85,18 +85,22 @@ public final class AstValidationTest {
     Ast.Node overLimit = ONE;
     for (int i = 0; i < 25; i++) overLimit = Ast.Node.list(overLimit);
     Ast.Node tooDeep = overLimit;
-    assertThrows(CelException.class, () -> relaxed.editor().replace(leaf.id(), tooDeep));
+    long leafId = leaf.id();
+    Ast.Editor replaceEditor = relaxed.editor();
+    assertThrows(CelException.class, () -> replaceEditor.replace(leafId, tooDeep));
+    Ast.Editor transformEditor = relaxed.editor();
     assertThrows(
-        CelException.class,
-        () -> relaxed.editor().transform(n -> n.id() == leaf.id() ? tooDeep : n));
+        CelException.class, () -> transformEditor.transform(n -> n.id() == leafId ? tooDeep : n));
     // Stricter explicit limits are retained by the editor rather than widened to the defaults.
     Ast strict = Ast.of(Ast.Node.list(ONE), 3, 2);
     long strictLeaf = strict.root().children().get(0).id();
     Ast.Node nested = Ast.Node.list(ONE);
-    assertThrows(CelException.class, () -> strict.editor().replace(strictLeaf, nested));
+    Ast.Editor strictReplace = strict.editor();
+    assertThrows(CelException.class, () -> strictReplace.replace(strictLeaf, nested));
+    Ast.Editor strictTransform = strict.editor();
     assertThrows(
         CelException.class,
-        () -> strict.editor().transform(n -> n.id() == strictLeaf ? nested : n));
+        () -> strictTransform.transform(n -> n.id() == strictLeaf ? nested : n));
     assertEquals(
         2L,
         strict

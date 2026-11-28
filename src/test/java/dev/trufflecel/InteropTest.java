@@ -502,6 +502,8 @@ public class InteropTest {
   }
 
   @Test
+  // Embedders still bind legacy java.util.Date values; this test checks that they convert.
+  @SuppressWarnings("JavaUtilDate")
   public void hostContainersConvertNestedLeavesLikeTopLevelBindings() {
     // Leaves nested inside raw host containers must convert exactly like the same value bound at
     // the top level: legacy java.util.Date as a timestamp, primitive arrays as lists, byte[] as

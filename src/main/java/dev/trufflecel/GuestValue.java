@@ -66,9 +66,12 @@ final class GuestValue implements TruffleObject {
       throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "host data nesting limit exceeded");
     if (value == null) return CelNull.INSTANCE;
     if (value instanceof GuestValue g) return g.value;
-    if (env != null && env.isHostObject(value)) {
-      Object hostObject = env.asHostObject(value);
-      if (isHostDataContainer(hostObject)) value = hostObject;
+    if (env != null) {
+      InteropLibrary host = InteropLibrary.getUncached(value);
+      if (host.isHostObject(value)) {
+        Object hostObject = host.asHostObject(value);
+        if (isHostDataContainer(hostObject)) value = hostObject;
+      }
     }
     if (value instanceof AbstractRow row) {
       var result = new LinkedHashMap<String, Object>();
