@@ -14,7 +14,8 @@ public final class DataValues {
     if (value instanceof ExactNumber n) {
       try {
         return n.decimal().longValueExact();
-      } catch (ArithmeticException e) {
+      } catch (ArithmeticException unused) {
+        // CEL errors are stackless values and deliberately keep no host cause.
         throw Values.error(
             CelException.Code.INVALID_ARGUMENT,
             "Exact decimal has no lossless CEL int representation; use an explicit conversion");
@@ -23,7 +24,8 @@ public final class DataValues {
     if (value instanceof DataArray || value == DataNull.INSTANCE) {
       try {
         return GuestValue.unwrap(value, 0);
-      } catch (InteropException e) {
+      } catch (InteropException unused) {
+        // CEL errors are stackless values and deliberately keep no host cause.
         throw Values.error(CelException.Code.INVALID_ARGUMENT, "Unsupported native data value");
       }
     }

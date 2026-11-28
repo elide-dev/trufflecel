@@ -31,7 +31,8 @@ public final class JsonValues {
     if (value instanceof BigInteger integer) {
       try {
         return integer.longValueExact();
-      } catch (ArithmeticException e) {
+      } catch (ArithmeticException unused) {
+        // CEL errors are stackless values and deliberately keep no host cause.
         throw Values.error(
             CelException.Code.INVALID_ARGUMENT, "JSON integer exceeds CEL int range");
       }

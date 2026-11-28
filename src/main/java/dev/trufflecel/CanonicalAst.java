@@ -309,7 +309,8 @@ public final class CanonicalAst {
       var input = CodedInputStream.newInstance(bytes.toByteArray());
       input.setRecursionLimit(512);
       return prototype(schema).newBuilderForType().mergeFrom(input).build();
-    } catch (java.io.IOException e) {
+    } catch (java.io.IOException unused) {
+      // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(CelException.Code.INVALID_ARGUMENT, "Invalid canonical protobuf");
     }
   }

@@ -233,7 +233,7 @@ final class Functions {
                 .decode(ByteBuffer.wrap(b.toByteArray()))
                 .toString();
           } catch (CharacterCodingException e) {
-            throw new IllegalArgumentException("invalid UTF-8");
+            throw new IllegalArgumentException("invalid UTF-8", e);
           }
         }
         if (v instanceof Instant t) return DateTimeFormatter.ISO_INSTANT.format(t);

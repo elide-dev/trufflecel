@@ -14,9 +14,11 @@ final class Re2Regex {
     checkNestingDepth(source);
     try {
       return new Re2(Pattern.compile(source));
-    } catch (PatternSyntaxException failure) {
+    } catch (PatternSyntaxException unused) {
+      // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(CelException.Code.INVALID_ARGUMENT, "invalid regular expression");
-    } catch (StackOverflowError overflow) {
+    } catch (StackOverflowError unused) {
+      // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(
           CelException.Code.RESOURCE_EXHAUSTED, "regex pattern complexity limit exceeded");
     }

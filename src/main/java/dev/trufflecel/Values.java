@@ -380,13 +380,15 @@ final class Values {
       BigDecimal i;
       try {
         i = decimal(index);
-      } catch (NumberFormatException e) {
+      } catch (NumberFormatException unused) {
+        // CEL errors are stackless values and deliberately keep no host cause.
         throw error(CelException.Code.INDEX, "invalid list index");
       }
       int n;
       try {
         n = i.intValueExact();
-      } catch (ArithmeticException e) {
+      } catch (ArithmeticException unused) {
+        // CEL errors are stackless values and deliberately keep no host cause.
         throw error(CelException.Code.INDEX, "invalid list index");
       }
       if (n < 0 || n >= l.size()) throw error(CelException.Code.INDEX, "index out of bounds: " + n);

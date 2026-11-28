@@ -959,7 +959,8 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     } catch (CelException e) {
       // Nested well-known constructors and range checks already carry their category.
       throw e;
-    } catch (ArithmeticException e) {
+    } catch (ArithmeticException unused) {
+      // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(CelException.Code.OVERFLOW, "Protobuf field overflow");
     } catch (IllegalArgumentException | IllegalStateException | ClassCastException e) {
       throw Values.error(
@@ -1119,7 +1120,8 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
       // Bytes already owns its immutable input. Both normalization and the native codec
       // only read it, and the decoded row owns its strings, bytes and unknown fields.
       return new Value(this, plan.decode(wire(bytes.arrayForRead(), true, 0)));
-    } catch (ContractViolation e) {
+    } catch (ContractViolation unused) {
+      // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(CelException.Code.INVALID_ARGUMENT, "Invalid protobuf bytes");
     }
   }

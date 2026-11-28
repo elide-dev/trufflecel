@@ -1392,7 +1392,8 @@ class ExprNode extends CelNode {
         constructed = adapter.decode(any.bytes());
       }
       return constructed;
-    } catch (ArithmeticException | java.time.DateTimeException e) {
+    } catch (ArithmeticException | java.time.DateTimeException unused) {
+      // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(CelException.Code.OVERFLOW, "protobuf value out of range");
     }
   }

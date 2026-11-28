@@ -44,7 +44,8 @@ final class EncoderFunctions {
                   }
                 });
         return yamlOutput.toString();
-      } catch (org.snakeyaml.engine.v2.exceptions.YamlEngineException e) {
+      } catch (org.snakeyaml.engine.v2.exceptions.YamlEngineException unused) {
+        // CEL errors are stackless values and deliberately keep no host cause.
         throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "encoder limit exceeded");
       }
     }

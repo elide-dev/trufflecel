@@ -423,12 +423,14 @@ final class ExtensionFunctions {
     } catch (CelException e) {
       if (e.code() == CelException.Code.TYPE) throw Values.overload(name);
       throw e;
-    } catch (ArithmeticException e) {
+    } catch (ArithmeticException unused) {
+      // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(CelException.Code.OVERFLOW, "numeric overflow");
     } catch (IllegalArgumentException
         | IndexOutOfBoundsException
         | ClassCastException
-        | org.snakeyaml.engine.v2.exceptions.YamlEngineException e) {
+        | org.snakeyaml.engine.v2.exceptions.YamlEngineException unused) {
+      // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(CelException.Code.INVALID_ARGUMENT, "invalid extension argument: " + name);
     }
   }

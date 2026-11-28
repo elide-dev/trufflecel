@@ -56,7 +56,8 @@ final class Regex {
   static Compiled compile(String pattern, int limit) {
     try {
       return bounded(Re2Regex.compile(pattern), limit);
-    } catch (LinkageError missing) {
+    } catch (LinkageError unused) {
+      // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(
           CelException.Code.INVALID_ARGUMENT,
           "RE2/J backend is unavailable; add com.google.re2j:re2j:1.9 or select truffleRegexOnly");

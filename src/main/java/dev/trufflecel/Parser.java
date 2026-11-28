@@ -502,7 +502,8 @@ final class Parser {
       if (hex) s = s.substring(2);
       if (unsigned) return constant(new UInt(Long.parseUnsignedLong(s, base)), t.offset);
       return constant(Long.parseLong((negative ? "-" : "") + s, base), t.offset);
-    } catch (NumberFormatException e) {
+    } catch (NumberFormatException unused) {
+      // CEL errors are stackless values and deliberately keep no host cause.
       throw new CelException(
           CelException.Code.SYNTAX, "invalid or out-of-range number: " + t.text, t.offset);
     }
