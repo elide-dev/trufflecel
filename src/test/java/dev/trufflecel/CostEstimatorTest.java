@@ -245,4 +245,43 @@ public class CostEstimatorTest {
           result.actualCost() <= nonText.maximum().getAsLong());
     }
   }
+
+  @Test
+  public void transformMapEntryBoundsCoverPerEntryCharges() {
+    // The runtime charges one tick per entry merged by transformMapEntry, so a step that returns
+    // several entries must raise the static maximum, and an entries expression without a static
+    // size must leave it absent rather than certify an undercount.
+    var env =
+        Cel.newBuilder()
+            .variable("xs", CelType.list(CelType.INT))
+            .variable("e", CelType.map(CelType.INT, CelType.INT))
+            .build();
+    var bindings =
+        Map.<String, Object>of("xs", List.of(1L, 2L, 3L, 4L), "e", Map.of(10L, 1L, 20L, 2L));
+    for (String source :
+        List.of(
+            "xs.transformMapEntry(i, v, {v: i})",
+            "xs.transformMapEntry(i, v, {v: i, v + 100: i, v + 200: i})",
+            "xs.transformMapEntry(i, v, v > 2, {v: i, v + 100: i})")) {
+      var estimate = CostEstimator.estimate(env, source, Map.of("xs", 4L));
+      var result =
+          env.compile(source).evaluateWithDetails(bindings, EvaluationOptions.newBuilder().build());
+      assertTrue(source + ": " + estimate, estimate.maximum().isPresent());
+      assertTrue(
+          source + ": actual=" + result.actualCost() + ", estimate=" + estimate,
+          result.actualCost() <= estimate.maximum().getAsLong());
+    }
+    // A host-bound entries map is bounded only by an explicit caller size guarantee.
+    String source = "xs.transformMapEntry(i, v, e)";
+    var unbounded = CostEstimator.estimate(env, source, Map.of("xs", 1L));
+    assertFalse(unbounded.toString(), unbounded.maximum().isPresent());
+    var bounded = CostEstimator.estimate(env, source, Map.of("xs", 1L, "e", 2L));
+    var single = Map.<String, Object>of("xs", List.of(1L), "e", Map.of(10L, 1L, 20L, 2L));
+    var result =
+        env.compile(source).evaluateWithDetails(single, EvaluationOptions.newBuilder().build());
+    assertTrue(bounded.toString(), bounded.maximum().isPresent());
+    assertTrue(
+        "actual=" + result.actualCost() + ", estimate=" + bounded,
+        result.actualCost() <= bounded.maximum().getAsLong());
+  }
 }
