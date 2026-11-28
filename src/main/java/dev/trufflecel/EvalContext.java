@@ -22,6 +22,8 @@ sealed class EvalContext {
     ExprNode.BlockScope block;
 
     /** Remove the pair pushed by {@code node}, and anything above it, if it is on the stack. */
+    // Scope ownership is AST node identity; equals would be a virtual call in compiled code.
+    @SuppressWarnings("ReferenceEquality")
     private void truncateTo(WriteNode node) {
       if (owners == null) return;
       for (int pair = (scopeSize >> 1) - 1; pair >= 0; pair--) {

@@ -131,8 +131,8 @@ public class RuntimeTest {
                   com.oracle.truffle.api.Truffle.getRuntime()
                       .iterateFrames(frame -> {
                         var target = frame.getCallTarget();
-                        if (target == programs[0].callTarget()
-                            || target == programs[1].callTarget()) frames.add(target);
+                        if (target.equals(programs[0].callTarget())
+                            || target.equals(programs[1].callTarget())) frames.add(target);
                         return null;
                       });
                   assertEquals(List.of(programs[0].callTarget(), programs[1].callTarget()), frames);
@@ -159,8 +159,8 @@ public class RuntimeTest {
       assertNull(
           com.oracle.truffle.api.Truffle.getRuntime()
               .iterateFrames(frame ->
-                  frame.getCallTarget() == programs[0].callTarget()
-                          || frame.getCallTarget() == programs[1].callTarget()
+                  frame.getCallTarget().equals(programs[0].callTarget())
+                          || frame.getCallTarget().equals(programs[1].callTarget())
                       ? frame
                       : null));
     }

@@ -191,7 +191,7 @@ final class Regex {
       return handle != null && handle.isCurrent(current.token);
     }
 
-    private record Entry(Object token, TruffleWeakReference<Handle> handle) {}
+    private record Entry(Token token, TruffleWeakReference<Handle> handle) {}
   }
 
   // The initial subset excludes all escapes and special groups. In particular, Unicode properties
@@ -204,19 +204,22 @@ final class Regex {
     return true;
   }
 
+  /** Identifies one CEL context scope's regex cache; compared by identity only. */
+  static final class Token {}
+
   /** Owned strongly by Scope; reusable programs hold only a TruffleWeakReference to this handle. */
   static final class Handle {
-    private final Object token;
+    private final Token token;
     private final TruffleContext owner;
     private final Object regex;
 
-    private Handle(Object token, TruffleContext owner, Object regex) {
+    private Handle(Token token, TruffleContext owner, Object regex) {
       this.token = token;
       this.owner = owner;
       this.regex = regex;
     }
 
-    boolean isCurrent(Object expectedToken) {
+    boolean isCurrent(Token expectedToken) {
       return token == expectedToken && owner.isEntered();
     }
 
@@ -233,7 +236,7 @@ final class Regex {
 
   @TruffleBoundary
   static Handle accelerate(
-      TruffleLanguage.Env env, Object token, String pattern, int parserLimit, boolean strict) {
+      TruffleLanguage.Env env, Token token, String pattern, int parserLimit, boolean strict) {
     Source source =
         Source.newBuilder("regex", "/" + pattern + "/", "CEL regular expression")
             .internal(true)

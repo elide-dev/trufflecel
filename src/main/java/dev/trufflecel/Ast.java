@@ -368,7 +368,11 @@ public final class Ast {
     for (Node child : node.children) {
       Node replacement = rewrite(child, transform);
       children.add(replacement);
-      changed |= replacement != child;
+      // Identity, not record equality: an untouched subtree is returned as the same instance, and
+      // deep structural comparison would cost a full traversal per level.
+      @SuppressWarnings("ReferenceEquality")
+      boolean replaced = replacement != child;
+      changed |= replaced;
     }
     return Objects.requireNonNull(transform.apply(changed ? node.withChildren(children) : node));
   }

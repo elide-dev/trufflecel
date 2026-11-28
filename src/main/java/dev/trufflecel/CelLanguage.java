@@ -130,7 +130,7 @@ public final class CelLanguage extends TruffleLanguage<CelLanguage.Scope> {
   @ExportLibrary(InteropLibrary.class)
   static final class Scope implements TruffleObject {
     final Map<String, Object> values = new LinkedHashMap<>();
-    final Object regexToken = new Object();
+    final Regex.Token regexToken = new Regex.Token();
     private final Env env;
 
     private record RegexKey(String pattern, int limit, boolean strict) {}

@@ -16,7 +16,7 @@ public final class JsonValues {
   private static Object from(Object value, int depth, int[] remaining) {
     if (depth > 100 || --remaining[0] < 0)
       throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "JSON input limit exceeded");
-    if (value == JSONObject.NULL || value == null) return CelNull.INSTANCE;
+    if (value == null || JSONObject.NULL.equals(value)) return CelNull.INSTANCE;
     if (value instanceof JSONObject object) {
       var result = new LinkedHashMap<String, Object>();
       for (String key : object.keySet())

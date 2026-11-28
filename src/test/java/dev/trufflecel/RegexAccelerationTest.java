@@ -81,7 +81,7 @@ public class RegexAccelerationTest {
         ownerScope = CelLanguage.currentScope();
         Regex.Handle handle = ownerScope.regex(EMAIL);
         assertSame(handle, ownerScope.regex(EMAIL));
-        assertFalse(handle.isCurrent(new Object()));
+        assertFalse(handle.isCurrent(new Regex.Token()));
         try (var other = context()) {
           other.enter();
           try {

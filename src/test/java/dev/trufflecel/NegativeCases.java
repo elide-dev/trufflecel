@@ -37,7 +37,12 @@ public final class NegativeCases {
   }
 
   /** Marker for a successful evaluation whose value is not part of the assertion. */
-  public static final Object ANY = new Object();
+  /** Matches any successful value; a dedicated type keeps the comparison identity-only. */
+  public enum Wildcard {
+    ANY
+  }
+
+  public static final Wildcard ANY = Wildcard.ANY;
 
   /**
    * The outcome of one path. A null phase means the expression evaluates to {@code value}; a null

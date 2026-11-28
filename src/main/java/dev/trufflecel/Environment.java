@@ -230,6 +230,7 @@ public final class Environment {
     if (source.isEmpty()) assignMissingIds(node, nextId);
     Ast.Node validationTree = validators.isEmpty() ? null : Ast.snapshot(node);
     Map<String, CelType> declarations = variables;
+    boolean inferred = false;
     if (inferVariables) {
       var free = new TreeSet<String>();
       node.free(Set.of(), free);
@@ -239,6 +240,7 @@ public final class Environment {
             && resolve(name, objectTypes.keySet()) == null
             && builtinType(name) == null
             && resolve(name, declarations.keySet()) == null) {
+          inferred = true;
           if (declarations.isEmpty()) declarations = Map.of(name, CelType.DYN);
           else {
             if (!mutable) {
@@ -289,7 +291,7 @@ public final class Environment {
     }
     return new PreparedProgram(
         source,
-        declarations == variables ? variableNames : declarations.keySet(),
+        inferred ? declarations.keySet() : variableNames,
         checker.bindingLayout(),
         result,
         node,
