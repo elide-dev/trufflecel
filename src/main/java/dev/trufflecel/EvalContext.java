@@ -1,29 +1,33 @@
 package dev.trufflecel;
 
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 sealed class EvalContext {
   final Environment environment;
   // Ordinary roots borrow their already allocated call arguments; scoped entries can hold a map.
   private final Object activation;
   private long remaining;
-  private EvaluationState evaluation;
+  private @Nullable EvaluationState evaluation;
 
   /** Only escaping or observable evaluation paths need lexical scopes and a budget owner. */
   static final class Scoped extends EvalContext {
-    private final String singleName;
-    private Object[] scopes;
+    private final @Nullable String singleName;
+    // Name/value pairs; allocated with owners on the first push. Slots below scopeSize hold the
+    // pushed, non-null pairs, and popped slots are cleared to null.
+    private @Nullable Object @Nullable [] scopes;
     private int scopeSize;
-    private final EvalContext budgetParent;
+    private final @Nullable EvalContext budgetParent;
 
     /** The binding that pushed each scope pair, parallel to {@code scopes}; null if unowned. */
-    private WriteNode[] owners;
+    private @Nullable WriteNode @Nullable [] owners;
 
-    ExprNode.BlockScope block;
+    ExprNode.@Nullable BlockScope block;
 
     /** Remove the pair pushed by {@code node}, and anything above it, if it is on the stack. */
     // Scope ownership is AST node identity; equals would be a virtual call in compiled code.
-    @SuppressWarnings("ReferenceEquality")
+    // NullAway: scopes is allocated whenever owners is.
+    @SuppressWarnings({"ReferenceEquality", "NullAway"})
     private void truncateTo(WriteNode node) {
       if (owners == null) return;
       for (int pair = (scopeSize >> 1) - 1; pair >= 0; pair--) {
@@ -41,7 +45,7 @@ sealed class EvalContext {
       this(environment, null, activation);
     }
 
-    Scoped(Environment environment, String name, Object value) {
+    Scoped(Environment environment, @Nullable String name, Object value) {
       super(environment, value);
       singleName = name;
       budgetParent = null;
@@ -67,7 +71,7 @@ sealed class EvalContext {
     return new Scoped(this);
   }
 
-  final ExprNode.BlockScope block() {
+  final ExprNode.@Nullable BlockScope block() {
     return ((Scoped) this).block;
   }
 
@@ -94,6 +98,7 @@ sealed class EvalContext {
     return (Map<String, Object>) activation;
   }
 
+  @SuppressWarnings("NullAway") // Scope slots below scopeSize hold non-null name/value pairs.
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   Map<String, Object> visibleBindings() {
     var visible = new LinkedHashMap<String, Object>();
@@ -160,11 +165,11 @@ sealed class EvalContext {
     return FunctionOverloads.invoke(implementation, arguments);
   }
 
-  Attribute attribute() {
+  @Nullable Attribute attribute() {
     return evaluation == null || evaluation.partial == null ? null : evaluation.partial.attribute;
   }
 
-  void attribute(Attribute attribute) {
+  void attribute(@Nullable Attribute attribute) {
     if (evaluation != null && evaluation.partial != null) evaluation.partial.attribute = attribute;
   }
 
@@ -174,20 +179,20 @@ sealed class EvalContext {
         : evaluation.partial.consume(value);
   }
 
-  Object attributeRead(Attribute path, boolean presence) {
+  Object attributeRead(@Nullable Attribute path, boolean presence) {
     return evaluation == null || evaluation.partial == null
         ? PartialState.NONE
         : evaluation.partial.override(path, presence);
   }
 
   /** Carries or rethrows a failed attribute read; see {@link PartialState#missing}. */
-  Object missing(Attribute path, CelException error, boolean presence) {
+  Object missing(@Nullable Attribute path, CelException error, boolean presence) {
     if (evaluation == null || evaluation.partial == null) throw error;
     return evaluation.partial.missing(path, error, presence);
   }
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-  static Attribute qualify(Attribute parent, Object qualifier) {
+  static @Nullable Attribute qualify(@Nullable Attribute parent, @Nullable Object qualifier) {
     if (parent == null) return null;
     if (qualifier instanceof Integer number) qualifier = number.longValue();
     if (qualifier instanceof Double number) {
@@ -201,7 +206,7 @@ sealed class EvalContext {
     return parent.qualify(qualifier);
   }
 
-  Object iterationValue(Object value, Attribute path) {
+  Object iterationValue(Object value, @Nullable Attribute path) {
     Object override = attributeRead(path, false);
     return override == PartialState.NONE ? value : override;
   }
@@ -220,12 +225,13 @@ sealed class EvalContext {
     return value;
   }
 
-  void trace(ExprNode node, Object value, CelException error) {
+  void trace(ExprNode node, @Nullable Object value, @Nullable CelException error) {
     if (evaluation != null && evaluation.trace != null) reportTrace(node, value, error);
   }
 
+  @SuppressWarnings("NullAway") // Only called by trace, once it has checked evaluation.trace.
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-  private void reportTrace(ExprNode node, Object value, CelException error) {
+  private void reportTrace(ExprNode node, @Nullable Object value, @Nullable CelException error) {
     evaluation.trace.onEvent(
         new TraceEvent(
             node.canonicalId,
@@ -270,11 +276,15 @@ sealed class EvalContext {
     return name.substring(1);
   }
 
+  @SuppressWarnings("NullAway") // Resolved local slots index pushed, non-null scope values.
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   Object getLocal(int slot) {
     return readStored(((Scoped) this).scopes[slot * 2 + 1]);
   }
 
+  // path is non-null exactly when evaluation.partial is, so the unknown check cannot dereference
+  // a null evaluation; NullAway cannot correlate the two.
+  @SuppressWarnings("NullAway")
   private Object rootBinding(String name, boolean walk) {
     Attribute path = evaluation == null || evaluation.partial == null ? null : Attribute.of(name);
     Object override = attributeRead(path, false);
@@ -300,7 +310,7 @@ sealed class EvalContext {
   }
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-  private Object resolveRoot(Object activation, String name) {
+  private @Nullable Object resolveRoot(Object activation, String name) {
     String prefix = environment.container;
     while (!prefix.isEmpty()) {
       Object value = lookup(activation, prefix + "." + name);
@@ -329,7 +339,7 @@ sealed class EvalContext {
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   @SuppressWarnings("unchecked")
-  private static Object lookup(Object activation, String name) {
+  private static @Nullable Object lookup(Object activation, String name) {
     return activation instanceof BorrowedBindings borrowed
         ? borrowed.get(name)
         : ((Map<String, Object>) activation).get(name);
@@ -340,7 +350,8 @@ sealed class EvalContext {
     push(null, name, value);
   }
 
-  private void push(WriteNode owner, String name, Object value) {
+  @SuppressWarnings("NullAway") // scopes and owners are allocated and grown together.
+  private void push(@Nullable WriteNode owner, String name, Object value) {
     Scoped scoped = (Scoped) this;
     if (scoped.scopes == null) {
       scoped.scopes = new Object[8];
@@ -372,6 +383,7 @@ sealed class EvalContext {
     ((Scoped) this).truncateTo(node);
   }
 
+  @SuppressWarnings("NullAway") // pop always follows a push, which allocated both arrays.
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   void pop() {
     Scoped scoped = (Scoped) this;

@@ -151,7 +151,7 @@ public final class CostEstimator {
           long range = cost(node.children[0]);
           long size = size(node.children[0]);
           long initial = cost(node.children[1]);
-          String[] names = (String[]) node.value;
+          String[] names = node.names();
           long condition = scopedCost(node.children[2], names);
           long step = scopedCost(node.children[3], names);
           // Non-OwnedList ranges charge a snapshot copy before the first iteration tick.
@@ -189,13 +189,14 @@ public final class CostEstimator {
     }
 
     private static boolean maybeText(ExprNode operand) {
-      CelType type = operand.checkedType.unwrapped();
+      // The checker assigns every operand a type before costs are estimated.
+      CelType type = Objects.requireNonNull(operand.checkedType).unwrapped();
       return type.isDyn() || type.equals(CelType.STRING) || type.equals(CelType.BYTES);
     }
 
     private long macro(ExprNode node) {
       if (node.name.equals("has")) return children(node, 1);
-      String[] names = (String[]) node.value;
+      String[] names = node.names();
       long range = cost(node.children[0]);
       if (node.name.equals("bind"))
         return plus(1, plus(range, scopedCost(node.children[1], names)));

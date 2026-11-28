@@ -9,6 +9,7 @@ import com.oracle.truffle.api.library.*;
 import java.util.*;
 import org.graalvm.polyglot.Context;
 import org.graalvm.options.*;
+import org.jspecify.annotations.Nullable;
 
 /** Polyglot registration; the direct Java API does not require a Polyglot Context. */
 @TruffleLanguage.Registration(
@@ -74,7 +75,7 @@ public final class CelLanguage extends TruffleLanguage<CelLanguage.Scope> {
   // is the supported probe for whether host code has entered one.
   @SuppressWarnings("TruffleHostInterop")
   @CompilerDirectives.TruffleBoundary
-  static Scope currentScope() {
+  static @Nullable Scope currentScope() {
     try {
       // ContextReference.get is undefined without an entered context, including with assertions.
       Context.getCurrent();
@@ -142,19 +143,19 @@ public final class CelLanguage extends TruffleLanguage<CelLanguage.Scope> {
 
     private record RegexKey(String pattern, int limit, boolean strict) {}
 
-    private final LinkedHashMap<RegexKey, Object> regexes = new LinkedHashMap<>();
+    private final LinkedHashMap<RegexKey, @Nullable Object> regexes = new LinkedHashMap<>();
 
     Scope(Env env) {
       this.env = env;
     }
 
     @CompilerDirectives.TruffleBoundary
-    synchronized Regex.Handle regex(String pattern) {
+    synchronized Regex.@Nullable Handle regex(String pattern) {
       return regex(pattern, 100000, false);
     }
 
     @CompilerDirectives.TruffleBoundary
-    synchronized Regex.Handle regex(String pattern, int limit, boolean strict) {
+    synchronized Regex.@Nullable Handle regex(String pattern, int limit, boolean strict) {
       var key = new RegexKey(pattern, limit, strict);
       Object result = regexes.get(key);
       if (result == null && !regexes.containsKey(key)) {

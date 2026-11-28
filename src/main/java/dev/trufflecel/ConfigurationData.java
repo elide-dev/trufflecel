@@ -73,8 +73,8 @@ final class ConfigurationData {
     return object(policyValue(data, syntax, yaml, offsets, false));
   }
 
-  private static Object policyValue(
-      Object value, Node node, String yaml, int[] offsets, boolean expression) {
+  private static @Nullable Object policyValue(
+      @Nullable Object value, Node node, String yaml, int[] offsets, boolean expression) {
     if (node instanceof ScalarNode scalar && expression) {
       String text = string(value);
       int start = offsets[node.getStartMark().orElseThrow().getIndex()];
@@ -178,7 +178,8 @@ final class ConfigurationData {
     return new EvalContext(ENVIRONMENT, Map.of());
   }
 
-  static Map<String, Object> object(Object value) {
+  // Configuration values are null for empty YAML values and absent keys; validation rejects them.
+  static Map<String, Object> object(@Nullable Object value) {
     if (!(value instanceof Map<?, ?> map))
       throw new IllegalArgumentException("expected a configuration mapping");
     var result = new LinkedHashMap<String, Object>();
@@ -186,7 +187,7 @@ final class ConfigurationData {
     return result;
   }
 
-  static List<?> list(Object value) {
+  static List<?> list(@Nullable Object value) {
     if (!(value instanceof List<?> list))
       throw new IllegalArgumentException("expected a configuration list");
     return list;
@@ -196,19 +197,19 @@ final class ConfigurationData {
     return map.containsKey(key) ? list(map.get(key)) : List.of();
   }
 
-  static String string(Object value) {
+  static String string(@Nullable Object value) {
     if (!(value instanceof String text))
       throw new IllegalArgumentException("expected a configuration string");
     return text;
   }
 
-  static boolean bool(Object value) {
+  static boolean bool(@Nullable Object value) {
     if (!(value instanceof Boolean flag))
       throw new IllegalArgumentException("expected a configuration boolean");
     return flag;
   }
 
-  static int integer(Object value) {
+  static int integer(@Nullable Object value) {
     if (!(value instanceof Long number) || number < 0 || number > Integer.MAX_VALUE)
       throw new IllegalArgumentException("expected a nonnegative configuration integer");
     return number.intValue();

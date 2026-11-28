@@ -8,6 +8,7 @@ import java.util.*;
 import org.snakeyaml.engine.v2.api.*;
 import org.snakeyaml.engine.v2.api.lowlevel.Parse;
 import org.snakeyaml.engine.v2.events.Event;
+import org.jspecify.annotations.Nullable;
 
 /** Bounded data-only encoders; never constructs Java beans or resolves application classes. */
 final class EncoderFunctions {
@@ -150,7 +151,7 @@ final class EncoderFunctions {
     };
   }
 
-  private static Object yamlValue(Object value, EvalContext ctx, int depth) {
+  private static Object yamlValue(@Nullable Object value, EvalContext ctx, int depth) {
     depth(depth, ctx);
     if (value == null) return CelNull.INSTANCE;
     if (value instanceof Number n) return number(n.toString());

@@ -2,13 +2,14 @@ package dev.trufflecel;
 
 import java.util.*;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 /** Optional observable execution state; ordinary calls allocate none of this state. */
 final class EvaluationState {
   final long budget;
-  final EvaluationOptions.Control control;
-  final TraceListener trace;
-  final PartialState partial;
+  final EvaluationOptions.@Nullable Control control;
+  final @Nullable TraceListener trace;
+  final @Nullable PartialState partial;
   final Map<String, Function<List<Object>, Object>> functions;
 
   // Built by Program before the call target runs: an unknown late-bound id is an embedder option

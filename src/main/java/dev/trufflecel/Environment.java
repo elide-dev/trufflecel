@@ -2,6 +2,7 @@ package dev.trufflecel;
 
 import java.util.*;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 /** Immutable compiler configuration; contains no per-evaluation mutable state. */
 public final class Environment {
@@ -42,8 +43,12 @@ public final class Environment {
 
   /** A named signature; receiver signatures include the receiver as argument zero. */
   public record FunctionOverload(
-      String id, Boolean receiver, FunctionBinding binding, boolean nonStrict, boolean lateBound) {
-    public FunctionOverload(String id, Boolean receiver, FunctionBinding binding) {
+      String id,
+      @Nullable Boolean receiver,
+      FunctionBinding binding,
+      boolean nonStrict,
+      boolean lateBound) {
+    public FunctionOverload(String id, @Nullable Boolean receiver, FunctionBinding binding) {
       this(id, receiver, binding, false, false);
     }
 
@@ -61,7 +66,7 @@ public final class Environment {
 
   final LibraryPolicy libraryPolicy;
   final Map<String, String> aliases;
-  final CelType expectedResultType;
+  final @Nullable CelType expectedResultType;
   final int maxAstNodes, maxRegexProgramSize, regexParserTreeLimit;
   final String container;
   final boolean inferVariables, macros, regexInstructionLimitExplicit;
@@ -177,12 +182,12 @@ public final class Environment {
 
   /** Reject trees deeper than the configured limit before any recursive traversal. */
   long checkDepth(ExprNode node) {
-    return checkDepth(node, null);
+    return checkDepth(node, "");
   }
 
   long checkDepth(ExprNode node, String source) {
     record Pending(ExprNode node, int depth) {}
-    boolean parsed = source != null && !source.isEmpty();
+    boolean parsed = !source.isEmpty();
     int[] lines = parsed ? lineOffsets(source) : null;
     var pending = new ArrayDeque<Pending>();
     pending.push(new Pending(node, 1));
@@ -211,7 +216,7 @@ public final class Environment {
     return nextId;
   }
 
-  private static int[] lineOffsets(String source) {
+  private static int @Nullable [] lineOffsets(String source) {
     int count = 1;
     for (int i = source.indexOf('\n'); i >= 0; i = source.indexOf('\n', i + 1)) count++;
     if (count == 1) return null;
@@ -267,7 +272,7 @@ public final class Environment {
             ? null
             : new Validator.Context(source, validationTree, result, checkedTypes(node));
     FieldPlan.prepare(node, this);
-    List<CelException.Issue> findings = context == null ? null : new ArrayList<>();
+    List<CelException.Issue> findings = new ArrayList<>();
     try {
       node = Optimizer.optimize(node, this, source);
       // Folded values can reveal type mismatches hidden behind dyn.
@@ -313,7 +318,7 @@ public final class Environment {
     return result;
   }
 
-  String resolve(String name, Set<String> names) {
+  @Nullable String resolve(String name, Set<String> names) {
     if (names.isEmpty()) return null;
     if (name.startsWith(".")) return names.contains(name.substring(1)) ? name.substring(1) : null;
     String expanded = expandAlias(name);
@@ -336,7 +341,7 @@ public final class Environment {
     return target == null ? name : target + (dot < 0 ? "" : name.substring(dot));
   }
 
-  static CelType builtinType(String name) {
+  static @Nullable CelType builtinType(String name) {
     return switch (name) {
       case "bool" -> CelType.BOOL;
       case "int" -> CelType.INT;
@@ -370,9 +375,9 @@ public final class Environment {
     private final Set<String> overloadIds = new HashSet<>();
     private String container = "";
     private Map<String, Integer> libraries = LibraryPolicy.LATEST;
-    private Set<String> allowedFunctions;
+    private @Nullable Set<String> allowedFunctions;
     private final Map<String, String> aliases = new LinkedHashMap<>();
-    private CelType expectedResultType;
+    private @Nullable CelType expectedResultType;
     private int maxAstNodes = 100_000, maxRegexProgramSize = 10_000, regexParserTreeLimit;
     private boolean regexInstructionLimitExplicit;
     private boolean inferVariables, macros = true;
@@ -514,7 +519,7 @@ public final class Environment {
     private Builder addFunction(
         String name,
         String id,
-        Boolean receiver,
+        @Nullable Boolean receiver,
         List<CelType> arguments,
         CelType result,
         Function<List<Object>, Object> implementation) {
@@ -524,7 +529,7 @@ public final class Environment {
     private Builder addFunction(
         String name,
         String id,
-        Boolean receiver,
+        @Nullable Boolean receiver,
         List<CelType> arguments,
         CelType result,
         Function<List<Object>, Object> implementation,

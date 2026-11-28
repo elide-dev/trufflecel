@@ -1,7 +1,6 @@
 package dev.trufflecel;
 
 import java.util.NoSuchElementException;
-import org.jspecify.annotations.NullMarked;
 
 /**
  * Stackless forms of the JDK exceptions that guest-reachable helpers throw for invalid input.
@@ -14,7 +13,6 @@ import org.jspecify.annotations.NullMarked;
  * invalid input is an ordinary guest outcome, and {@code Throwable.fillInStackTrace} is on Native
  * Image's runtime-compilation blocklist.
  */
-@NullMarked
 final class Stackless {
   private Stackless() {}
 

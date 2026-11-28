@@ -6,7 +6,7 @@ import java.util.*;
 import org.jspecify.annotations.Nullable;
 
 final class Parser {
-  private record Token(String kind, String text, Object value, int offset) {}
+  private record Token(String kind, String text, @Nullable Object value, int offset) {}
 
   static final Set<String> RESERVED =
       Set.of(
@@ -34,7 +34,7 @@ final class Parser {
   private final int @Nullable [] offsets;
   private int cursor, depth, consumedEnd;
   private Token token;
-  private List<CelException.Issue> issues;
+  private @Nullable List<CelException.Issue> issues;
 
   Parser(String source, Environment env) {
     this(source, env, null);
@@ -105,7 +105,7 @@ final class Parser {
   }
 
   private ExprNode node(
-      ExprNode.Kind kind, String name, Object value, int offset, ExprNode... children) {
+      ExprNode.Kind kind, String name, @Nullable Object value, int offset, ExprNode... children) {
     return created(new ExprNode(kind, name, value, offset, children));
   }
 
@@ -189,7 +189,8 @@ final class Parser {
       case "NUMBER":
         return number(t, false);
       case "VALUE":
-        return constant(t.value, t.offset);
+        // The lexer always attaches the decoded literal to a VALUE token.
+        return constant(Objects.requireNonNull(t.value), t.offset);
       case "IDENT", ".":
         {
           String name = t.kind.equals(".") ? "." + identifier(false) : t.text;
@@ -411,8 +412,8 @@ final class Parser {
 
   private long macroNames;
 
-  private ExprNode customMacro(
-      String name, boolean receiver, String prefix, int offset, List<ExprNode> args) {
+  private @Nullable ExprNode customMacro(
+      String name, boolean receiver, @Nullable String prefix, int offset, List<ExprNode> args) {
     Macro selected = null;
     int selectedRank = -1;
     boolean globalNamespace = false;

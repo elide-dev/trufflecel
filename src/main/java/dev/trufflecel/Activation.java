@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Reusable input bindings. Host collections and bytes are snapshotted at preparation time, not on
@@ -10,9 +11,9 @@ import java.util.*;
  */
 public final class Activation {
   final Object binding;
-  final Object value;
+  final @Nullable Object value;
 
-  private Activation(Object binding, Object value) {
+  private Activation(Object binding, @Nullable Object value) {
     this.binding = binding;
     this.value = value;
   }

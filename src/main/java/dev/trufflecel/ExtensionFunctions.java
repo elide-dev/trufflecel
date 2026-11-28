@@ -4,6 +4,7 @@ import java.math.*;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /** CEL extension overloads; no class discovery or host method access. */
 final class ExtensionFunctions {
@@ -86,7 +87,7 @@ final class ExtensionFunctions {
     return NAMES.contains(name);
   }
 
-  static boolean namespaced(String prefix, String name) {
+  static boolean namespaced(@Nullable String prefix, String name) {
     return NAMES.contains(prefix + "." + name);
   }
 
@@ -107,7 +108,7 @@ final class ExtensionFunctions {
     return true;
   }
 
-  static CelType check(String name, List<CelType> t, boolean strict, int offset) {
+  static @Nullable CelType check(String name, List<CelType> t, boolean strict, int offset) {
     if (!supports(name)) return null;
     CelType a = t.isEmpty() ? CelType.DYN : t.get(0), result = CelType.DYN;
     CelType list = CelType.list(CelType.DYN),
@@ -714,7 +715,7 @@ final class ExtensionFunctions {
     if (v instanceof Double d) return Functions.doubleString(d);
     if (v instanceof Bytes b) {
       ctx.charge(b.size());
-      return (String) Functions.apply("string", new Object[] {b}, (Environment) null);
+      return (String) Functions.apply("string", new Object[] {b}, ctx.environment);
     }
     if (v instanceof CelType t) return t.name();
     if (v instanceof Instant t) return t.toString();

@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
+import org.jspecify.annotations.Nullable;
 
 /** Attribute metadata is per evaluation and never stored in program or caller values. */
 final class PartialState {
@@ -30,14 +31,14 @@ final class PartialState {
   }
 
   private final PartialActivation activation;
-  Attribute attribute;
+  @Nullable Attribute attribute;
 
   PartialState(PartialActivation activation) {
     this.activation = activation;
   }
 
   @TruffleBoundary
-  Object override(Attribute path, boolean presence) {
+  Object override(@Nullable Attribute path, boolean presence) {
     attribute = path;
     if (path == null) return NONE;
     Attribute parent = null;
@@ -48,7 +49,7 @@ final class PartialState {
     // selector read it once, preserving optional access, presence and adapter callback semantics.
     if (parent != null)
       return parent.qualifiers().size() == path.qualifiers().size()
-          ? presence ? true : activation.resolutions.get(parent)
+          ? presence ? true : Values.present(activation.resolutions, parent)
           : NONE;
     Unknown unknown = null;
     for (AttributePattern pattern : activation.patterns)
@@ -72,7 +73,7 @@ final class PartialState {
    * supplied) an ancestor of the path, the original failure is thrown.
    */
   @TruffleBoundary(transferToInterpreterOnException = false)
-  Object missing(Attribute path, CelException error, boolean presence) {
+  Object missing(@Nullable Attribute path, CelException error, boolean presence) {
     if (path != null && !resolved(path))
       for (AttributePattern pattern : activation.patterns)
         if (pattern.intersects(path))

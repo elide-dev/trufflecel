@@ -4,16 +4,17 @@ import java.math.*;
 import java.util.*;
 import org.graalvm.shadowed.org.json.JSONArray;
 import org.graalvm.shadowed.org.json.JSONObject;
+import org.jspecify.annotations.Nullable;
 
 /** Bounded, immutable CEL snapshots of Oracle's Truffle JSON objects. */
 public final class JsonValues {
   private JsonValues() {}
 
-  public static Object from(Object json) {
+  public static Object from(@Nullable Object json) {
     return from(json, 0, new int[] {1_000_000});
   }
 
-  private static Object from(Object value, int depth, int[] remaining) {
+  private static Object from(@Nullable Object value, int depth, int[] remaining) {
     if (depth > 100 || --remaining[0] < 0)
       throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "JSON input limit exceeded");
     if (value == null || JSONObject.NULL.equals(value)) return CelNull.INSTANCE;

@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.UnaryOperator;
+import org.jspecify.annotations.Nullable;
 
 /** Owned, immutable syntax trees, with navigation and an isolated mutable editor. */
 public final class Ast {
@@ -34,12 +35,12 @@ public final class Ast {
       long id,
       Kind kind,
       String name,
-      Object value,
+      @Nullable Object value,
       List<Node> children,
       boolean optionalEntry,
       int offset,
       boolean extensionSelect,
-      Node macroCall,
+      @Nullable Node macroCall,
       CelException.OffsetEncoding offsetEncoding,
       int line,
       int column) {
@@ -72,12 +73,12 @@ public final class Ast {
         long id,
         Kind kind,
         String name,
-        Object value,
+        @Nullable Object value,
         List<Node> children,
         boolean optionalEntry,
         int offset,
         boolean extensionSelect,
-        Node macroCall) {
+        @Nullable Node macroCall) {
       this(
           id,
           kind,
@@ -98,12 +99,12 @@ public final class Ast {
         long id,
         Kind kind,
         String name,
-        Object value,
+        @Nullable Object value,
         List<Node> children,
         boolean optionalEntry,
         int offset,
         boolean extensionSelect,
-        Node macroCall,
+        @Nullable Node macroCall,
         CelException.OffsetEncoding offsetEncoding) {
       this(
           id,
@@ -124,7 +125,7 @@ public final class Ast {
         long id,
         Kind kind,
         String name,
-        Object value,
+        @Nullable Object value,
         List<Node> children,
         boolean optionalEntry,
         int offset) {
@@ -521,7 +522,8 @@ public final class Ast {
             : defaultOffset;
     ExprNode result =
         node.kind == Kind.COMPREHENSION
-            ? new ComprehensionNode((String[]) value, sourceOffset, children)
+            ? new ComprehensionNode(
+                (String[]) Objects.requireNonNull(value), sourceOffset, children)
             : new ExprNode(
                 ExprNode.Kind.valueOf(node.kind.name()), node.name, value, sourceOffset, children);
     result.canonicalId = node.id;
@@ -533,7 +535,7 @@ public final class Ast {
     result.errorLine = node.line;
     result.errorColumn = node.column;
     if (node.kind == Kind.MACRO && !node.name.equals("has")) {
-      String[] names = (String[]) value;
+      String[] names = result.names();
       result.bindings = ExprNode.bindingWriters(names, names.length, sourceOffset);
     }
     return result;

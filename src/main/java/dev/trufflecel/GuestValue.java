@@ -5,6 +5,7 @@ import com.oracle.truffle.api.TruffleLanguage;
 import com.oracle.truffle.api.library.*;
 import java.util.*;
 import dev.elide.truffledata.AbstractRow;
+import org.jspecify.annotations.Nullable;
 
 /** Explicit interop for CEL aggregate values; never exposes arbitrary Java methods. */
 @ExportLibrary(InteropLibrary.class)
@@ -58,7 +59,8 @@ final class GuestValue implements TruffleObject {
         || hostObject instanceof double[];
   }
 
-  private static Object unwrap(Object value, int depth, int[] remaining, TruffleLanguage.Env env)
+  private static Object unwrap(
+      @Nullable Object value, int depth, int[] remaining, TruffleLanguage.@Nullable Env env)
       throws InteropException {
     if (--remaining[0] < 0)
       throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "host data size limit exceeded");
@@ -169,7 +171,7 @@ final class GuestValue implements TruffleObject {
   }
 
   /** Wraps an element of a raw Java container for host interop when a host env is available. */
-  private static Object guest(Object raw, TruffleLanguage.Env env) {
+  private static @Nullable Object guest(@Nullable Object raw, TruffleLanguage.@Nullable Env env) {
     return env == null ? raw : env.asGuestValue(raw);
   }
 
@@ -337,7 +339,7 @@ final class GuestValue implements TruffleObject {
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   Object readMember(String member) throws UnknownIdentifierException {
     if (!isMemberReadable(member)) throw UnknownIdentifierException.create(member);
-    return wrap(((Map<?, ?>) value).get(member));
+    return wrap(Values.present((Map<?, ?>) value, member));
   }
 
   @ExportMessage
@@ -365,7 +367,7 @@ final class GuestValue implements TruffleObject {
     if (!(value instanceof Map<?, ?> m)) throw UnknownKeyException.create(key);
     Object k = Values.key(m, key instanceof GuestValue guest ? guest.value : Values.in(key));
     if (k == null) throw UnknownKeyException.create(key);
-    return wrap(m.get(k));
+    return wrap(Values.present(m, k));
   }
 
   @ExportMessage

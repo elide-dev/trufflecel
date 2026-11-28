@@ -12,11 +12,13 @@ public final class Unparser {
     return expression(ast.root());
   }
 
+  // Ast validation guarantees constants a value and object and macro nodes their names list.
   private static String expression(Ast.Node node) {
-    if (node.macroCall() != null) return expression(node.macroCall());
+    Ast.Node macroCall = node.macroCall();
+    if (macroCall != null) return expression(macroCall);
     List<Ast.Node> children = node.children();
     return switch (node.kind()) {
-      case CONSTANT -> literal(node.value());
+      case CONSTANT -> literal(Objects.requireNonNull(node.value()));
       case IDENT -> identifier(node.name());
       case SELECT ->
           node.extensionSelect()
@@ -55,7 +57,7 @@ public final class Unparser {
         yield "{" + String.join(", ", entries) + "}";
       }
       case OBJECT -> {
-        var fields = (List<?>) node.value();
+        var fields = (List<?>) Objects.requireNonNull(node.value());
         var entries = new ArrayList<String>();
         for (int i = 0; i < children.size(); i++)
           entries.add(
@@ -90,7 +92,8 @@ public final class Unparser {
             "proto.hasExt", select.children().get(0), Ast.Node.identifier(select.name()));
       return Ast.Node.call("has", select);
     }
-    for (Object name : (List<?>) node.value()) args.add(Ast.Node.identifier((String) name));
+    for (Object name : (List<?>) Objects.requireNonNull(node.value()))
+      args.add(Ast.Node.identifier((String) name));
     int start = node.name().equals("bind") ? 0 : 1;
     args.addAll(node.children().subList(start, node.children().size()));
     return node.name().equals("bind")

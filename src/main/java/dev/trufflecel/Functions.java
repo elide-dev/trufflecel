@@ -7,12 +7,13 @@ import java.nio.charset.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 final class Functions {
   private Functions() {}
 
   @TruffleBoundary
-  static boolean stringPredicate(String name, Object left, Object right) {
+  static boolean stringPredicate(String name, @Nullable Object left, @Nullable Object right) {
     if (!(left instanceof String text && right instanceof String part)) throw Values.overload(name);
     return switch (name) {
       case "contains" -> text.contains(part);
@@ -116,8 +117,8 @@ final class Functions {
       if (name.equals("optional.none") && a.length == 0) return OptionalValue.none();
       if (a.length == 1) return unary(name, a[0], env);
       if (a.length == 2) return binary(name, a[0], a[1], env);
-      var f = env.functions.get(name);
-      if (accepts(f, a)) return Values.in(f.implementation().apply(List.of(a)));
+      var f = accepting(env.functions.get(name), a);
+      if (f != null) return Values.in(f.implementation().apply(List.of(a)));
     } catch (CelException e) {
       throw e;
     } catch (ArithmeticException e) {
@@ -257,8 +258,8 @@ final class Functions {
         break;
       default:
         if (name.startsWith("get")) return timePart(name, v, "UTC");
-        var f = env.functions.get(name);
-        if (accepts(f, v)) return Values.in(f.implementation().apply(List.of(v)));
+        var f = accepting(env.functions.get(name), v);
+        if (f != null) return Values.in(f.implementation().apply(List.of(v)));
     }
     throw Values.overload(name);
   }
@@ -340,8 +341,8 @@ final class Functions {
         break;
       default:
         if (name.startsWith("get") && b instanceof String zone) return timePart(name, a, zone);
-        var f = env.functions.get(name);
-        if (accepts(f, a, b)) return Values.in(f.implementation().apply(List.of(a, b)));
+        var f = accepting(env.functions.get(name), a, b);
+        if (f != null) return Values.in(f.implementation().apply(List.of(a, b)));
     }
     throw Values.overload(name);
   }
@@ -435,14 +436,15 @@ final class Functions {
   // values: ExprNode.call short-circuits them (returns Unknown, rethrows the error) before falling
   // through to Functions.apply, and non-strict custom bindings go through FunctionOverloads.select,
   // whose own guard preserves dyn for those values.
-  private static boolean accepts(Environment.FunctionBinding f, Object... args) {
-    if (f == null || f.arguments().size() != args.length) return false;
+  private static Environment.@Nullable FunctionBinding accepting(
+      Environment.@Nullable FunctionBinding f, Object... args) {
+    if (f == null || f.arguments().size() != args.length) return null;
     for (int i = 0; i < args.length; i++) {
       CelType type = Values.type(args[i]);
       if (type.isDyn()) type = CelType.of("@unregistered");
-      if (!f.arguments().get(i).accepts(type)) return false;
+      if (!f.arguments().get(i).accepts(type)) return null;
     }
-    return true;
+    return f;
   }
 
   static String doubleString(double d) {

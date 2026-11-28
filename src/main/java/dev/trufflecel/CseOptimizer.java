@@ -6,6 +6,7 @@ import com.oracle.truffle.api.nodes.NodeUtil;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /** Conservative lazy CSE. Host calls, object operations and binder scopes never coalesce. */
 final class CseOptimizer {
@@ -103,7 +104,8 @@ final class CseOptimizer {
     changed = true;
     var children = new ArrayList<>(region.slots);
     children.add(result);
-    return new Block(root, originals.get(root), children.toArray(ExprNode[]::new));
+    // remember() maps every node of the copied tree back to its original.
+    return new Block(root, Values.present(originals, root), children.toArray(ExprNode[]::new));
   }
 
   private void nestedRegions(ExprNode node) {
@@ -114,7 +116,8 @@ final class CseOptimizer {
     }
   }
 
-  private record Key(ExprNode.Kind kind, String name, Object value, List<Integer> children) {}
+  private record Key(
+      ExprNode.Kind kind, String name, @Nullable Object value, List<Integer> children) {}
 
   private record Info(int key, int size, boolean candidate) {}
 
@@ -125,7 +128,7 @@ final class CseOptimizer {
     private final IdentityHashMap<ExprNode, Info> infos = new IdentityHashMap<>();
     private final List<ExprNode> slots = new ArrayList<>();
 
-    private Info collect(ExprNode node) {
+    private @Nullable Info collect(ExprNode node) {
       if (boundary(node)) return null;
       boolean pure = true;
       int size = 1;
@@ -163,7 +166,7 @@ final class CseOptimizer {
     private ExprNode replace(ExprNode node) {
       if (boundary(node)) return node;
       Info info = infos.get(node);
-      if (info != null && info.candidate && counts.get(info.key) > 1) {
+      if (info != null && info.candidate && Values.present(counts, info.key) > 1) {
         Integer index = indexes.get(info.key);
         if (index == null) {
           index = slots.size();
@@ -180,7 +183,7 @@ final class CseOptimizer {
     }
   }
 
-  private static boolean scalar(Object value) {
+  private static boolean scalar(@Nullable Object value) {
     return value instanceof Long
         || value instanceof Double
         || value instanceof Boolean
@@ -211,7 +214,7 @@ final class CseOptimizer {
     }
 
     @Override
-    void finishPlanning(ExprNode owner) {
+    void finishPlanning(@Nullable ExprNode owner) {
       super.finishPlanning(owner);
       original.finishPlanning(null);
     }
@@ -242,7 +245,7 @@ final class CseOptimizer {
     }
 
     @Override
-    void finishPlanning(ExprNode owner) {
+    void finishPlanning(@Nullable ExprNode owner) {
       super.finishPlanning(owner);
       original.finishPlanning(owner);
     }
@@ -258,13 +261,15 @@ final class CseOptimizer {
     }
 
     @Override
-    void resolveLocals(ArrayList<String> locals, FrameDescriptor descriptor) {
+    void resolveLocals(ArrayList<String> locals, @Nullable FrameDescriptor descriptor) {
       original.resolveLocals(locals, descriptor);
     }
 
+    // An index runs only inside its Block, which installs the scope on the context first.
+    @SuppressWarnings("NullAway")
     @Override
     Object doExecute(VirtualFrame frame, EvalContext context) {
-      int index = Math.toIntExact((Long) value);
+      int index = Math.toIntExact((Long) payload());
       Object result = context.block().cached(index);
       if (result != null) {
         long cost = context.block().cachedCost(index);

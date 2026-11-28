@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import com.oracle.truffle.api.nodes.Node;
+import org.jspecify.annotations.Nullable;
 
 /** Internal built-in adapter capability. Plans retain schema metadata, never request values. */
 interface FieldPlan {
@@ -8,7 +9,7 @@ interface FieldPlan {
 
   interface Provider {
     // Return null unless runtime adapter precedence and conversion are safe to specialize.
-    FieldPlan prepareField(String name, ObjectType[] runtimeTypes);
+    @Nullable FieldPlan prepareField(String name, ObjectType[] runtimeTypes);
   }
 
   abstract class ReadNode extends Node {

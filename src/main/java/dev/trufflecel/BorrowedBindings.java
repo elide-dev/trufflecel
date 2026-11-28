@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Evaluation-local lazy normalization. The caller keeps the source stable until evaluation ends.
@@ -14,14 +15,14 @@ final class BorrowedBindings {
   private static final Absent MISSING = Absent.MISSING;
   private final Map<String, ?> source;
   private final Map<String, Integer> layout;
-  private Object[] normalized;
+  private @Nullable Object @Nullable [] normalized;
 
   BorrowedBindings(Map<String, ?> source, Map<String, Integer> layout) {
     this.source = source;
     this.layout = layout;
   }
 
-  Object get(String name) {
+  @Nullable Object get(@Nullable String name) {
     Integer slot = name == null ? null : layout.get(name);
     if (slot != null && normalized != null) {
       Object value = normalized[slot];
@@ -41,8 +42,8 @@ final class BorrowedBindings {
     return value == MISSING ? null : value;
   }
 
-  Map<String, Object> visible() {
-    var values = new LinkedHashMap<String, Object>();
+  Map<String, @Nullable Object> visible() {
+    var values = new LinkedHashMap<String, @Nullable Object>();
     for (String name : source.keySet()) values.put(name, get(name));
     return values;
   }

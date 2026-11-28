@@ -32,7 +32,7 @@ java_binary(name = "ingestion_profile", testonly = True, main_class = "dev.truff
     jvm_flags = ["--enable-native-access=ALL-UNNAMED", "-XX:-UseJVMCICompiler", "-Xbatch", "-Xms512m", "-Xmx512m", "-Dpolyglot.engine.Compilation=false"])
 java_test(name = "ingestion_profile_smoke", testonly = True, main_class = "dev.trufflecel.IngestionProfile", runtime_deps = [":ingestion_profile_lib"], use_testrunner = False, args = ["smoke"],
     jvm_flags = ["--enable-native-access=ALL-UNNAMED", "-Dpolyglot.engine.Compilation=false"])
-java_library(name = "ingestion_native_lib", testonly = True, srcs = ["IngestionNativeAllocation.java"], deps = [":ingestion_profile_lib"])
+java_library(name = "ingestion_native_lib", testonly = True, srcs = ["IngestionNativeAllocation.java"], deps = [":ingestion_profile_lib", "//:trufflecel"])
 native_image(
     name = "ingestion_allocation_svm", testonly = True, executable_name = "ingestion-allocation",
     main_class = "dev.trufflecel.IngestionNativeAllocation", deps = [":ingestion_native_lib", ":native_config"],

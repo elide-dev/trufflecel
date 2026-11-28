@@ -2,6 +2,7 @@ package dev.trufflecel;
 
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /** Shared declaration matching and bounded-by-registration host overload dispatch. */
 final class FunctionOverloads {
@@ -28,7 +29,7 @@ final class FunctionOverloads {
   }
 
   @TruffleBoundary
-  static Environment.FunctionOverload select(
+  static Environment.@Nullable FunctionOverload select(
       Environment env, String name, boolean receiver, Object[] arguments) {
     var types = new ArrayList<CelType>();
     for (Object argument : arguments) {
@@ -43,7 +44,8 @@ final class FunctionOverloads {
       types.add(type);
     }
     Environment.FunctionOverload result = null;
-    for (var signature : env.overloads.get(name))
+    // Callers select only names that declare custom overloads.
+    for (var signature : Objects.requireNonNull(env.overloads.get(name)))
       if (matches(signature, receiver, types)) {
         // Unknown/error arguments can match more than one concrete overload. Never guess.
         if (result != null) return null;

@@ -14,6 +14,7 @@ import com.oracle.truffle.api.source.Source;
 import com.oracle.truffle.api.utilities.TruffleWeakReference;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.ArrayDeque;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The single regular-expression engine seam. Constant patterns are compiled once at plan time and
@@ -130,8 +131,8 @@ final class Regex {
   static final class MatchNode extends Node {
     private static final Entry UNAVAILABLE = new Entry(null, null);
     private final Compiled fallback;
-    private final String source;
-    @CompilationFinal private volatile Entry entry;
+    private final @Nullable String source;
+    @CompilationFinal private volatile @Nullable Entry entry;
 
     MatchNode(Compiled fallback) {
       this.fallback = fallback;
@@ -140,15 +141,16 @@ final class Regex {
     }
 
     boolean find(String text) {
-      if (source == null) return fallback.find(text);
+      String pattern = source;
+      if (pattern == null) return fallback.find(text);
       Entry current = entry;
       if (current == null) {
         CompilerDirectives.transferToInterpreterAndInvalidate();
-        current = initialize();
+        current = initialize(pattern);
       }
       Handle handle = current.handle == null ? null : current.handle.get();
       if (handle == null && current.token != null) {
-        handle = recover(current);
+        handle = recover(current, pattern);
         if (handle != null) {
           CompilerDirectives.transferToInterpreterAndInvalidate();
           entry = new Entry(current.token, new TruffleWeakReference<>(handle));
@@ -159,40 +161,42 @@ final class Regex {
     }
 
     @TruffleBoundary
-    private synchronized Entry initialize() {
-      if (entry == null) {
+    private synchronized Entry initialize(String pattern) {
+      Entry current = entry;
+      if (current == null) {
         CelLanguage.Scope scope = CelLanguage.currentScope();
-        Handle handle =
-            scope == null
-                ? null
-                : fallback instanceof TruffleOnly only
-                    ? scope.regex(source, only.parserLimit(), true)
-                    : scope.regex(source);
-        entry =
-            handle == null
+        Handle handle = scope == null ? null : regex(scope, pattern);
+        current =
+            scope == null || handle == null
                 ? UNAVAILABLE
                 : new Entry(scope.regexToken, new TruffleWeakReference<>(handle));
+        entry = current;
       }
-      return entry;
+      return current;
+    }
+
+    private @Nullable Handle regex(CelLanguage.Scope scope, String pattern) {
+      return fallback instanceof TruffleOnly only
+          ? scope.regex(pattern, only.parserLimit(), true)
+          : scope.regex(pattern);
     }
 
     @TruffleBoundary
-    private Handle recover(Entry observed) {
+    private @Nullable Handle recover(Entry observed, String pattern) {
       CelLanguage.Scope scope = CelLanguage.currentScope();
       if (scope == null || scope.regexToken != observed.token) return null;
-      return fallback instanceof TruffleOnly only
-          ? scope.regex(source, only.parserLimit(), true)
-          : scope.regex(source);
+      return regex(scope, pattern);
     }
 
     /** Qualification checks use this after execution to distinguish acceleration from fallback. */
     boolean isAccelerated() {
       Entry current = entry;
-      Handle handle = current == null || current.handle == null ? null : current.handle.get();
+      if (current == null || current.handle == null) return false;
+      Handle handle = current.handle.get();
       return handle != null && handle.isCurrent(current.token);
     }
 
-    private record Entry(Token token, TruffleWeakReference<Handle> handle) {}
+    private record Entry(@Nullable Token token, @Nullable TruffleWeakReference<Handle> handle) {}
   }
 
   // The initial subset excludes all escapes and special groups. In particular, Unicode properties
@@ -220,7 +224,7 @@ final class Regex {
       this.regex = regex;
     }
 
-    boolean isCurrent(Token expectedToken) {
+    boolean isCurrent(@Nullable Token expectedToken) {
       return token == expectedToken && owner.isEntered();
     }
 
@@ -236,7 +240,7 @@ final class Regex {
   }
 
   @TruffleBoundary
-  static Handle accelerate(
+  static @Nullable Handle accelerate(
       TruffleLanguage.Env env, Token token, String pattern, int parserLimit, boolean strict) {
     Source source =
         Source.newBuilder("regex", "/" + pattern + "/", "CEL regular expression")

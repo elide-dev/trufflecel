@@ -109,7 +109,11 @@ func (*java) GenerateRules(args language.GenerateArgs) language.GenerateResult {
 		texts[file] = string(b)
 	}
 	if args.Rel == "src/main/java/dev/trufflecel/processor" {
-		r := target("java_library", "processor", sources, nil)
+		text := ""
+		for _, file := range sources {
+			text += texts[file] + "\n"
+		}
+		r := target("java_library", "processor", sources, dependencies(text))
 		r.SetAttr("visibility", []string{"//visibility:public"})
 		result.Gen = append(result.Gen, r)
 	} else if strings.HasPrefix(args.Rel, "src/main/") {

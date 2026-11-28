@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 /** A compile-time syntax expansion; callbacks never run during CEL evaluation. */
@@ -36,7 +37,7 @@ public record Macro(
   @FunctionalInterface
   public interface Expander {
     /** Target is null for global macros; argument count excludes the receiver. */
-    Ast.Node expand(Context context, Ast.Node target, List<Ast.Node> arguments);
+    Ast.Node expand(Context context, Ast.@Nullable Node target, List<Ast.Node> arguments);
   }
 
   /** Fresh names cannot collide with source identifiers, including nested expansion names. */

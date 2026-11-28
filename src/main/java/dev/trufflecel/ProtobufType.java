@@ -5,6 +5,7 @@ import com.google.protobuf.Descriptors.*;
 import dev.elide.truffledata.*;
 import dev.elide.truffledata.protobuf.*;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /** Descriptor-compiled CEL binding backed by published TruffleData protobuf snapshots. */
 public final class ProtobufType implements ObjectType, FieldPlan.Provider {
@@ -32,7 +33,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     }
 
     @Override
-    public boolean equals(Object other) {
+    public boolean equals(@Nullable Object other) {
       // Interpret both sides under one operand-order-independent registry (see comparisonRegistry)
       // so equality is symmetric across sibling adapters with different extension sets.
       if (!(other instanceof Value v) || type.descriptor != v.type.descriptor) return false;
@@ -406,10 +407,12 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
         MaskNode selected = mask.children.get(entry.getKey());
         if (!mask.all && selected == null) continue;
         CelType type = entry.getValue();
-        if (!mask.all && !selected.all) {
-          Descriptor descriptor = source.descriptors.get(entry.getKey()).getMessageType();
+        // Without mask.all, a missing selection was skipped above, so selected is present here.
+        if (!mask.all && !Objects.requireNonNull(selected).all) {
+          Descriptor descriptor =
+              Objects.requireNonNull(source.descriptors.get(entry.getKey())).getMessageType();
           var projection =
-              new Masked(source.graph.get(descriptor), name + "." + entry.getKey(), selected);
+              new Masked(source.type(descriptor), name + "." + entry.getKey(), selected);
           children.put(entry.getKey(), projection);
           type = new CelType(projection.name(), List.of());
         }
@@ -536,7 +539,9 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     }
 
     @Override
-    public boolean equals(Object other) {
+    // NullAway: Masked.equal rejects a null operand through its instanceof-based accepts check.
+    @SuppressWarnings("NullAway")
+    public boolean equals(@Nullable Object other) {
       return type.equal(this, other);
     }
 
@@ -554,7 +559,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     try {
       return new Value(this, plan.decode(wire(message.toByteArray(), true, 0)));
     } catch (ContractViolation e) {
-      throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, e.getMessage());
+      throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, String.valueOf(e.getMessage()));
     }
   }
 
@@ -601,7 +606,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
   }
 
   @Override
-  public FieldPlan prepareField(String name, ObjectType[] runtimeTypes) {
+  public @Nullable FieldPlan prepareField(String name, ObjectType[] runtimeTypes) {
     // Custom adapters may overlap protobuf values or have observable accepts/get callbacks.
     for (ObjectType type : runtimeTypes) if (!(type instanceof ProtobufType)) return null;
     FieldDescriptor field = descriptors.get(name);
@@ -624,27 +629,26 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
       if (wrapper != null
           || nested == Timestamp.getDescriptor()
           || nested == Duration.getDescriptor())
-        return new MappedField(
-            this, ordinals.get(field), wrapper, nested == Duration.getDescriptor());
+        return new MappedField(this, ordinal(field), wrapper, nested == Duration.getDescriptor());
     }
     if (field.isMapField()) {
-      ProtobufType entry = graph.get(field.getMessageType());
+      ProtobufType entry = type(field.getMessageType());
       FieldDescriptor key = field.getMessageType().findFieldByNumber(1);
       FieldDescriptor value = field.getMessageType().findFieldByNumber(2);
       if (!canonicalScalar(key) || !preparedValue(value)) return null;
       return new PreparedField(
           this,
-          ordinals.get(field),
+          ordinal(field),
           false,
           null,
-          new MapField(entry.ordinals.get(key), entry.ordinals.get(value), nestedType(value)));
+          new MapField(entry.ordinal(key), entry.ordinal(value), nestedType(value)));
     }
     if (!preparedValue(field)) return null;
-    return new PreparedField(
-        this, ordinals.get(field), field.isRepeated(), nestedType(field), null);
+    return new PreparedField(this, ordinal(field), field.isRepeated(), nestedType(field), null);
   }
 
-  private record MappedField(ProtobufType type, int ordinal, String wrapper, boolean duration)
+  private record MappedField(
+      ProtobufType type, int ordinal, @Nullable String wrapper, boolean duration)
       implements FieldPlan {
     @Override
     public ReadNode instantiate() {
@@ -702,16 +706,30 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     return canonicalScalar(field) || nestedType(field) != null;
   }
 
-  private ProtobufType nestedType(FieldDescriptor field) {
+  private @Nullable ProtobufType nestedType(FieldDescriptor field) {
     if (field.getJavaType() != FieldDescriptor.JavaType.MESSAGE
         || WELL_KNOWN.containsKey(field.getMessageType().getFullName())) return null;
     return graph.get(field.getMessageType());
   }
 
-  private record MapField(int keyOrdinal, int valueOrdinal, ProtobufType nested) {}
+  /** The adapter for a descriptor reachable from this message; the graph holds every one. */
+  private ProtobufType type(Descriptor descriptor) {
+    return Objects.requireNonNull(graph.get(descriptor), descriptor.getFullName());
+  }
+
+  /** The row ordinal of one of this message's fields; every field has one. */
+  private int ordinal(FieldDescriptor field) {
+    return Objects.requireNonNull(ordinals.get(field), field.getFullName());
+  }
+
+  private record MapField(int keyOrdinal, int valueOrdinal, @Nullable ProtobufType nested) {}
 
   private record PreparedField(
-      ProtobufType type, int ordinal, boolean repeated, ProtobufType nested, MapField map)
+      ProtobufType type,
+      int ordinal,
+      boolean repeated,
+      @Nullable ProtobufType nested,
+      @Nullable MapField map)
       implements FieldPlan {
     @Override
     public ReadNode instantiate() {
@@ -796,7 +814,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
   }
 
   @Override
-  public boolean equal(Object a, Object b) {
+  public boolean equal(Object a, @Nullable Object b) {
     Value left = (Value) a;
     if (!(b instanceof Value right) || left.type.descriptor != right.type.descriptor) return false;
     // Interpret both sides under one operand-order-independent registry so a sibling adapter's
@@ -861,7 +879,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     Value v = (Value) value;
     if (v.type != this) return v.type.has(v, name);
     FieldDescriptor f = field(name);
-    return v.row().has(ordinals.get(f));
+    return v.row().has(ordinal(f));
   }
 
   /** Ingest a row produced by this type's plan and apply CEL well-known mappings. */
@@ -876,13 +894,13 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     Value v = (Value) value;
     if (v.type != this) return v.type.get(v, name);
     FieldDescriptor f = field(name);
-    Object nativeValue = DataLibrary.factory().getUncached().read(v.row(), ordinals.get(f));
+    Object nativeValue = DataLibrary.factory().getUncached().read(v.row(), ordinal(f));
     if (nativeValue == Missing.INSTANCE) {
       String nestedName = f.getMessageType().getFullName();
       if (((nestedName.endsWith("Value") && !nestedName.equals("google.protobuf.ListValue"))
               || nestedName.equals("google.protobuf.Any"))
           && WELL_KNOWN.containsKey(nestedName)) return CelNull.INSTANCE;
-      ProtobufType nested = graph.get(f.getMessageType());
+      ProtobufType nested = type(f.getMessageType());
       return nested.canonical(new Value(nested, nested.plan.newBuilder().build()));
     }
     if (f.isMapField()) {
@@ -890,7 +908,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
       FieldDescriptor key = f.getMessageType().findFieldByNumber(1);
       FieldDescriptor val = f.getMessageType().findFieldByNumber(2);
       DataArray entries = (DataArray) nativeValue;
-      ProtobufType entryType = graph.get(f.getMessageType());
+      ProtobufType entryType = type(f.getMessageType());
       for (int i = 0; i < entries.size(); i++) {
         Value item = new Value(entryType, (ProtoRow) entries.get(i));
         result.put(entryType.get(item, key.getName()), entryType.get(item, val.getName()));
@@ -922,7 +940,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
               ? CelNull.INSTANCE
               : value;
       case MESSAGE, GROUP -> {
-        ProtobufType nested = graph.get(f.getMessageType());
+        ProtobufType nested = type(f.getMessageType());
         yield nested.canonical(new Value(nested, (ProtoRow) value));
       }
       default -> Values.in(value);
@@ -946,7 +964,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
             Descriptor d = f.getMessageType();
             if (item.getValue() == CelNull.INSTANCE && nullableMessage(d.findFieldByNumber(2)))
               continue;
-            ProtobufType entryType = graph.get(d);
+            ProtobufType entryType = type(d);
             entries.add(
                 ((Value)
                         entryType.construct(
@@ -955,13 +973,13 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
                                 d.findFieldByNumber(2).getName(), item.getValue())))
                     .row());
           }
-          builder.set(ordinals.get(f), new DataArray(entries.toArray()));
+          builder.set(ordinal(f), new DataArray(entries.toArray()));
         } else if (f.isRepeated()) {
           var entries = new ArrayList<Object>();
           for (Object item : (List<?>) value)
             if (item != CelNull.INSTANCE || !nullableMessage(f)) entries.add(toProto(item, f));
-          builder.set(ordinals.get(f), new DataArray(entries.toArray()));
-        } else builder.set(ordinals.get(f), toProto(value, f));
+          builder.set(ordinal(f), new DataArray(entries.toArray()));
+        } else builder.set(ordinal(f), toProto(value, f));
       }
       return new Value(this, builder.build());
     } catch (CelException e) {
@@ -1014,7 +1032,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
 
   private ProtoRow messageValue(Object value, Descriptor descriptor) {
     String name = descriptor.getFullName();
-    ProtobufType nested = graph.get(descriptor);
+    ProtobufType nested = type(descriptor);
     if (value instanceof Value v && v.type.descriptor == descriptor)
       return v.row().plan() == nested.plan
           ? v.row()
@@ -1193,10 +1211,10 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
             output.writeByteArray(3, payload);
             output.writeTag(1, 4);
           } else output.writeByteArray(number, payload);
-        } else if (kind == 3 && groupType(number) != null) {
+        } else if (kind == 3 && groupType(number) instanceof ProtobufType groupType) {
           var group = UnknownFieldSet.newBuilder();
           input.readGroup(number, group, ExtensionRegistryLite.getEmptyRegistry());
-          byte[] payload = groupType(number).wire(group.build().toByteArray(), ingest, depth + 1);
+          byte[] payload = groupType.wire(group.build().toByteArray(), ingest, depth + 1);
           output.writeTag(number, 3);
           output.writeRawBytes(payload);
           output.writeTag(number, 4);
@@ -1211,7 +1229,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
       output.flush();
       return buffer.toByteArray();
     } catch (java.io.IOException e) {
-      throw invalidWire(e.getMessage());
+      throw invalidWire(String.valueOf(e.getMessage()));
     }
   }
 
@@ -1220,7 +1238,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     return new ContractViolation("Invalid protobuf wire data: " + detail);
   }
 
-  private ProtobufType groupType(int number) {
+  private @Nullable ProtobufType groupType(int number) {
     for (FieldDescriptor field : descriptors.values())
       if (field.getNumber() == number && field.getType() == FieldDescriptor.Type.GROUP)
         return graph.get(field.getMessageType());
@@ -1230,7 +1248,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
   private byte[] nestedWire(int number, byte[] bytes, boolean ingest, int depth) {
     for (FieldDescriptor field : descriptors.values())
       if (field.getNumber() == number && field.getType() == FieldDescriptor.Type.MESSAGE)
-        return graph.get(field.getMessageType()).wire(bytes, ingest, depth + 1);
+        return type(field.getMessageType()).wire(bytes, ingest, depth + 1);
     return bytes;
   }
 

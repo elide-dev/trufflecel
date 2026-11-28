@@ -2,6 +2,7 @@ package dev.trufflecel;
 
 import com.oracle.truffle.api.frame.VirtualFrame;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Plan-time validation and constant folding. Every program is analyzed the same way: literal
@@ -24,7 +25,7 @@ import java.util.*;
  */
 final class Optimizer {
   /** A folded subtree: its value or its certain failure, and the budget the subtree consumed. */
-  record Fold(Object value, CelException error, long cost) {}
+  record Fold(@Nullable Object value, @Nullable CelException error, long cost) {}
 
   // Folded aggregates live in the AST (and the image heap), so their size is capped separately
   // from the evaluation budget that bounds the work of producing them.
@@ -91,13 +92,13 @@ final class Optimizer {
   private final Environment env;
   private final String source;
   private final boolean strict;
-  private List<CelException.Issue> issues;
+  private @Nullable List<CelException.Issue> issues;
   // Validator findings already issued by analyze(), keyed by code and message, so a failure
   // captured on a foldable ancestor's Fold is not re-reported at the ancestor's offset.
-  private Set<String> reported;
+  private @Nullable Set<String> reported;
   // Lexical scope of binder variables and the depth that bound them; only binders allocate it.
-  private String[] scopeNames;
-  private int[] scopeDepths;
+  private String @Nullable [] scopeNames;
+  private int @Nullable [] scopeDepths;
   private int scopeSize;
   // Results of the most recent analyze call, read by the caller before analyzing a sibling.
   private int minDepth;
@@ -127,7 +128,9 @@ final class Optimizer {
   }
 
   /** Policy conditions can be hidden under a folded parent; share one bounded analysis budget. */
-  static Boolean constantBoolean(ExprNode node, EvalContext context) {
+  // NullAway: plan-time evaluation executes a closed subtree without a frame (no frame locals).
+  @SuppressWarnings("NullAway")
+  static @Nullable Boolean constantBoolean(ExprNode node, EvalContext context) {
     if (node.kind == ExprNode.Kind.CONSTANT && node.value instanceof Boolean value) return value;
     if (node.fold != null && node.fold.value() instanceof Boolean value) return value;
     if ((node.analysis & 1) == 0 || !context.canCharge(1)) return null;
@@ -216,7 +219,7 @@ final class Optimizer {
         } else {
           min = children(n, 0, 1, depth, nesting);
           clean = pure;
-          String[] variables = (String[]) n.value;
+          String[] variables = n.names();
           int outer = scopeSize;
           for (String variable : variables) bind(variable, depth + 1);
           min = Math.min(min, children(n, 1, n.children.length, depth + 1, nesting));
@@ -225,7 +228,7 @@ final class Optimizer {
         }
       }
       case COMPREHENSION -> {
-        String[] variables = (String[]) n.value;
+        String[] variables = n.names();
         min = children(n, 0, 2, depth, nesting);
         clean = pure;
         int outer = scopeSize;
@@ -257,7 +260,7 @@ final class Optimizer {
       try {
         Functions.apply(n.name, new Object[] {n.children[0].value}, env);
       } catch (CelException e) {
-        issue(e.code(), e.getMessage(), n);
+        issue(e.code(), Objects.requireNonNull(e.getMessage()), n);
         remember(e);
       }
     }
@@ -274,7 +277,7 @@ final class Optimizer {
           throw new CelException(
               List.of(n.children[1].issue(e.code(), e.issues().get(0).message())));
         if (strict) {
-          issue(e.code(), e.getMessage(), n.children[1]);
+          issue(e.code(), Objects.requireNonNull(e.getMessage()), n.children[1]);
           remember(e);
         }
         n = new MatchesNode(n, null, e);
@@ -307,20 +310,31 @@ final class Optimizer {
   }
 
   private void bind(String name, int depth) {
-    if (scopeNames == null) {
-      scopeNames = new String[8];
-      scopeDepths = new int[8];
-    } else if (scopeSize == scopeNames.length) {
-      scopeNames = Arrays.copyOf(scopeNames, scopeSize * 2);
-      scopeDepths = Arrays.copyOf(scopeDepths, scopeSize * 2);
+    String[] names = scopeNames;
+    int[] depths;
+    if (names == null) {
+      names = new String[8];
+      depths = new int[8];
+    } else {
+      // Both scope arrays are allocated and grown together.
+      depths = Objects.requireNonNull(scopeDepths);
+      if (scopeSize == names.length) {
+        names = Arrays.copyOf(names, scopeSize * 2);
+        depths = Arrays.copyOf(depths, scopeSize * 2);
+      }
     }
-    scopeNames[scopeSize] = name;
-    scopeDepths[scopeSize++] = depth;
+    names[scopeSize] = name;
+    depths[scopeSize++] = depth;
+    scopeNames = names;
+    scopeDepths = depths;
   }
 
   /** The depth of the innermost binder of {@code name}, or {@link #UNBOUND} for a free variable. */
   private int binding(String name) {
-    for (int i = scopeSize - 1; i >= 0; i--) if (scopeNames[i].equals(name)) return scopeDepths[i];
+    if (scopeSize == 0) return UNBOUND;
+    String[] names = Objects.requireNonNull(scopeNames);
+    int[] depths = Objects.requireNonNull(scopeDepths);
+    for (int i = scopeSize - 1; i >= 0; i--) if (names[i].equals(name)) return depths[i];
     return UNBOUND;
   }
 
@@ -329,7 +343,7 @@ final class Optimizer {
     for (int i = start; i < children.length; i += step) {
       ExprNode child = children[i];
       // Every aggregate entry was type checked, under either policy, before validation runs.
-      CelType type = child.checkedType.finish();
+      CelType type = Objects.requireNonNull(child.checkedType).finish();
       if (child.optionalEntry) type = Checker.parameter(type, 0);
       if (type.isDyn()) continue;
       if (expected == null) expected = type;
@@ -345,7 +359,7 @@ final class Optimizer {
   private void fold(ExprNode n, int depth, boolean strictPath) {
     if (leaf(n)) return;
     if (foldable(n, depth) && attempt(n)) {
-      if (n.fold.error() != null) report(n, strictPath);
+      if (Objects.requireNonNull(n.fold).error() != null) report(n, strictPath);
       return;
     }
     for (int i = 0; i < n.children.length; i++)
@@ -362,6 +376,8 @@ final class Optimizer {
     };
   }
 
+  // NullAway: plan-time evaluation executes a closed subtree without a frame (no frame locals).
+  @SuppressWarnings("NullAway")
   private boolean attempt(ExprNode n) {
     if (allowance <= 0) return false;
     // Each closed subtree starts with an empty activation; lexical slot numbers must be
@@ -400,7 +416,8 @@ final class Optimizer {
 
   private void report(ExprNode n, boolean strictPath) {
     if (!strict) return;
-    CelException error = n.fold.error();
+    // Called only for a fold that captured a failure.
+    CelException error = Objects.requireNonNull(Objects.requireNonNull(n.fold).error());
     // The literal validators already reported this pattern or conversion. The folded node may be
     // the defect itself (a flat matches/timestamp/duration call), or a foldable ancestor (an
     // all-constant list, map or select, or a matches call whose receiver threw) that captured the
@@ -485,7 +502,9 @@ final class Optimizer {
         value = child.value;
         cost++;
       } else return;
-      CelType type = Values.type(value);
+      // A fold without an error always holds a CEL value; constants were parsed with one.
+      Object argument = Objects.requireNonNull(value);
+      CelType type = Values.type(argument);
       // Plan-time matching mirrors the runtime dispatch: multi-signature or receiver bindings
       // dispatch through FunctionOverloads.select, which refines each argument via adapters and
       // rewrites unregistered dyn values to "@unregistered"; single-global host bindings dispatch
@@ -496,7 +515,7 @@ final class Optimizer {
       // adapter refinement applies at plan time.
       if (n.customOverloads) {
         for (ObjectType adapter : env.runtimeObjectTypes)
-          if (adapter.accepts(value)) {
+          if (adapter.accepts(argument)) {
             type = CelType.of(adapter.name());
             break;
           }
@@ -504,7 +523,7 @@ final class Optimizer {
       types.add(type);
     }
     boolean accepted = false;
-    for (var signature : env.overloads.get(n.name))
+    for (var signature : Objects.requireNonNull(env.overloads.get(n.name)))
       accepted |= FunctionOverloads.matches(signature, Boolean.TRUE.equals(n.value), types);
     if (accepted) return;
     n.fold = new Fold(null, Values.overload(n.name), cost);
@@ -516,21 +535,25 @@ final class Optimizer {
     // This discarded source subtree is immutable and is not a Truffle child of the fast target.
     private final ExprNode original;
     private final long cost;
-    private final CelException error;
+    private final @Nullable CelException error;
 
     Folded(ExprNode original) {
-      super(Kind.CONSTANT, "", original.fold.value(), original.offset);
+      super(Kind.CONSTANT, "", fold(original).value(), original.offset);
       sourceRange(original.sourceStart, original.sourceEnd);
       copyLocation(original);
       statement = original.statement;
       checkedType = original.checkedType;
       this.original = original;
-      cost = original.fold.cost();
-      error = original.fold.error();
+      cost = fold(original).cost();
+      error = fold(original).error();
+    }
+
+    private static Fold fold(ExprNode original) {
+      return Objects.requireNonNull(original.fold, "a Folded node replaces a folded subtree");
     }
 
     @Override
-    void finishPlanning(ExprNode owner) {
+    void finishPlanning(@Nullable ExprNode owner) {
       super.finishPlanning(owner);
       // Created after template cloning, before this source copy can be shared by lazy targets.
       original.finishPlanning(null);
@@ -542,6 +565,8 @@ final class Optimizer {
     }
 
     @Override
+    // NullAway: a fold without an error always holds a CEL value; no check on this compiled path.
+    @SuppressWarnings("NullAway")
     Object doExecute(VirtualFrame frame, EvalContext ctx) {
       ctx.charge(cost);
       // A CEL error is ordinary compiled control flow; the prebuilt exception needs no boundary.
@@ -552,10 +577,10 @@ final class Optimizer {
 
   /** {@code matches} with a constant pattern compiled once; the operands are still evaluated. */
   static final class MatchesNode extends ExprNode {
-    @Child private Regex.MatchNode matcher;
-    private final CelException error;
+    @Child private Regex.@Nullable MatchNode matcher;
+    private final @Nullable CelException error;
 
-    MatchesNode(ExprNode original, Regex.Compiled pattern, CelException error) {
+    MatchesNode(ExprNode original, Regex.@Nullable Compiled pattern, @Nullable CelException error) {
       super(Kind.CALL, original.name, original.value, original.offset, original.children);
       sourceRange(original.sourceStart, original.sourceEnd);
       copyLocation(original);
@@ -570,6 +595,8 @@ final class Optimizer {
     }
 
     @Override
+    // NullAway: matcher is null only when error is set, and error is thrown before the match.
+    @SuppressWarnings("NullAway")
     Object doExecute(VirtualFrame frame, EvalContext ctx) {
       ctx.tick();
       Object text = null;

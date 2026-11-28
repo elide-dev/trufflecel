@@ -3,6 +3,7 @@ package dev.trufflecel;
 import static dev.trufflecel.ConfigurationData.*;
 
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /** Compiles CEL Policy match/aggregate rules into one bounded, reusable CEL program. */
 public final class PolicyCompiler {
@@ -238,7 +239,7 @@ public final class PolicyCompiler {
       return new Rule(result, exhaustive && !conditionalAbsence);
     }
 
-    private ExprNode expression(Object value, Map<String, String> variables) {
+    private ExprNode expression(@Nullable Object value, Map<String, String> variables) {
       var expression =
           value instanceof ConfigurationData.Expression located
               ? located
@@ -271,7 +272,7 @@ public final class PolicyCompiler {
       if (node.kind == ExprNode.Kind.COMPREHENSION) {
         rewriteChild(node, 0, variables, bound);
         rewriteChild(node, 1, variables, bound);
-        String[] names = (String[]) node.value;
+        String[] names = node.names();
         var body = new HashSet<>(bound);
         body.addAll(Arrays.asList(names));
         rewriteChild(node, 2, variables, body);
@@ -282,7 +283,7 @@ public final class PolicyCompiler {
       } else if (node.kind == ExprNode.Kind.MACRO && !node.name.equals("has")) {
         rewriteChild(node, 0, variables, bound);
         var inner = new HashSet<>(bound);
-        inner.addAll(Arrays.asList((String[]) node.value));
+        inner.addAll(Arrays.asList(node.names()));
         for (int i = 1; i < node.children.length; i++) rewriteChild(node, i, variables, inner);
       } else {
         for (int i = 0; i < node.children.length; i++) rewriteChild(node, i, variables, bound);
@@ -301,7 +302,8 @@ public final class PolicyCompiler {
       for (List<Outcome> alternatives : outputs) {
         CelType expected = null;
         for (Outcome outcome : alternatives) {
-          CelType type = outcome.expression.checkedType;
+          // Every output was checked before validation.
+          CelType type = Objects.requireNonNull(outcome.expression.checkedType);
           if (outcome.unwrap) type = Checker.parameter(type, 0);
           if (expected != null && !expected.accepts(type))
             throw failure("incompatible policy output types: " + expected + " and " + type);
@@ -317,7 +319,7 @@ public final class PolicyCompiler {
         Collections.addAll(pending, node.children);
       }
       var analysis = new EvalContext.Scoped(environment, Map.of());
-      var known = new IdentityHashMap<ExprNode, Boolean>();
+      var known = new IdentityHashMap<ExprNode, @Nullable Boolean>();
       for (ExprNode condition : conditions) {
         // The generated conditional already requires bool during checking.
         Boolean value =
@@ -333,7 +335,7 @@ public final class PolicyCompiler {
             throw failure("unreachable choice after a statically true outcome");
         }
       for (ExprNode explanation : explanations)
-        if (!CelType.STRING.accepts(explanation.checkedType))
+        if (!CelType.STRING.accepts(Objects.requireNonNull(explanation.checkedType)))
           throw failure("policy explanation must be string");
     }
   }

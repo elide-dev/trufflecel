@@ -3,6 +3,7 @@ package dev.trufflecel;
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
 import java.math.BigInteger;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /** Host collection operations; AST child evaluation stays outside these boundaries. */
 final class HostCollections {
@@ -33,7 +34,7 @@ final class HostCollections {
 
   @TruffleBoundary
   static Object get(Map<?, ?> map, Object key) {
-    return map.get(key);
+    return Values.present(map, key);
   }
 
   static List<?> freezeList(Values.ListBuilder list) {
@@ -70,7 +71,7 @@ final class HostCollections {
    */
   static final class NumericKeyMap {
     final Map<Object, Object> map = new LinkedHashMap<>();
-    private Set<BigInteger> numerics;
+    private @Nullable Set<BigInteger> numerics;
 
     /**
      * Append without duplicate detection; silently overwrites same-type keys and tolerates

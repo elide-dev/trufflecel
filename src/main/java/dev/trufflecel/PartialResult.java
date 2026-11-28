@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /** Immutable partial result; advancing evaluates again with additional owned attribute values. */
 public final class PartialResult {
@@ -24,11 +25,11 @@ public final class PartialResult {
     return result.error() == null && !(result.value() instanceof Unknown);
   }
 
-  public Object value() {
+  public @Nullable Object value() {
     return result.value();
   }
 
-  public CelException error() {
+  public @Nullable CelException error() {
     return result.error();
   }
 

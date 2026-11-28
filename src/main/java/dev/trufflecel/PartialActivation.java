@@ -87,16 +87,16 @@ public final class PartialActivation {
       // last one in caller iteration order would silently win. Collapse same()-equivalent supplies
       // to a single canonical entry; reject conflicting values so the outcome is caller-order
       // independent instead of silently dependent on insertion order.
-      Attribute duplicate = null;
+      Map.Entry<Attribute, Object> duplicate = null;
       for (var suppliedEntry : supplied.entrySet()) {
         Attribute existing = suppliedEntry.getKey();
         if (attribute.prefixOf(existing) && existing.prefixOf(attribute)) {
-          duplicate = existing;
+          duplicate = suppliedEntry;
           break;
         }
       }
       if (duplicate != null) {
-        if (!interchangeable(supplied.get(duplicate), value))
+        if (!interchangeable(duplicate.getValue(), value))
           throw Stackless.illegalArgument(
               "conflicting resolutions for the same attribute: " + attribute);
         // Interchangeable value: keep the existing canonical key and discard the duplicate.

@@ -2,6 +2,7 @@ package dev.trufflecel;
 
 import com.oracle.truffle.api.frame.VirtualFrame;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /** Canonical CEL accumulator loops, including arbitrary non-macro comprehensions. */
 final class ComprehensionNode extends ExprNode {
@@ -18,7 +19,7 @@ final class ComprehensionNode extends ExprNode {
     children[0].resolveLocals(locals, null);
     children[1].resolveLocals(locals, null);
     int outer = locals.size();
-    String[] names = (String[]) value;
+    String[] names = names();
     locals.add(names[0]);
     locals.add(names[1]);
     if (!names[2].isEmpty()) locals.add(names[2]);
@@ -29,6 +30,7 @@ final class ComprehensionNode extends ExprNode {
     locals.remove(locals.size() - 1);
   }
 
+  @SuppressWarnings("NullAway") // The constructor always allocates bindings.
   Object executeComprehension(VirtualFrame frame, EvalContext ctx) {
     Object range = children[0].execute(frame, ctx);
     Attribute rangeAttribute = ctx.attribute();
@@ -38,7 +40,7 @@ final class ComprehensionNode extends ExprNode {
     Attribute accumulatorAttribute = ctx.attribute();
     Values.OwnedList items = HostCollections.range(range);
     if (!(range instanceof Values.OwnedList)) ctx.charge(items.size());
-    String[] names = (String[]) value;
+    String[] names = names();
     long index = 0;
     for (int position = 0; position < items.size(); position++) {
       Object item = items.get(position);

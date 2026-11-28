@@ -6,19 +6,20 @@ import java.util.*;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import dev.elide.truffledata.DataArray;
+import org.jspecify.annotations.Nullable;
 
 final class Values {
   private Values() {}
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-  static Object in(Object v) {
+  static Object in(@Nullable Object v) {
     // Canonical scalar inputs have no nested data to count or snapshot.
     if (v instanceof Long || v instanceof Boolean || v instanceof String || v instanceof Double)
       return v;
     return in(v, 0, new int[] {1_000_000});
   }
 
-  private static Object in(Object v, int depth, int[] remaining) {
+  private static Object in(@Nullable Object v, int depth, int[] remaining) {
     if (depth > 100 || --remaining[0] < 0)
       throw error(CelException.Code.RESOURCE_EXHAUSTED, "host data limit exceeded");
     if (v == null) return CelNull.INSTANCE;
@@ -60,7 +61,7 @@ final class Values {
     private final int[] index;
     private final int buckets;
     private int length;
-    private Map<Object, Object> fallback;
+    private @Nullable Map<Object, Object> fallback;
 
     private OwnedMap(Map<?, ?> source, int size, int depth, int[] remaining) {
       buckets = Math.max(1, Integer.highestOneBit(Math.max(1, size) - 1) << 1);
@@ -109,7 +110,7 @@ final class Values {
     }
 
     @Override
-    public Object get(Object key) {
+    public @Nullable Object get(Object key) {
       int found = find(key);
       return found < 0 ? null : entries[found];
     }
@@ -266,7 +267,7 @@ final class Values {
   }
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-  static Object out(Object v) {
+  static @Nullable Object out(Object v) {
     if (v == CelNull.INSTANCE) return null;
     if (v instanceof Bytes b) return b.toByteArray();
     if (v instanceof List<?> l) {
@@ -282,7 +283,7 @@ final class Values {
     return v;
   }
 
-  static CelType type(Object v) {
+  static CelType type(@Nullable Object v) {
     if (v instanceof Boolean) return CelType.BOOL;
     if (v instanceof Long) return CelType.INT;
     if (v instanceof UInt) return CelType.UINT;
@@ -337,7 +338,7 @@ final class Values {
       if (x.size() != y.size()) return false;
       for (var entry : x.entrySet()) {
         Object key = key(y, entry.getKey());
-        if (key == null || !equal(entry.getValue(), y.get(key))) return false;
+        if (key == null || !equal(entry.getValue(), present(y, key))) return false;
       }
       return true;
     }
@@ -354,8 +355,18 @@ final class Values {
     return a.equals(b);
   }
 
+  /**
+   * Reads a key the caller found present in a map that never stores null values: CEL maps ({@link
+   * #in} maps host nulls to {@link CelNull}, and guest-built maps only store evaluated values) and
+   * environment registries, whose builders reject null registrations.
+   */
+  @SuppressWarnings("NullAway") // Map.get is nullable only for absent keys and null values.
+  static <V> V present(Map<?, ? extends V> map, Object key) {
+    return map.get(key);
+  }
+
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-  static Object key(Map<?, ?> map, Object key) {
+  static @Nullable Object key(Map<?, ?> map, Object key) {
     if (map.containsKey(key)) return key;
     if (numeric(key))
       for (Object candidate : map.keySet()) if (equal(candidate, key)) return candidate;
@@ -374,7 +385,7 @@ final class Values {
     if (value instanceof Map<?, ?> m) {
       Object k = key(m, index);
       if (k == null) throw error(CelException.Code.NO_SUCH_KEY, "no such key: " + index);
-      return m.get(k);
+      return present(m, k);
     }
     if (value instanceof List<?> l && numeric(index)) {
       BigDecimal i;

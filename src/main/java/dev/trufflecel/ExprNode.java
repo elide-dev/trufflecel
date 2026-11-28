@@ -5,6 +5,7 @@ import com.oracle.truffle.api.frame.VirtualFrame;
 import com.oracle.truffle.api.frame.FrameDescriptor;
 import com.oracle.truffle.api.instrumentation.*;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 /** Each parsed expression becomes an adopted Truffle AST node, never a delegated interpreter. */
 @GenerateWrapper
@@ -13,19 +14,19 @@ class ExprNode extends CelNode {
   boolean rootBody, statement;
   long canonicalId;
   // Original custom macro syntax is immutable metadata, never a runtime child.
-  Ast.Node macroCall;
+  Ast.@Nullable Node macroCall;
   int errorOffset = -1, errorLine = -1, errorColumn = -1;
   CelException.OffsetEncoding errorOffsetEncoding = CelException.OffsetEncoding.UTF16;
-  CelType checkedType;
-  FieldPlan fieldPlan;
+  @Nullable CelType checkedType;
+  @Nullable FieldPlan fieldPlan;
   // Plan-time constant fold; uninstrumented targets replace the subtree with its prebuilt result.
-  Optimizer.Fold fold;
+  Optimizer.@Nullable Fold fold;
   // Plan-time purity and binding depth, packed by Optimizer; avoids per-node analysis maps.
   int analysis;
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal boolean customOverloads;
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal boolean standardOverload;
   List<String> overloadIds = List.of();
-  @Child private FieldPlan.ReadNode fieldRead;
+  @Child private FieldPlan.@Nullable ReadNode fieldRead;
 
   void instantiateFieldPlans() {
     com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
@@ -37,11 +38,11 @@ class ExprNode extends CelNode {
   // initializer); @Child would re-parent them. @CompilationFinal lets compiled code fold them.
   @SuppressWarnings("TruffleNodeChildren")
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal
-  private ExprNode blockOwner;
+  private @Nullable ExprNode blockOwner;
 
   @SuppressWarnings("TruffleNodeChildren")
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal
-  private ExprNode lazyInitializer;
+  private @Nullable ExprNode lazyInitializer;
 
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal private boolean isolatedInitializer;
 
@@ -56,9 +57,9 @@ class ExprNode extends CelNode {
     if (kind == Kind.MACRO && bindings != null) {
       children[0].resolveLazyBindings(owners);
       var nested = new HashMap<>(owners);
-      for (String variable : (String[]) value) nested.remove(variable);
+      for (String variable : names()) nested.remove(variable);
       if (name.equals("bind")) {
-        nested.put(((String[]) value)[0], children[0]);
+        nested.put(names()[0], children[0]);
         isolatedInitializer = children[0].hasBindings();
       }
       for (int i = 1; i < children.length; i++) children[i].resolveLazyBindings(nested);
@@ -66,7 +67,7 @@ class ExprNode extends CelNode {
       children[0].resolveLazyBindings(owners);
       children[1].resolveLazyBindings(owners);
       var nested = new HashMap<>(owners);
-      String[] names = (String[]) value;
+      String[] names = names();
       for (String variable : names) nested.remove(variable);
       children[2].resolveLazyBindings(nested);
       children[3].resolveLazyBindings(nested);
@@ -98,7 +99,7 @@ class ExprNode extends CelNode {
     }
   }
 
-  void resolveBlocks(ExprNode owner) {
+  void resolveBlocks(@Nullable ExprNode owner) {
     com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
     if (children.length == 0) children = NO_CHILDREN;
     if (kind == Kind.BLOCK_INDEX) blockOwner = owner;
@@ -106,7 +107,7 @@ class ExprNode extends CelNode {
   }
 
   /** Complete the owned runtime copy once; source templates keep their planning annotations. */
-  void finishPlanning(ExprNode owner) {
+  void finishPlanning(@Nullable ExprNode owner) {
     com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
     fold = null;
     checkedType = null;
@@ -123,7 +124,7 @@ class ExprNode extends CelNode {
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal private int localSlot = -1;
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal private boolean frameLocalReads;
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal private boolean countResult;
-  @Children WriteNode[] bindings;
+  @Children WriteNode @Nullable [] bindings;
 
   ExprNode() {
     this(Kind.CONSTANT, "", null, 0);
@@ -187,7 +188,7 @@ class ExprNode extends CelNode {
 
   @Override
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-  public Object getNodeObject() {
+  public @Nullable Object getNodeObject() {
     return kind == Kind.IDENT || kind == Kind.BLOCK_INDEX
         ? GuestValue.wrap(Map.of(StandardTags.ReadVariableTag.NAME, name))
         : null;
@@ -211,7 +212,9 @@ class ExprNode extends CelNode {
 
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal Kind kind;
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal String name;
-  @com.oracle.truffle.api.CompilerDirectives.CompilationFinal Object value;
+  // Kind-specific payload: a constant, the receiver/optional flag of calls, selects and indexes,
+  // the names of macros, comprehensions and objects, or a block slot. Null for other kinds.
+  @com.oracle.truffle.api.CompilerDirectives.CompilationFinal @Nullable Object value;
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal boolean optionalEntry;
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal boolean extensionCall;
   @com.oracle.truffle.api.CompilerDirectives.CompilationFinal boolean extensionSelect;
@@ -221,13 +224,26 @@ class ExprNode extends CelNode {
   private final int scalarOperator;
   @Children ExprNode[] children;
 
-  ExprNode(Kind kind, String name, Object value, int offset, ExprNode... children) {
+  ExprNode(Kind kind, String name, @Nullable Object value, int offset, ExprNode... children) {
     scalarOperator = kind == Kind.CALL ? scalarCode(name) : 0;
     this.kind = kind;
     this.name = name;
     this.value = value;
     this.offset = offset;
     this.children = children.length == 0 ? NO_CHILDREN : children;
+  }
+
+  /**
+   * The variable or field names of a MACRO, COMPREHENSION or OBJECT node, which planning always
+   * stores. A compilation-final constant in compiled code, so the check folds away.
+   */
+  final String[] names() {
+    return (String[]) Objects.requireNonNull(value);
+  }
+
+  /** The constant of a CONSTANT node, or the slot of a BLOCK_INDEX node; as for names. */
+  final Object payload() {
+    return Objects.requireNonNull(value);
   }
 
   private static int scalarCode(String name) {
@@ -260,7 +276,7 @@ class ExprNode extends CelNode {
     }
   }
 
-  String firstIdentifier() {
+  @Nullable String firstIdentifier() {
     com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
     if (kind == Kind.IDENT) return name;
     if (kind == Kind.CONSTANT) return null;
@@ -292,7 +308,7 @@ class ExprNode extends CelNode {
     return false;
   }
 
-  void resolveLocals(ArrayList<String> locals, FrameDescriptor frameDescriptor) {
+  void resolveLocals(ArrayList<String> locals, @Nullable FrameDescriptor frameDescriptor) {
     com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
     if (kind == Kind.COMPREHENSION) {
       ((ComprehensionNode) this).resolveComprehensionLocals(locals);
@@ -308,7 +324,7 @@ class ExprNode extends CelNode {
     for (int i = 0; i < children.length; i++) {
       // A comprehension's range is evaluated before its iteration variables are bound.
       if (i == 1 && bindings != null) {
-        String[] names = (String[]) value;
+        String[] names = names();
         for (int binding = 0; binding < bindings.length; binding++) {
           int slot = locals.size();
           if (frameDescriptor != null) {
@@ -470,7 +486,7 @@ class ExprNode extends CelNode {
         if (node.errorOffsetEncoding == CelException.OffsetEncoding.CODE_POINT)
           metadata[i * 9] |= 256;
         ExprNode literal = node.children[1];
-        constants[i] = (Long) literal.value;
+        constants[i] = (Long) literal.payload();
         ids[i * 2 + 1] = literal.canonicalId;
         if (literal.errorOffsetEncoding == CelException.OffsetEncoding.CODE_POINT)
           metadata[i * 9] |= 512;
@@ -582,11 +598,11 @@ class ExprNode extends CelNode {
     @Override
     Object doExecute(VirtualFrame frame, EvalContext ctx) {
       ctx.tick();
-      return value;
+      return payload();
     }
   }
 
-  String qualifiedName() {
+  @Nullable String qualifiedName() {
     com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
     if (extensionSelect) return null;
     if (kind == Kind.IDENT) return name;
@@ -617,18 +633,18 @@ class ExprNode extends CelNode {
       children[0].free(bound, out);
       children[1].free(bound, out);
       var inner = new HashSet<>(bound);
-      inner.addAll(Arrays.asList((String[]) value));
+      inner.addAll(Arrays.asList(names()));
       children[2].free(inner, out);
       children[3].free(inner, out);
       var resultScope = new HashSet<>(bound);
-      resultScope.add(((String[]) value)[0]);
+      resultScope.add(names()[0]);
       children[4].free(resultScope, out);
       return;
     }
     if (kind == Kind.MACRO && !name.equals("has")) {
       children[0].free(bound, out);
       var inner = new HashSet<>(bound);
-      inner.addAll(Arrays.asList((String[]) value));
+      inner.addAll(Arrays.asList(names()));
       for (int i = 1; i < children.length; i++) children[i].free(inner, out);
     } else for (ExprNode child : children) child.free(bound, out);
   }
@@ -687,13 +703,8 @@ class ExprNode extends CelNode {
     ctx.tick();
     return switch (kind) {
       case BLOCK -> block(frame, ctx);
-      case BLOCK_INDEX ->
-          ctx.block()
-              .read(
-                  blockOwner.children[Math.toIntExact((Long) value)],
-                  Math.toIntExact((Long) value),
-                  frame);
-      case CONSTANT -> value;
+      case BLOCK_INDEX -> blockIndex(frame, ctx);
+      case CONSTANT -> payload();
       case IDENT ->
           checkedValue(
               localSlot >= 0
@@ -743,6 +754,8 @@ class ExprNode extends CelNode {
           a = o.value();
         }
         try {
+          // a and b are null only when their child threw, and that error was rethrown above.
+          @SuppressWarnings("NullAway")
           Object result = Values.index(a, b);
           yield optional ? OptionalValue.of(result) : result;
         } catch (CelException e) {
@@ -767,6 +780,17 @@ class ExprNode extends CelNode {
       case MACRO -> macro(frame, ctx);
       case COMPREHENSION -> ((ComprehensionNode) this).executeComprehension(frame, ctx);
     };
+  }
+
+  // finishPlanning sets blockOwner on every BLOCK_INDEX node, and the enclosing BLOCK installs its
+  // scope on the context before evaluating any index into it.
+  @SuppressWarnings("NullAway")
+  private Object blockIndex(VirtualFrame frame, EvalContext ctx) {
+    return ctx.block()
+        .read(
+            blockOwner.children[Math.toIntExact((Long) payload())],
+            Math.toIntExact((Long) payload()),
+            frame);
   }
 
   private Object checkedValue(Object value, VirtualFrame frame) {
@@ -820,7 +844,11 @@ class ExprNode extends CelNode {
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary(
       transferToInterpreterOnException = false)
   private Object carry(
-      EvalContext ctx, Attribute path, CelException error, Object key, boolean presence) {
+      EvalContext ctx,
+      @Nullable Attribute path,
+      CelException error,
+      @Nullable Object key,
+      boolean presence) {
     if (key instanceof Unknown) return key;
     return ctx.missing(path, located(error), presence);
   }
@@ -830,7 +858,8 @@ class ExprNode extends CelNode {
   }
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-  private Object selectValue(EvalContext ctx, boolean presence, Object operand, Attribute path) {
+  private Object selectValue(
+      EvalContext ctx, boolean presence, Object operand, @Nullable Attribute path) {
     if (operand instanceof Unknown) return operand;
     if (extensionSelect) {
       for (ObjectType type : ctx.environment.runtimeObjectTypes)
@@ -850,13 +879,14 @@ class ExprNode extends CelNode {
     if (operand instanceof Map<?, ?> map) {
       boolean present = map.containsKey(name);
       if (presence) return present;
-      if (lifted) return present ? OptionalValue.of(map.get(name)) : OptionalValue.none();
+      if (lifted)
+        return present ? OptionalValue.of(Values.present(map, name)) : OptionalValue.none();
       if (!present)
         return ctx.missing(
             path,
             located(Values.error(CelException.Code.NO_SUCH_KEY, "no such key: " + name)),
             false);
-      return map.get(name);
+      return Values.present(map, name);
     }
     for (ObjectType type : ctx.environment.runtimeObjectTypes)
       if (type.accepts(operand)) {
@@ -1031,23 +1061,24 @@ class ExprNode extends CelNode {
   }
 
   static final class BlockScope {
-    private final com.oracle.truffle.api.frame.MaterializedFrame frame;
+    // Present only for instrumented blocks, which evaluate initializers in a captured frame.
+    private final com.oracle.truffle.api.frame.@Nullable MaterializedFrame frame;
     private final EvalContext context;
-    private final Object[] results;
-    private final long[] costs;
-    private Attribute[] attributes;
+    private final @Nullable Object[] results;
+    private final long @Nullable [] costs;
+    private @Nullable Attribute @Nullable [] attributes;
     private int depth;
 
     BlockScope(
         ExprNode[] expressions,
-        com.oracle.truffle.api.frame.MaterializedFrame frame,
+        com.oracle.truffle.api.frame.@Nullable MaterializedFrame frame,
         EvalContext context) {
       this(expressions, frame, context, false);
     }
 
     BlockScope(
         ExprNode[] expressions,
-        com.oracle.truffle.api.frame.MaterializedFrame frame,
+        com.oracle.truffle.api.frame.@Nullable MaterializedFrame frame,
         EvalContext context,
         boolean replayCost) {
       this.frame = frame;
@@ -1062,26 +1093,32 @@ class ExprNode extends CelNode {
     }
 
     @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-    Object cached(int index) {
+    @Nullable Object cached(int index) {
       return results[index];
     }
 
+    // Cost replay is only used on scopes created with replayCost, which allocate costs.
+    @SuppressWarnings("NullAway")
     @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
     long cachedCost(int index) {
       return costs[index];
     }
 
+    @SuppressWarnings("NullAway") // As for cachedCost.
     @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
     void cache(int index, Object value, long cost) {
       results[index] = value;
       costs[index] = cost;
     }
 
+    // read and readValue call these only when frame is non-null.
+    @SuppressWarnings("NullAway")
     @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
     private Object readInstrumented(ExprNode initializer, int index) {
       return readValue(initializer, index, frame);
     }
 
+    @SuppressWarnings("NullAway") // As for readInstrumented.
     @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
     private Object instrumentedInitializer(ExprNode initializer, EvalContext localContext) {
       return initializer.execute(forkFrame(frame, localContext), localContext);
@@ -1121,11 +1158,13 @@ class ExprNode extends CelNode {
   /** A binding owns one lexical snapshot and evaluates its initializer at most once. */
   static final class LazyBinding {
     private final EvalContext context;
-    private final com.oracle.truffle.api.frame.MaterializedFrame frame;
-    private Object result;
-    private Attribute attribute;
+    private final com.oracle.truffle.api.frame.@Nullable MaterializedFrame frame;
+    private @Nullable Object result;
+    private @Nullable Attribute attribute;
 
-    LazyBinding(VirtualFrame frame, EvalContext context, boolean capture, boolean captureLocals) {
+    // Plan-time folding evaluates without a frame (see Optimizer), so frame may be null.
+    LazyBinding(
+        @Nullable VirtualFrame frame, EvalContext context, boolean capture, boolean captureLocals) {
       // Initializer-local slots overlap body-local slots. Capture them only when the initializer
       // declares locals (or instrumentation observes the lexical scope); simple reads stay virtual.
       this.context = capture ? context.fork() : context;
@@ -1156,6 +1195,8 @@ class ExprNode extends CelNode {
       return result;
     }
 
+    // read calls this only when frame is non-null.
+    @SuppressWarnings("NullAway")
     @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
     private Object readCaptured(ExprNode initializer) {
       return initializer.execute(frame, context);
@@ -1166,6 +1207,9 @@ class ExprNode extends CelNode {
     }
   }
 
+  // Macro nodes other than has() always allocate bindings, and each accumulator (mapped, sortKeys,
+  // result) is allocated exactly when the flags that select its use are set.
+  @SuppressWarnings("NullAway")
   private Object macro(VirtualFrame frame, EvalContext ctx) {
     if (name.equals("has")) return children[0].executePresence(frame, ctx);
     if (name.equals("bind")) {
@@ -1188,7 +1232,7 @@ class ExprNode extends CelNode {
     Attribute rangeAttribute = ctx.attribute();
     if (observe && range instanceof PartialState.Missing) return ctx.consume(range);
     if (range instanceof Unknown) return range;
-    String[] variables = (String[]) value;
+    String[] variables = names();
     if (name.equals("optMap") || name.equals("optFlatMap")) {
       OptionalValue o = optional(range);
       if (!o.present()) return o;
@@ -1306,6 +1350,8 @@ class ExprNode extends CelNode {
     };
   }
 
+  // Only binding macros, which always allocate bindings, clear them.
+  @SuppressWarnings("NullAway")
   @com.oracle.truffle.api.nodes.ExplodeLoop
   private void clearBindings(VirtualFrame frame, EvalContext ctx) {
     for (int binding = bindings.length - 1; binding >= 0; binding--)
@@ -1342,6 +1388,8 @@ class ExprNode extends CelNode {
     return HostCollections.freezeList(list);
   }
 
+  // k and v are both assigned whenever skip is false.
+  @SuppressWarnings("NullAway")
   @com.oracle.truffle.api.nodes.ExplodeLoop
   private Object map(VirtualFrame frame, EvalContext ctx) {
     var map = HostCollections.numericKeyMap();
@@ -1390,7 +1438,7 @@ class ExprNode extends CelNode {
   @com.oracle.truffle.api.nodes.ExplodeLoop
   private Object object(VirtualFrame frame, EvalContext ctx) {
     var fields = HostCollections.<String>map();
-    String[] names = (String[]) value;
+    String[] names = names();
     Unknown unknown = null;
     CelException error = null;
     for (int i = 0; i < children.length; i++) {
@@ -1421,8 +1469,9 @@ class ExprNode extends CelNode {
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   private Object construct(EvalContext ctx, Map<String, Object> fields) {
     try {
-      Object constructed =
-          ctx.environment.objectTypes.get(name).construct(Collections.unmodifiableMap(fields));
+      // Planning admits object literals only for types registered in this environment.
+      ObjectType literalType = Objects.requireNonNull(ctx.environment.objectTypes.get(name));
+      Object constructed = literalType.construct(Collections.unmodifiableMap(fields));
       if (constructed instanceof WellKnownTypes.Any any) {
         String type = any.typeUrl().substring(any.typeUrl().lastIndexOf('/') + 1);
         ObjectType adapter = ctx.environment.objectTypes.get(type);
