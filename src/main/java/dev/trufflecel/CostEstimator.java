@@ -210,10 +210,12 @@ public final class CostEstimator {
       long snapshot = optional ? 0 : size;
       long result = plus(1, plus(range, plus(snapshot, times(size, body))));
       // transformMapEntry merges each step's entry map through NumericKeyMap.mergeEntries, which
-      // charges one tick per entry. A map literal bounds that count; any other entries
-      // expression has no static size, so the maximum becomes absent.
+      // charges one tick per entry. A map literal bounds that count; otherwise the entries
+      // expression is sized in the macro's binder scope, so an iteration variable never borrows
+      // the caller bound of a shadowed activation name and leaves the maximum absent instead.
       if (node.name.equals("transformMapEntry"))
-        result = plus(result, times(size, size(node.children[node.children.length - 1])));
+        result =
+            plus(result, times(size, scopedSize(node.children[node.children.length - 1], names)));
       // Runtime sortBy charges each comparison. n² conservatively bounds the JDK sort's
       // comparisons without assuming input order or a particular TimSort merge schedule.
       return node.name.equals("sortBy") ? plus(result, times(size, size)) : result;
@@ -223,6 +225,15 @@ public final class CostEstimator {
       scopes.push(Set.copyOf(Arrays.asList(names)));
       try {
         return cost(node);
+      } finally {
+        scopes.pop();
+      }
+    }
+
+    private long scopedSize(ExprNode node, String[] names) {
+      scopes.push(Set.copyOf(Arrays.asList(names)));
+      try {
+        return size(node);
       } finally {
         scopes.pop();
       }

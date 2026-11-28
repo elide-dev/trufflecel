@@ -284,4 +284,26 @@ public class CostEstimatorTest {
         "actual=" + result.actualCost() + ", estimate=" + bounded,
         result.actualCost() <= bounded.maximum().getAsLong());
   }
+
+  @Test
+  public void transformMapEntryIgnoresShadowedActivationBounds() {
+    // The iteration variable v shadows an activation map also named v; v's caller bound must not
+    // size the entries each step merges, since the local map's size is not statically bounded.
+    var env =
+        Cel.newBuilder()
+            .variable("xs", CelType.list(CelType.map(CelType.INT, CelType.INT)))
+            .variable("v", CelType.map(CelType.INT, CelType.INT))
+            .build();
+    String source = "xs.transformMapEntry(i, v, v)";
+    var estimate = CostEstimator.estimate(env, source, Map.of("xs", 1L, "v", 0L));
+    assertFalse(estimate.toString(), estimate.maximum().isPresent());
+    assertTrue(
+        estimate.toString(), estimate.unknowns().stream().anyMatch(u -> u.contains("local")));
+    var result =
+        env.compile(source)
+            .evaluateWithDetails(
+                Map.of("xs", List.of(Map.of(1L, 1L, 2L, 2L, 3L, 3L)), "v", Map.of()),
+                EvaluationOptions.newBuilder().build());
+    assertEquals(3, ((Map<?, ?>) result.value()).size());
+  }
 }
