@@ -42,6 +42,14 @@ site root redirects to `latest/api/core/`, the catalog's own version list moves 
 The API reference builds on Linux x86-64 and macOS arm64, where both GraalVM and Node.js are
 pinned. Only Linux x86-64 has been exercised so far.
 
+## GitHub Pages
+
+Once GitHub Pages is enabled, each release's reference is deployed to
+<https://elide-dev.github.io/trufflecel/>, a project site with base path `/trufflecel/`. The root redirects to `latest/api/core/`; each module
+is also served at `<version>/api/<module>/`. `.github/workflows/pages.yml` builds the catalog from
+the verified release tag after Maven publication and deploys it with the official Pages actions.
+See [CI](CI.md#api-reference-on-github-pages) for its trigger, permissions and manual republishing.
+
 ## Pinned tools
 
 | Tool | Pin | Verification |
