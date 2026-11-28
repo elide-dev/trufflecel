@@ -33,6 +33,13 @@ fs.writeFileSync(output, JSON.stringify({ ...theme, baseUrl: new URL(path, theme
   -d "$root/$out" -notimestamp -quiet -encoding UTF-8 \
   -sourcepath "$work/src" -classpath "$classpath" @"$work/sources"
 
+# The pages embed the doclet's renderer assets (including Preact); ship the notices its JAR distributes.
+mkdir "$work/doclet"
+(cd "$work/doclet" && "$jar" xf "$root/$doclet" META-INF/licenses/)
+[[ -s $work/doclet/META-INF/licenses/preact.txt ]] || { echo "Missing doclet license notices" >&2; exit 1; }
+mkdir -p "$root/$out/assets/licenses"
+cp "$work/doclet/META-INF/licenses/"* "$root/$out/assets/licenses/"
+
 # Sorted entries and a fixed date; the Maven publication re-normalizes the archive with singlejar.
 (cd "$root/$out" && find . -type f | sed 's|^\./||' | LC_ALL=C sort > "$work/files")
 [[ -s $work/files ]] || { echo "Doclet wrote no files for $module" >&2; exit 1; }
