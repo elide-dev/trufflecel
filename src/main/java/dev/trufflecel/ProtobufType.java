@@ -33,22 +33,26 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
 
     @Override
     public boolean equals(Object other) {
-      // Compare both sides under a single registry so a registered extension parses the same way
-      // for each value: sibling adapters with different extension sets must not turn identical
-      // wire content into a real field on one side and an UnknownFieldSet entry on the other.
+      // Interpret both sides under one operand-order-independent registry (see comparisonRegistry)
+      // so equality is symmetric across sibling adapters with different extension sets.
       if (!(other instanceof Value v) || type.descriptor != v.type.descriptor) return false;
-      ExtensionRegistry registry = type.registry;
+      ExtensionRegistry registry = comparisonRegistry(type, v.type);
       return parseUnder(this, registry).equals(parseUnder(v, registry));
     }
 
     @Override
     public int hashCode() {
-      // Pair the single-registry comparison above with a registry-invariant hash. Sibling
-      // adapters with byte-identical wire content compare equal under equals(); they must
-      // hash identically too, regardless of which producing adapter registered extensions.
-      // The empty registry sees every extension as an opaque unknown field, so its parse
-      // result is the same regardless of which sibling's registry governs the comparison.
-      return parseUnder(this, ExtensionRegistry.getEmptyRegistry()).hashCode();
+      // Hash only what every comparison registry decodes identically: the declared non-message
+      // fields. Extensions and unknown fields are skipped, and so are message-typed fields, whose
+      // nested extensions and unknown fields cannot be separated from their decoded value. Values
+      // equal under any registry agree on this projection, including when a known extension
+      // normalizes distinct unknown encodings (for example a repeated singular extension).
+      int hash = type.descriptor.hashCode();
+      for (var field :
+          parseUnder(this, ExtensionRegistry.getEmptyRegistry()).getAllFields().entrySet())
+        if (field.getKey().getJavaType() != FieldDescriptor.JavaType.MESSAGE)
+          hash = 31 * hash + field.hashCode();
+      return hash;
     }
 
     /** Explicit host export. Binary ingestion and CEL field access use the native row directly. */
@@ -57,9 +61,9 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     }
 
     /**
-     * Parse {@code value}'s wire bytes under {@code registry}, governed by one adapter. The catch
-     * only fires on a corrupt native row, which host snapshotting cannot produce, so the stack walk
-     * is diagnostic-only and never runs on a hot path.
+     * Parse {@code value}'s wire bytes under {@code registry}. The catch only fires on a corrupt
+     * native row, which host snapshotting cannot produce, so the stack walk is diagnostic-only and
+     * never runs on a hot path.
      */
     @SuppressWarnings("TruffleStackfulException")
     private static Message parseUnder(Value value, ExtensionRegistry registry) {
@@ -268,12 +272,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     this.graph = graph;
     this.model = model;
     this.extensions = extensions;
-    registry = ExtensionRegistry.newInstance();
-    for (FieldDescriptor extension : extensions) {
-      if (extension.getJavaType() == FieldDescriptor.JavaType.MESSAGE)
-        registry.add(extension, DynamicMessage.getDefaultInstance(extension.getMessageType()));
-      else registry.add(extension);
-    }
+    registry = registry(extensions);
     graph.put(descriptor, this);
     plan = model.type(descriptor.getFullName());
     var types = new LinkedHashMap<String, CelType>();
@@ -792,15 +791,43 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
   public boolean equal(Object a, Object b) {
     Value left = (Value) a;
     if (!(b instanceof Value right) || left.type.descriptor != right.type.descriptor) return false;
-    // Interpret both sides under one registry so a registered extension parses the same way on
-    // each side: a sibling adapter that registered a different extension set must not turn
-    // identical wire content into a real field on one side and an UnknownFieldSet entry on the
-    // other. The left side's producing adapter's registry governs, mirroring the producing-adapter
-    // delegation already used by has()/get().
-    Message message = left.message();
-    Message other =
-        left.type == right.type ? right.message() : Value.parseUnder(right, left.type.registry);
-    return message.equals(other) && reflexive(message);
+    // Interpret both sides under one operand-order-independent registry so a sibling adapter's
+    // extension decodes the same way on each side, whichever operand is on the left. NaN checks
+    // then see every extension either adapter decodes, keeping CEL's NaN != NaN rule symmetric.
+    ExtensionRegistry registry = comparisonRegistry(left.type, right.type);
+    Message message = Value.parseUnder(left, registry);
+    return message.equals(Value.parseUnder(right, registry)) && reflexive(message);
+  }
+
+  private static ExtensionRegistry registry(Collection<FieldDescriptor> extensions) {
+    ExtensionRegistry registry = ExtensionRegistry.newInstance();
+    for (FieldDescriptor extension : extensions) {
+      if (extension.getJavaType() == FieldDescriptor.JavaType.MESSAGE)
+        registry.add(extension, DynamicMessage.getDefaultInstance(extension.getMessageType()));
+      else registry.add(extension);
+    }
+    return registry;
+  }
+
+  /**
+   * The registry for comparing values produced by {@code x} and {@code y}: the union of both
+   * adapters' extensions, which is independent of operand order. An extension known to only one
+   * adapter is decoded for both operands. A field number that the two adapters bind to different
+   * extensions is left undecoded (compared as opaque wire content), so neither interpretation wins
+   * by operand order.
+   */
+  private static ExtensionRegistry comparisonRegistry(ProtobufType x, ProtobufType y) {
+    if (x.extensions.equals(y.extensions)) return x.registry;
+    var byNumber = new LinkedHashMap<List<Object>, FieldDescriptor>();
+    var contested = new HashSet<List<Object>>();
+    for (List<FieldDescriptor> extensions : List.of(x.extensions, y.extensions))
+      for (FieldDescriptor extension : extensions) {
+        var key = List.<Object>of(extension.getContainingType(), extension.getNumber());
+        FieldDescriptor prior = byNumber.putIfAbsent(key, extension);
+        if (prior != null && prior != extension) contested.add(key);
+      }
+    byNumber.keySet().removeAll(contested);
+    return registry(byNumber.values());
   }
 
   // protobuf-java considers NaNs equal; CEL preserves IEEE equality inside messages.
