@@ -26,6 +26,7 @@ Maintainers should review these remaining pins monthly and before releases:
 | Comparison-only cel-java | Update its isolated Maven installation; run `REPIN=1 bazel run --config=local @cel_java//:pin`; rerun comparisons |
 | GraalVM and rules_graalvm fork | Update matching Maven versions, repositories, archive URLs, checksums and fork commit together; run native JIT/blocklist and allocation gates |
 | Bazel, Go SDK, CodSpeed hooks, downloaded CI tools | Review upstream releases, update versions and verified digests, regenerate Bazel lockfile, run affected tooling |
+| elide-doclet and Node.js (API reference) | Update the `MODULE.bazel` URLs and digests together; verify Node.js `SHASUMS256.txt` signatures and any doclet attestation; rebuild `//tools/docs:site` and the publications and inspect the output. See [API reference](API_DOCS.md) |
 | CEL specification corpus | Record upstream revision and license; run every conformance file and update compatibility counts |
 
 Review transitive lockfile changes, licensing and advisories, not only the top-level
