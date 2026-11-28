@@ -11,6 +11,8 @@ import org.graalvm.polyglot.Context;
 
 /** Small batched timing harness. Fork isolation and result rendering are handled by compare.py. */
 public final class Comparison {
+  // Write-only blackhole: volatile stores keep benchmark results live.
+  @SuppressWarnings("UnusedVariable")
   private static volatile Object sink;
 
   private interface Operation {

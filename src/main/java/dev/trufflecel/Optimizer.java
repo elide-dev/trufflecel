@@ -177,9 +177,9 @@ final class Optimizer {
    * {@link #pure} and packed into the node.
    */
   private ExprNode analyze(ExprNode n, int depth, int nesting) {
-    if (n.kind == ExprNode.Kind.IDENT) return record(n, binding(n.name), true, depth);
+    if (n.kind == ExprNode.Kind.IDENT) return record(n, binding(n.name), true);
     if (n.kind == ExprNode.Kind.CONSTANT)
-      return record(n, NO_IDENTIFIERS, !(n.value instanceof Unknown), depth);
+      return record(n, NO_IDENTIFIERS, !(n.value instanceof Unknown));
     // Ordinary calls introduce no binders or aggregate validators. With no host bindings or
     // strict literal checks, only matches needs preparation beyond its children's analysis.
     if (n.kind == ExprNode.Kind.CALL
@@ -189,7 +189,7 @@ final class Optimizer {
       int min = children(n, 0, n.children.length, depth, nesting);
       boolean clean = pure;
       if (clean && min > depth) candidates = true;
-      return record(n, min, clean, depth);
+      return record(n, min, clean);
     }
     if (n.kind == ExprNode.Kind.COMPREHENSION
         || (n.kind == ExprNode.Kind.MACRO && NESTING.contains(n.name))) {
@@ -280,7 +280,7 @@ final class Optimizer {
       }
     }
     if (clean && min > depth) candidates = true;
-    return record(n, min, clean, depth);
+    return record(n, min, clean);
   }
 
   /**
@@ -298,7 +298,7 @@ final class Optimizer {
     return min;
   }
 
-  private ExprNode record(ExprNode n, int min, boolean clean, int depth) {
+  private ExprNode record(ExprNode n, int min, boolean clean) {
     n.analysis = pack(min, clean);
     minDepth = min;
     pure = clean;

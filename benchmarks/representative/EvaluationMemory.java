@@ -11,7 +11,12 @@ import org.graalvm.nativeimage.ImageInfo;
 /** Fixed-work allocation diagnostic; the parent samples Linux RSS after the result checkpoint. */
 public final class EvaluationMemory {
   private static volatile Object sink;
+
+  // Write-only roots: keep the engine and evaluation reachable while the parent samples RSS.
+  @SuppressWarnings("UnusedVariable")
   private static volatile Engines liveEngine;
+
+  @SuppressWarnings("UnusedVariable")
   private static volatile Engines.Evaluation liveEvaluation;
 
   public static void main(String[] args) throws Exception {

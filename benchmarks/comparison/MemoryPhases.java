@@ -14,7 +14,10 @@ import org.graalvm.polyglot.Context;
  * Diagnostic phase checkpoints; the parent samples Linux process mappings while execution pauses.
  */
 public final class MemoryPhases {
+  // Write-only blackhole: volatile stores keep benchmark results live.
+  @SuppressWarnings("UnusedVariable")
   private static volatile Object sink;
+
   private static long phaseStart = System.nanoTime();
 
   private interface Operation {

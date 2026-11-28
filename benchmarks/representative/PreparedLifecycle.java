@@ -7,6 +7,8 @@ import org.graalvm.nativeimage.ImageInfo;
 
 /** Full-input entry paths, natural cold compilation, and separately forced native steady state. */
 public final class PreparedLifecycle {
+  // Write-only blackhole: volatile stores keep benchmark results live.
+  @SuppressWarnings("UnusedVariable")
   private static volatile Object sink;
 
   public static void main(String[] args) throws Exception {
