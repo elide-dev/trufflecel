@@ -40,6 +40,9 @@ final class Functions {
           return x >= y;
         case "+", "-", "*", "/", "%":
           return arithmetic(name, x, y);
+        default:
+          // Other operators on two ints use the general host dispatch below.
+          break;
       }
     }
     return applyHost(name, a, env);
