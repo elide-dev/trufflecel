@@ -212,22 +212,7 @@ public final class CelLanguage extends TruffleLanguage<CelLanguage.Scope> {
     @CompilerDirectives.TruffleBoundary
     void writeMember(String name, Object value) throws UnsupportedTypeException {
       try {
-        Object toUnwrap = value;
-        try {
-          Object hostObject = env.asHostObject(value);
-          // Unwrap known raw Java data containers from the polyglot host-object wrapper so
-          // GuestValue.unwrap can convert them by Java instanceof. This bypasses host-access-gated
-          // interop (getMembers/hasArrayElements expose nothing under Truffle's default,
-          // restrictive
-          // host access), keeping Map/List/array bindings working without allowHostAccess, and
-          // matching the byte[] precedent. Scalars and unknown host objects stay wrapped; unwrap
-          // converts them via structural interop messages (BigInteger, Instant, Duration) or
-          // rejects them loudly via the empty-members guard (BigDecimal, LocalDate, ...).
-          if (GuestValue.isHostDataContainer(hostObject)) toUnwrap = hostObject;
-        } catch (ClassCastException e) {
-          // Not a host object; unwrap the original value.
-        }
-        values.put(name, GuestValue.unwrap(toUnwrap, 0));
+        values.put(name, GuestValue.unwrap(value, env));
       } catch (InteropException | CelException e) {
         throw UnsupportedTypeException.create(new Object[] {value}, e.getMessage());
       }

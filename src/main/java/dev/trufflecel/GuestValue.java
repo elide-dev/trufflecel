@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import com.oracle.truffle.api.interop.*;
+import com.oracle.truffle.api.TruffleLanguage;
 import com.oracle.truffle.api.library.*;
 import java.util.*;
 import dev.elide.truffledata.AbstractRow;
@@ -24,16 +25,27 @@ final class GuestValue implements TruffleObject {
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static Object unwrap(Object value, int depth) throws InteropException {
-    return unwrap(value, depth, new int[] {1_000_000});
+    return unwrap(value, depth, new int[] {1_000_000}, null);
   }
 
   /**
-   * Host Java types that {@link CelLanguage.Scope#writeMember} unwraps from the polyglot
-   * host-object wrapper before conversion. They are converted by Java {@code instanceof} in {@link
-   * #unwrap}, bypassing host-access-gated interop. {@code byte[]} is included so this generalizes
-   * the previous byte[]-only unwrapping.
+   * Converts a polyglot binding into a CEL value. With an {@code env}, raw Java data containers are
+   * unwrapped from their host-object wrapper and converted structurally (bypassing
+   * host-access-gated interop), while each nested element is re-wrapped as a guest value so it
+   * converts exactly as it would when bound at the top level (for example {@code java.util.Date}
+   * via the instant message).
    */
-  static boolean isHostDataContainer(Object hostObject) {
+  @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
+  static Object unwrap(Object value, TruffleLanguage.Env env) throws InteropException {
+    return unwrap(value, 0, new int[] {1_000_000}, env);
+  }
+
+  /**
+   * Host Java types that {@link #unwrap(Object, TruffleLanguage.Env)} unwraps from the polyglot
+   * host-object wrapper and converts by Java {@code instanceof}, bypassing host-access-gated
+   * interop.
+   */
+  private static boolean isHostDataContainer(Object hostObject) {
     return hostObject instanceof byte[]
         || hostObject instanceof Map<?, ?>
         || hostObject instanceof Iterable<?>
@@ -46,12 +58,18 @@ final class GuestValue implements TruffleObject {
         || hostObject instanceof double[];
   }
 
-  private static Object unwrap(Object value, int depth, int[] remaining) throws InteropException {
+  private static Object unwrap(Object value, int depth, int[] remaining, TruffleLanguage.Env env)
+      throws InteropException {
     if (--remaining[0] < 0)
       throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "host data size limit exceeded");
     if (depth > 100)
       throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "host data nesting limit exceeded");
+    if (value == null) return CelNull.INSTANCE;
     if (value instanceof GuestValue g) return g.value;
+    if (env != null && env.isHostObject(value)) {
+      Object hostObject = env.asHostObject(value);
+      if (isHostDataContainer(hostObject)) value = hostObject;
+    }
     if (value instanceof AbstractRow row) {
       var result = new LinkedHashMap<String, Object>();
       for (int i = 0; i < row.schema().size(); i++) {
@@ -60,7 +78,7 @@ final class GuestValue implements TruffleObject {
           throw Values.error(CelException.Code.INVALID_ARGUMENT, "Ambiguous data field: " + name);
         Object item = dev.elide.truffledata.DataLibrary.factory().getUncached().read(row, i);
         if (item != dev.elide.truffledata.Missing.INSTANCE)
-          result.put(name, unwrap(item, depth + 1, remaining));
+          result.put(name, unwrap(item, depth + 1, remaining, env));
       }
       return Collections.unmodifiableMap(result);
     }
@@ -68,16 +86,23 @@ final class GuestValue implements TruffleObject {
         || value == dev.elide.truffledata.Missing.INSTANCE) return DataValues.from(value);
     if (value instanceof Double || value instanceof Float) return ((Number) value).doubleValue();
     if (value instanceof byte[] b) return new Bytes(b);
-    // Raw Java data containers reach unwrap after CelLanguage.Scope.writeMember unwraps the
-    // polyglot host-object wrapper via env.asHostObject. Converting them via Values.in (rather
-    // than interop) keeps polyglot bindings working under Truffle's default, restrictive host
-    // access, where getMembers/hasArrayElements would otherwise expose nothing. Values.in
-    // snapshots Map/List/Iterable/Object[] and scalars with its own depth/size bounds and leaves
-    // temporals (Instant, Duration) as native CEL values rather than routing them back through
-    // interop, which would reject a raw host temporal under default access. Values.in does not
-    // handle primitive arrays, so those are boxed separately below.
-    if (value instanceof Map<?, ?> || value instanceof Iterable<?> || value instanceof Object[])
-      return Values.in(value);
+    // Raw Java containers are snapshotted structurally under the same depth and node budget as
+    // interop values. Their elements are raw Java objects, so each is re-wrapped as a guest value
+    // (when a host env is available) and converted recursively like a top-level binding.
+    if (value instanceof Map<?, ?> map) {
+      var result = new LinkedHashMap<Object, Object>();
+      for (var entry : map.entrySet())
+        result.put(
+            unwrap(guest(entry.getKey(), env), depth + 1, remaining, env),
+            unwrap(guest(entry.getValue(), env), depth + 1, remaining, env));
+      return Collections.unmodifiableMap(result);
+    }
+    if (value instanceof Iterable<?> || value instanceof Object[]) {
+      var items = value instanceof Object[] array ? Arrays.asList(array) : (Iterable<?>) value;
+      var result = new ArrayList<Object>();
+      for (Object item : items) result.add(unwrap(guest(item, env), depth + 1, remaining, env));
+      return List.copyOf(result);
+    }
     if (value instanceof int[] arr) return primitiveList(arr.length, i -> (long) arr[i], remaining);
     if (value instanceof long[] arr) return primitiveList(arr.length, i -> arr[i], remaining);
     if (value instanceof short[] arr)
@@ -103,8 +128,8 @@ final class GuestValue implements TruffleObject {
         Object entry = it.getIteratorNextElement(iterator);
         InteropLibrary e = InteropLibrary.getUncached(entry);
         result.put(
-            unwrap(e.readArrayElement(entry, 0), depth + 1, remaining),
-            unwrap(e.readArrayElement(entry, 1), depth + 1, remaining));
+            unwrap(e.readArrayElement(entry, 0), depth + 1, remaining, env),
+            unwrap(e.readArrayElement(entry, 1), depth + 1, remaining, env));
       }
       return Collections.unmodifiableMap(result);
     }
@@ -114,7 +139,7 @@ final class GuestValue implements TruffleObject {
         throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "host array size limit exceeded");
       var result = new ArrayList<Object>();
       for (long i = 0; i < length; i++)
-        result.add(unwrap(lib.readArrayElement(value, i), depth + 1, remaining));
+        result.add(unwrap(lib.readArrayElement(value, i), depth + 1, remaining, env));
       return List.copyOf(result);
     }
     if (lib.hasMembers(value)) {
@@ -133,11 +158,16 @@ final class GuestValue implements TruffleObject {
         throw UnsupportedTypeException.create(new Object[] {value}, "unsupported CEL input");
       for (long i = 0; i < count; i++) {
         String key = (String) keys.readArrayElement(members, i);
-        result.put(key, unwrap(lib.readMember(value, key), depth + 1, remaining));
+        result.put(key, unwrap(lib.readMember(value, key), depth + 1, remaining, env));
       }
       return Collections.unmodifiableMap(result);
     }
     throw UnsupportedTypeException.create(new Object[] {value}, "unsupported CEL input");
+  }
+
+  /** Wraps an element of a raw Java container for host interop when a host env is available. */
+  private static Object guest(Object raw, TruffleLanguage.Env env) {
+    return env == null ? raw : env.asGuestValue(raw);
   }
 
   /**

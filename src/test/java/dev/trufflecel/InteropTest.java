@@ -502,6 +502,93 @@ public class InteropTest {
   }
 
   @Test
+  public void hostContainersConvertNestedLeavesLikeTopLevelBindings() {
+    // Leaves nested inside raw host containers must convert exactly like the same value bound at
+    // the top level: legacy java.util.Date as a timestamp, primitive arrays as lists, byte[] as
+    // bytes, and unsupported host types rejected loudly, under both default and full host access.
+    var instant = java.time.Instant.parse("2023-01-01T00:00:00Z");
+    for (boolean allAccess : List.of(true, false)) {
+      var builder = Context.newBuilder("cel").option("engine.WarnInterpreterOnly", "false");
+      if (allAccess) builder.allowHostAccess(HostAccess.ALL);
+      try (Context context = builder.build()) {
+        var bindings = context.getBindings("cel");
+        var map = new LinkedHashMap<Object, Object>();
+        map.put("times", new long[] {1, 2});
+        map.put("when", new java.util.Date(instant.toEpochMilli()));
+        map.put("flags", new boolean[] {true});
+        map.put("bytes", new byte[] {7});
+        map.put(
+            "list",
+            new ArrayList<Object>(
+                List.of(new java.util.Date(instant.toEpochMilli()), new int[] {3, 4})));
+        map.put("objs", new Object[] {new double[] {1.5}, java.time.Duration.ofSeconds(3)});
+        map.put("set", Set.of(new short[] {5}));
+        bindings.putMember("m", map);
+        assertEquals(1L, context.eval("cel", "m.times[0]").asLong());
+        assertEquals(2, context.eval("cel", "size(m.times)").asInt());
+        assertTrue(context.eval("cel", "type(m.times) == list").asBoolean());
+        assertTrue(context.eval("cel", "m.when == timestamp('2023-01-01T00:00:00Z')").asBoolean());
+        assertTrue(context.eval("cel", "m.flags[0]").asBoolean());
+        assertTrue(context.eval("cel", "m.bytes == b'\\x07'").asBoolean());
+        assertTrue(
+            context.eval("cel", "m.list[0] == timestamp('2023-01-01T00:00:00Z')").asBoolean());
+        assertEquals(4L, context.eval("cel", "m.list[1][1]").asLong());
+        assertEquals(1.5, context.eval("cel", "m.objs[0][0]").asDouble(), 0);
+        assertTrue(context.eval("cel", "m.objs[1] == duration('3s')").asBoolean());
+        assertEquals(5L, context.eval("cel", "m.set[0][0]").asLong());
+        // Raw lists of nested temporals and primitive arrays convert the same way.
+        bindings.putMember(
+            "lst",
+            new ArrayList<Object>(
+                List.of(new java.util.Date(instant.toEpochMilli()), new float[] {2.5f})));
+        assertTrue(context.eval("cel", "lst[0] == timestamp('2023-01-01T00:00:00Z')").asBoolean());
+        assertEquals(2.5, context.eval("cel", "lst[1][0]").asDouble(), 0);
+        // Unsupported host types nested in containers are rejected, not bound as opaque objects.
+        var nestedDecimal = Map.of("bd", new java.math.BigDecimal("1.5"));
+        assertThrows(
+            IllegalArgumentException.class, () -> bindings.putMember("bad", nestedDecimal));
+        var listedDate = List.of(java.time.LocalDate.of(2020, 1, 1));
+        assertThrows(IllegalArgumentException.class, () -> bindings.putMember("bad", listedDate));
+        assertFalse(bindings.hasMember("bad"));
+      }
+    }
+  }
+
+  @Test
+  public void hostContainerNestingAndSizeLimitsCoverNestedLeaves() {
+    // The host data depth and node budgets apply across raw containers and their nested leaves.
+    try (Context context =
+        Context.newBuilder("cel").option("engine.WarnInterpreterOnly", "false").build()) {
+      var bindings = context.getBindings("cel");
+      Object deep = new long[] {1};
+      for (int i = 0; i < 101; i++) deep = List.of(deep);
+      Object tooDeep = deep;
+      assertThrows(IllegalArgumentException.class, () -> bindings.putMember("deep", tooDeep));
+      var wide = new ArrayList<Object>();
+      for (int i = 0; i < 2; i++) wide.add(new long[600_000]);
+      assertThrows(IllegalArgumentException.class, () -> bindings.putMember("wide", wide));
+      var huge = Collections.nCopies(1_000_001, 1L);
+      assertThrows(IllegalArgumentException.class, () -> bindings.putMember("huge", huge));
+      assertFalse(bindings.hasMember("deep"));
+      assertFalse(bindings.hasMember("wide"));
+      assertFalse(bindings.hasMember("huge"));
+    }
+  }
+
+  @Test
+  public void rawContainersConvertWithoutHostEnvironment() throws Exception {
+    // Without a host environment (e.g. TruffleData ingestion), raw containers still convert their
+    // canonical scalar elements, including Java nulls, recursively.
+    var raw = new LinkedHashMap<Object, Object>();
+    raw.put("list", Arrays.asList(1, null, new long[] {2}));
+    raw.put(3, new Object[] {"x"});
+    var expected = new LinkedHashMap<Object, Object>();
+    expected.put("list", List.of(1L, CelNull.INSTANCE, List.of(2L)));
+    expected.put(3L, List.of("x"));
+    assertEquals(expected, GuestValue.unwrap(raw, 0));
+  }
+
+  @Test
   public void hostPrimitiveArraySizeLimits() {
     // Primitive arrays that exceed the per-array size bound or the overall host data size bound are
     // rejected loudly at putMember rather than silently accepted, under both default and
