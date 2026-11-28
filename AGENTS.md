@@ -15,14 +15,33 @@ Read CONTRIBUTING.md, SECURITY.md, and the relevant docs before changing behavio
 
 Use Bazel, with `.bazelversion` and the GraalVM toolchains in MODULE.bazel.
 Never read, print, commit or copy credentials from `user.bazelrc` or local credentials.
-Default builds use BuildBuddy RBE; use `--config=local` without credentials and for
-host tools on macOS. Do not replace pinned GraalVM with the system JDK.
+Do not replace pinned GraalVM with the system JDK.
+
+Builds default to BuildBuddy RBE (`common --config=remote` in `.bazelrc`). Do not add
+`--config=local` by habit: local execution runs every compile, test, coverage and
+native-image action on the host. Before choosing a profile, find out whether a
+BuildBuddy credential is configured anywhere Bazel reads rc files, without printing it:
 
 ```sh
-bazel run --config=local //bazel/gazelle:update
-bazel run --config=local //tools:format
-bazel test --config=local //...
-bazel coverage --config=local //src/test/...
+grep -ls 'x-buildbuddy-api-key' user.bazelrc .bazelrc.user ~/.bazelrc /etc/bazel.bazelrc 2>/dev/null
+[ -n "${BUILDBUDDY_API_KEY:-}${BUILDBUDDY_APIKEY:-}" ] && echo 'BuildBuddy key in environment'
+[ -n "${BAZELISK_BAZELRC:-}" ] && echo "extra rc: $BAZELISK_BAZELRC"
+grep -hs '^\s*\(try-\)\?import' user.bazelrc ~/.bazelrc /etc/bazel.bazelrc 2>/dev/null
+```
+
+Follow any `import`/`try-import` the last command lists (and any `--bazelrc` in
+`.bazeliskrc` or your wrapper) and grep those files the same way. A match anywhere
+means RBE is available: build, test and coverage remotely. Use `--config=local` only
+when no credential exists (forks, uncredentialed machines), for `bazel run` workspace
+tools on macOS (RBE produces Linux executables), and for `//tools:coverage`, which
+reads the local coverage report. Run at most one local Bazel build at a time on a host;
+never run local builds from several worktrees in parallel.
+
+```sh
+bazel run //bazel/gazelle:update
+bazel run //tools:format
+bazel test //...
+bazel coverage //src/test/...
 bazel run --config=local //tools:coverage
 ```
 
@@ -30,7 +49,8 @@ Static analysis is Error Prone, NullAway and the trufflecheck Truffle rules
 (`tools/trufflecheck`). `--config=trufflecheck` enforces the profile; while
 `docs/TRUFFLECHECK_BASELINE.md` has open findings it is not yet a default gate.
 Fix findings or add a narrow, commented `@SuppressWarnings`, then regenerate the
-baseline with `bazel run --config=local //tools/trufflecheck:report`. The
+baseline with `bazel run //tools/trufflecheck:report` (add `-- --local` only without
+credentials). The
 `elide-dev:truffle-language` skill (plugin enabled in `.claude/settings.json`)
 covers the rules' principles; use it when changing nodes, DSL, interop or frames.
 
