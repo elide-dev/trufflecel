@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import dev.trufflecel.*;
+import java.util.Locale;
 import java.util.Map;
 import org.graalvm.polyglot.Context;
 
@@ -9,7 +10,7 @@ public final class NoRe2jConsumer {
   public static void main(String[] args) {
     for (String entry :
         System.getProperty("java.class.path", "").split(java.io.File.pathSeparator, -1))
-      if (entry.toLowerCase().contains("re2j-"))
+      if (entry.toLowerCase(Locale.ROOT).contains("re2j-"))
         throw new AssertionError("RE2/J on classpath: " + entry);
     if (!Cel.compile("x + 1").evaluate(Map.of("x", 2L)).equals(3L)) throw new AssertionError();
     try {

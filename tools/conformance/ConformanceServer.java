@@ -9,6 +9,7 @@ import io.grpc.MethodDescriptor;
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder;
 import io.grpc.protobuf.ProtoUtils;
 import io.grpc.stub.ServerCalls;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.*;
 import java.util.concurrent.*;
@@ -458,7 +459,8 @@ public final class ConformanceServer implements BindableService {
             new ArrayBlockingQueue<>(256),
             new ThreadPoolExecutor.AbortPolicy());
     Server server =
-        NettyServerBuilder.forAddress(new InetSocketAddress("127.0.0.1", port))
+        NettyServerBuilder.forAddress(
+                new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), port))
             .maxInboundMessageSize(8 * 1024 * 1024)
             .executor(executor)
             .addService(service)

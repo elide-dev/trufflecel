@@ -80,7 +80,7 @@ java_test(
     name = "consumer_test",
     plugins = [":published_pojo_processor"],
     srcs = ["Consumer.java"],
-    main_class = "Consumer",
+    main_class = "dev.trufflecel.release.Consumer",
     use_testrunner = False,
     deps = [
         ":core_import",
