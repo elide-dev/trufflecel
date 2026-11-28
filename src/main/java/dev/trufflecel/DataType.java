@@ -131,7 +131,8 @@ public final class DataType implements ObjectType {
                 ? toUnsignedArray(list, f.constraints().element())
                 : new DataArray(
                     list.stream()
-                        .map(item -> item == CelNull.INSTANCE ? DataNull.INSTANCE : item)
+                        .map(item ->
+                            item == null || item == CelNull.INSTANCE ? DataNull.INSTANCE : item)
                         .toArray());
       row[i] = value == CelNull.INSTANCE ? DataNull.INSTANCE : value;
     }

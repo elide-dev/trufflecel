@@ -489,4 +489,43 @@ public class DataIntegrationTest {
     assertEquals(1L, read.get(0));
     assertEquals(CelNull.INSTANCE, read.get(1));
   }
+
+  @Test
+  public void plainListBareJavaNullConstructsSignedArrayField() {
+    // Host-built mutable lists may carry bare Java nulls for non-unsigned element ARRAY
+    // columns too; they must normalize to DataNull like CelNull.INSTANCE (matching the
+    // unsigned path) for nullable elements and fail cleanly for required elements.
+    Schema nullableSchema =
+        Schema.of(
+            new Field(
+                "vals",
+                Field.Kind.ARRAY,
+                false,
+                false,
+                Constraints.NONE.withElement(Field.integer("e", 64, true, true, false))));
+    var nullableType = new DataType("Native", nullableSchema);
+    var nullableList = new ArrayList<Object>();
+    nullableList.add(5L);
+    nullableList.add(null);
+    var read =
+        (List<?>) nullableType.get(nullableType.construct(Map.of("vals", nullableList)), "vals");
+    assertEquals(5L, read.get(0));
+    assertEquals(CelNull.INSTANCE, read.get(1));
+
+    Schema requiredSchema =
+        Schema.of(
+            new Field(
+                "vals",
+                Field.Kind.ARRAY,
+                false,
+                false,
+                Constraints.NONE.withElement(Field.integer("e", 64, true, false, false))));
+    var requiredType = new DataType("Native", requiredSchema);
+    var requiredList = new ArrayList<Object>();
+    requiredList.add(null);
+    assertEquals(
+        CelException.Code.INVALID_ARGUMENT,
+        assertThrows(CelException.class, () -> requiredType.construct(Map.of("vals", requiredList)))
+            .code());
+  }
 }
