@@ -878,7 +878,16 @@ class ExprNode extends CelNode {
     }
     if (operand instanceof Map<?, ?> map) {
       boolean present = map.containsKey(name);
-      if (presence) return present;
+      if (presence) {
+        // A failed presence test on a present container is only definitive when the queried path
+        // is resolved or no declared unknown pattern overlaps it; otherwise a legal resolution
+        // could still supply the key, so the read yields an Unknown for resolve-and-retry.
+        if (!present) {
+          Object unknown = ctx.unknownPresence(path);
+          if (unknown != null) return unknown;
+        }
+        return present;
+      }
       if (lifted)
         return present ? OptionalValue.of(Values.present(map, name)) : OptionalValue.none();
       if (!present)
