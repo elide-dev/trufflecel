@@ -197,6 +197,7 @@ public class PrimitiveArraySnapshotTest {
     assertEquals(1L, Cel.compile("x[0]").evaluate(Map.of("x", arr)));
     arr[0] = 100;
     assertEquals(List.of(1L, 2L, 3L), result);
+    assertNotNull(result);
     assertThrows(UnsupportedOperationException.class, result::clear);
   }
 
