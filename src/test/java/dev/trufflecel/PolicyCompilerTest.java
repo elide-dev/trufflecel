@@ -463,7 +463,7 @@ public class PolicyCompilerTest {
                         - condition: 'true'
                           output: "['FALLBACK']"
                     """));
-    assertTrue(nestedMatchDeadChoice.getMessage().contains("unreachable"));
+    assertTrue(Objects.requireNonNull(nestedMatchDeadChoice.getMessage()).contains("unreachable"));
     // Control: the identical shape with a guarded output (not a nested match) is
     // already rejected; the fix must not regress it.
     var guardedOutputDeadChoice =
@@ -484,7 +484,7 @@ public class PolicyCompilerTest {
                         - condition: 'true'
                           output: "['FALLBACK']"
                     """));
-    assertTrue(guardedOutputDeadChoice.getMessage().contains("unreachable"));
+    assertTrue(Objects.requireNonNull(guardedOutputDeadChoice.getMessage()).contains("unreachable"));
     // A top-level aggregate whose guarded entry nests a non-exhaustive match
     // subrule still compiles and evaluates: the subrule is pruned when it does
     // not match and included when it does, and the always-present aggregate is
