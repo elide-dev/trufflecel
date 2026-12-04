@@ -417,13 +417,14 @@ public class EnvironmentYamlTest {
             return value instanceof Map<?, ?>;
           }
         };
+    var contextCollisionBuilder =
+        Cel.newBuilder().objectType(record).variable("value", CelType.STRING);
     var contextCollision =
         assertThrows(
             IllegalArgumentException.class,
             () ->
                 EnvironmentYaml.read(
-                    "context_variable: {type_name: example.Context}",
-                    Cel.newBuilder().objectType(record).variable("value", CelType.STRING)));
+                    "context_variable: {type_name: example.Context}", contextCollisionBuilder));
     assertTrue(
         Objects.requireNonNull(contextCollision.getMessage())
             .contains("duplicate context variable: value"));
