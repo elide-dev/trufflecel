@@ -267,12 +267,14 @@ final class Functions {
   private static Object binary(String name, Object a, Object b, Environment env) {
     switch (name) {
       case "==", "!=":
-        boolean equal = Values.equal(a, b);
+        Object deep = Values.equalDeep(a, b);
         for (ObjectType type : env.runtimeObjectTypes)
           if (type.accepts(a) && type.accepts(b)) {
-            equal = type.equal(a, b);
+            deep = type.equal(a, b);
             break;
           }
+        if (deep instanceof Unknown u) return u;
+        boolean equal = Boolean.TRUE.equals(deep);
         return name.equals("==") ? equal : !equal;
       case "<", "<=", ">", ">=":
         if ((a instanceof Double x && x.isNaN()) || (b instanceof Double y && y.isNaN()))
@@ -327,8 +329,13 @@ final class Functions {
       case "in":
         if (b instanceof Map<?, ?> m) return Values.key(m, a) != null;
         if (b instanceof List<?> l) {
-          for (Object v : l) if (Values.equal(a, v)) return true;
-          return false;
+          Unknown unknown = null;
+          for (Object v : l) {
+            Object r = Values.equalDeep(a, v);
+            if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
+            else if (Boolean.TRUE.equals(r)) return true;
+          }
+          return unknown != null ? unknown : false;
         }
         break;
       case "contains", "startsWith", "endsWith":
