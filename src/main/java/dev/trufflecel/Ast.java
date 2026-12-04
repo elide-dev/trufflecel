@@ -26,10 +26,13 @@ public final class Ast {
 
   /**
    * A structural expression. Zero IDs are assigned when a tree is frozen; positive IDs remain
-   * stable. Object/macro/comprehension names use immutable string lists in {@code value}; call,
-   * select and index values are receiver/optional booleans. Children are in evaluation order.
-   * Offsets and columns use {@code offsetEncoding}; line and column are one-based or -1 when
-   * unknown. Source syntax uses UTF-16 and imported canonical syntax uses Unicode code points.
+   * stable. Macro-call metadata ({@code macroCall}) is included in the frozen ID space: its nodes
+   * receive fresh IDs after the main expression tree's maximum so they cannot collide with
+   * expression IDs and remain uniquely addressable for diagnostics and validators. Object/macro/
+   * comprehension names use immutable string lists in {@code value}; call, select and index values
+   * are receiver/optional booleans. Children are in evaluation order. Offsets and columns use
+   * {@code offsetEncoding}; line and column are one-based or -1 when unknown. Source syntax uses
+   * UTF-16 and imported canonical syntax uses Unicode code points.
    */
   public record Node(
       long id,
@@ -382,6 +385,7 @@ public final class Ast {
     if (node.id == 0 && next[0] == Long.MAX_VALUE)
       throw new IllegalArgumentException("expression id overflow");
     var children = node.children.stream().map(child -> assign(child, next)).toList();
+    var macroCall = node.macroCall == null ? null : assignMacro(node.macroCall, next);
     return new Node(
         node.id == 0 ? next[0]++ : node.id,
         node.kind,
@@ -391,7 +395,29 @@ public final class Ast {
         node.optionalEntry,
         node.offset,
         node.extensionSelect,
-        node.macroCall,
+        macroCall,
+        node.offsetEncoding,
+        node.line,
+        node.column);
+  }
+
+  // Metadata nodes are source-only and never evaluated; assign fresh ids from the shared counter
+  // so they cannot collide with expression ids. The counter starts after the main tree's maximum,
+  // guaranteeing disjointness, and Validator.Context.type() falls back to dyn for metadata.
+  private static Node assignMacro(Node node, long[] next) {
+    if (next[0] == Long.MAX_VALUE) throw new IllegalArgumentException("expression id overflow");
+    var children = node.children.stream().map(child -> assignMacro(child, next)).toList();
+    var macroCall = node.macroCall == null ? null : assignMacro(node.macroCall, next);
+    return new Node(
+        next[0]++,
+        node.kind,
+        node.name,
+        node.value,
+        children,
+        node.optionalEntry,
+        node.offset,
+        node.extensionSelect,
+        macroCall,
         node.offsetEncoding,
         node.line,
         node.column);
