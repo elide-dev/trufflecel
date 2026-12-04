@@ -1328,6 +1328,258 @@ public class ProtobufIntegrationTest {
   }
 
   @Test
+  public void bareJavaNullsNormalizeLikeCelNullAcrossFieldKinds() throws Exception {
+    // A host embedding ProtobufType (or Masked.construct, which delegates to it) may pass a bare
+    // Java null for a field value, a list element, or a map entry value. Each must behave
+    // identically to CelNull.INSTANCE — surfacing as a clean CelException (INVALID_ARGUMENT) for
+    // scalars/repeated/map entries, or eliding nullable message fields — rather than escaping as
+    // a raw NullPointerException past the CelException-only catch list. (Map.of forbids null, so
+    // every bare-null case uses a HashMap or Arrays.asList, the forms host callers supply.)
+    var descriptor = descriptor();
+    var type = new ProtobufType(descriptor, descriptor);
+
+    // Scalar fields: bare null must surface as INVALID_ARGUMENT, never an unboxing NPE.
+    // int32/uint32/fixed32 unbox via (Long); string/bytes/bool/double/float/enum likewise cast.
+    for (String scalar :
+        List.of(
+            "int32",
+            "int64",
+            "sint32",
+            "sint64",
+            "sfixed32",
+            "sfixed64",
+            "uint32",
+            "uint64",
+            "fixed32",
+            "fixed64",
+            "double",
+            "float",
+            "bool",
+            "string",
+            "bytes",
+            "enum")) {
+      Map<String, Object> bareNull = new HashMap<>();
+      bareNull.put(scalar, null);
+      assertEquals(
+          scalar,
+          CelException.Code.INVALID_ARGUMENT,
+          assertThrows(CelException.class, () -> type.construct(bareNull)).code());
+      Map<String, Object> celNull = new HashMap<>();
+      celNull.put(scalar, CelNull.INSTANCE);
+      assertEquals(
+          scalar,
+          CelException.Code.INVALID_ARGUMENT,
+          assertThrows(CelException.class, () -> type.construct(celNull)).code());
+    }
+
+    // Map field: a bare null value (the entire map) must not NPE on ((Map) value).entrySet().
+    Map<String, Object> nullMap = new HashMap<>();
+    nullMap.put("labels", null);
+    assertEquals(
+        CelException.Code.INVALID_ARGUMENT,
+        assertThrows(CelException.class, () -> type.construct(nullMap)).code());
+
+    // Map entry value: a bare null for an int64 map value must surface as INVALID_ARGUMENT
+    // (it normalizes to CelNull.INSTANCE, which is not a valid int64).
+    var nullEntryMap = new HashMap<String, Object>();
+    nullEntryMap.put("k", null);
+    Map<String, Object> nullEntry = new HashMap<>();
+    nullEntry.put("labels", nullEntryMap);
+    assertEquals(
+        CelException.Code.INVALID_ARGUMENT,
+        assertThrows(CelException.class, () -> type.construct(nullEntry)).code());
+
+    // Map entry key: a bare null key reaches Map.of (which forbids null keys) inside the map
+    // loop; the NullPointerException backstop converts it to INVALID_ARGUMENT rather than a
+    // raw host crash, exercising the defensive catch that normalization cannot short-circuit.
+    var nullKeyMap = new HashMap<String, Object>();
+    nullKeyMap.put(null, 1L);
+    Map<String, Object> nullKey = new HashMap<>();
+    nullKey.put("labels", nullKeyMap);
+    assertEquals(
+        CelException.Code.INVALID_ARGUMENT,
+        assertThrows(CelException.class, () -> type.construct(nullKey)).code());
+
+    // Repeated field: a bare null element must surface as INVALID_ARGUMENT, not a raw NPE
+    // inside DataArray/Values.requireInterop.
+    Map<String, Object> nullRepeated = new HashMap<>();
+    nullRepeated.put("items", Arrays.asList((Object) null));
+    assertEquals(
+        CelException.Code.INVALID_ARGUMENT,
+        assertThrows(CelException.class, () -> type.construct(nullRepeated)).code());
+
+    // Mixed null and non-null repeated elements: the bare null surfaces as INVALID_ARGUMENT
+    // for the entire construct (repeated scalars cannot hold null), not just the bad entry.
+    Map<String, Object> mixedRepeated = new HashMap<>();
+    mixedRepeated.put("items", Arrays.asList(1L, null, 3L));
+    assertEquals(
+        CelException.Code.INVALID_ARGUMENT,
+        assertThrows(CelException.class, () -> type.construct(mixedRepeated)).code());
+
+    // Nullable message field (self-referential Record): bare null elides the field, matching
+    // CelNull.INSTANCE, producing a clean construct with the field absent.
+    var withBareNull = new HashMap<String, Object>();
+    withBareNull.put("message", null);
+    Object bareNullMessage = type.construct(withBareNull);
+    assertFalse(type.has(bareNullMessage, "message"));
+    var withCelNull = new HashMap<String, Object>();
+    withCelNull.put("message", CelNull.INSTANCE);
+    Object celNullMessage = type.construct(withCelNull);
+    assertFalse(type.has(celNullMessage, "message"));
+    assertEquals(celNullMessage, bareNullMessage);
+
+    // Masked.construct delegates to source.construct, so a bare null through the masked
+    // adapter must also surface as INVALID_ARGUMENT rather than an NPE.
+    var masked = type.mask(FieldMask.newBuilder().addPaths("int64").build());
+    Map<String, Object> maskedNull = new HashMap<>();
+    maskedNull.put("int64", null);
+    assertEquals(
+        CelException.Code.INVALID_ARGUMENT,
+        assertThrows(CelException.class, () -> masked.construct(maskedNull)).code());
+  }
+
+  @Test
+  public void bareJavaNullForWellKnownMessageFieldElidesLikeCelNull() throws Exception {
+    // A bare null for a nullable well-known message field (Timestamp, Duration, wrapper types)
+    // must elide the field exactly like CelNull.INSTANCE, rather than dereferencing the null
+    // inside messageValue (e.g. ((Instant) value).getEpochSecond() at the Timestamp cast site).
+    FileDescriptor[] imports = {
+      Timestamp.getDescriptor().getFile(), Duration.getDescriptor().getFile()
+    };
+    var file =
+        FileDescriptorProto.newBuilder()
+            .setName("wkholder.proto")
+            .setPackage("test")
+            .setSyntax("proto3")
+            .addDependency(Timestamp.getDescriptor().getFile().getName())
+            .addDependency(Duration.getDescriptor().getFile().getName())
+            .addMessageType(
+                DescriptorProto.newBuilder()
+                    .setName("WkHolder")
+                    .addField(
+                        FieldDescriptorProto.newBuilder()
+                            .setName("ts")
+                            .setNumber(1)
+                            .setType(FieldDescriptorProto.Type.TYPE_MESSAGE)
+                            .setTypeName(".google.protobuf.Timestamp"))
+                    .addField(
+                        FieldDescriptorProto.newBuilder()
+                            .setName("dur")
+                            .setNumber(2)
+                            .setType(FieldDescriptorProto.Type.TYPE_MESSAGE)
+                            .setTypeName(".google.protobuf.Duration")))
+            .build();
+    Descriptor d = FileDescriptor.buildFrom(file, imports).findMessageTypeByName("WkHolder");
+    var type = new ProtobufType(d);
+    // Timestamp: bare null elides the field exactly like CelNull.INSTANCE.
+    var tsNull = new HashMap<String, Object>();
+    tsNull.put("ts", null);
+    Object bareNullTs = type.construct(tsNull);
+    assertFalse(type.has(bareNullTs, "ts"));
+    var tsCelNull = new HashMap<String, Object>();
+    tsCelNull.put("ts", CelNull.INSTANCE);
+    Object celNullTs = type.construct(tsCelNull);
+    assertFalse(type.has(celNullTs, "ts"));
+    assertEquals(celNullTs, bareNullTs);
+    // Duration: same elision.
+    var durNull = new HashMap<String, Object>();
+    durNull.put("dur", null);
+    assertFalse(type.has(type.construct(durNull), "dur"));
+  }
+
+  @Test
+  public void bareJavaNullRepeatedMessageAndMapValuesAreSkippedLikeCelNull() throws Exception {
+    // A bare null (or CelNull.INSTANCE) element value in a repeated nullable-message field, and a
+    // null value in a map<string, Message> field, must be skipped (elided) exactly like
+    // CelNull.INSTANCE — exercising the nullable-message skip branches of the repeated and map
+    // loops. Without these the null would flow into toProto/messageValue and dereference.
+    var child =
+        FileDescriptor.buildFrom(
+                FileDescriptorProto.newBuilder()
+                    .setName("child.proto")
+                    .setPackage("test")
+                    .setSyntax("proto3")
+                    .addMessageType(
+                        DescriptorProto.newBuilder()
+                            .setName("Child")
+                            .addField(
+                                FieldDescriptorProto.newBuilder()
+                                    .setName("name")
+                                    .setNumber(1)
+                                    .setType(FieldDescriptorProto.Type.TYPE_STRING)))
+                    .build(),
+                new FileDescriptor[] {})
+            .findMessageTypeByName("Child");
+    var file =
+        FileDescriptorProto.newBuilder()
+            .setName("host.proto")
+            .setPackage("test")
+            .setSyntax("proto3")
+            .addMessageType(
+                DescriptorProto.newBuilder()
+                    .setName("Host")
+                    .addField(
+                        FieldDescriptorProto.newBuilder()
+                            .setName("kids")
+                            .setNumber(1)
+                            .setType(FieldDescriptorProto.Type.TYPE_MESSAGE)
+                            .setTypeName(".test.Child")
+                            .setLabel(FieldDescriptorProto.Label.LABEL_REPEATED))
+                    .addNestedType(
+                        DescriptorProto.newBuilder()
+                            .setName("EntriesEntry")
+                            .setOptions(MessageOptions.newBuilder().setMapEntry(true))
+                            .addField(
+                                FieldDescriptorProto.newBuilder()
+                                    .setName("key")
+                                    .setNumber(1)
+                                    .setType(FieldDescriptorProto.Type.TYPE_STRING))
+                            .addField(
+                                FieldDescriptorProto.newBuilder()
+                                    .setName("value")
+                                    .setNumber(2)
+                                    .setType(FieldDescriptorProto.Type.TYPE_MESSAGE)
+                                    .setTypeName(".test.Child")))
+                    .addField(
+                        FieldDescriptorProto.newBuilder()
+                            .setName("entries")
+                            .setNumber(2)
+                            .setType(FieldDescriptorProto.Type.TYPE_MESSAGE)
+                            .setTypeName(".test.Host.EntriesEntry")
+                            .setLabel(FieldDescriptorProto.Label.LABEL_REPEATED)))
+            .build();
+    Descriptor d =
+        FileDescriptor.buildFrom(file, new FileDescriptor[] {child.getFile()})
+            .findMessageTypeByName("Host");
+    var type = new ProtobufType(d, child);
+    var firstChild = new ProtobufType(child).construct(Map.of("name", "a"));
+
+    // Repeated nullable-message field: bare null and CelNull.INSTANCE elements are skipped, so
+    // the resulting list carries only the non-null child for both input forms.
+    var repeatedBareNull = new HashMap<String, Object>();
+    repeatedBareNull.put("kids", Arrays.asList(null, firstChild, CelNull.INSTANCE));
+    var bareList = (List<?>) type.get(type.construct(repeatedBareNull), "kids");
+    assertEquals(1, bareList.size());
+    assertEquals("a", type.get(bareList.get(0), "name"));
+    var repeatedCelNull = new HashMap<String, Object>();
+    repeatedCelNull.put("kids", Arrays.asList(CelNull.INSTANCE, firstChild, CelNull.INSTANCE));
+    var celList = (List<?>) type.get(type.construct(repeatedCelNull), "kids");
+    assertEquals(1, celList.size());
+    assertEquals("a", type.get(celList.get(0), "name"));
+
+    // Map<string, Child>: a bare null entry value (and a CelNull.INSTANCE entry value) is
+    // skipped, leaving only the non-null entry.
+    var nullEntryMap = new HashMap<String, Object>();
+    nullEntryMap.put("skipme", null);
+    nullEntryMap.put("present", firstChild);
+    var mapBareNull = new HashMap<String, Object>();
+    mapBareNull.put("entries", nullEntryMap);
+    var bareMap = (Map<?, ?>) type.get(type.construct(mapBareNull), "entries");
+    assertEquals(1, bareMap.size());
+    assertEquals("a", type.get(Objects.requireNonNull(bareMap.get("present")), "name"));
+  }
+
+  @Test
   public void constructionRangeFailuresKeepTheOverflowCategory() throws Exception {
     var type = new ProtobufType(descriptor());
     for (Map<String, Object> fields :
