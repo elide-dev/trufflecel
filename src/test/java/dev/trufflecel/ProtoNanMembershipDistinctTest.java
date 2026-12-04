@@ -275,6 +275,18 @@ public class ProtoNanMembershipDistinctTest {
     assertFalse(env.compile("r in [p, q]").test(bindings));
   }
 
+  @Test
+  public void hostValuesEqualListAndMapBranchesRemainCovered() {
+    // == over lists/maps now routes through Functions.celEqual, so Values.equal's list/map
+    // recursion is only reached by host equality callers; pin the unequal-element, unequal-value
+    // and missing-key branches so coverage stays above the floor after that rerouting.
+    assertFalse(Values.equal(List.of(1L, 2L, 3L), List.of(1L, 4L, 3L)));
+    assertTrue(Values.equal(List.of(1L, 2L), List.of(1L, 2L)));
+    assertFalse(Values.equal(Map.of("k", 1L), Map.of("k", 2L)));
+    assertFalse(Values.equal(Map.of("k", 1L), Map.of("other", 1L)));
+    assertTrue(Values.equal(Map.of("k", 1L), Map.of("k", 1L)));
+  }
+
   private static Descriptor baseDescriptor() throws Exception {
     return FileDescriptor.buildFrom(
             FileDescriptorProto.newBuilder()
