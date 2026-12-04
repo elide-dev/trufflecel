@@ -117,8 +117,9 @@ public class ParserTest {
           assertThrows(c.source, CelException.class, () -> Cel.compile(c.source));
       assertEquals(c.source, CelException.Code.SYNTAX, failure.code());
       assertEquals(c.source + " -> " + failure.getMessage(), c.offset, failure.offset());
-      assertTrue(
-          c.source + " -> " + failure.getMessage(), failure.getMessage().contains(c.fragment));
+      String message = failure.getMessage();
+      assertNotNull(message);
+      assertTrue(c.source + " -> " + message, message.contains(c.fragment));
     }
   }
 
