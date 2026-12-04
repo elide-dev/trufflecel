@@ -72,46 +72,57 @@ public final class PojoProcessor extends AbstractProcessor {
               + first.getQualifiedName()
               + ")");
     var properties = new LinkedHashMap<String, Property>();
+    var accessors = new HashSet<ExecutableElement>();
+    var componentFields = new HashSet<String>();
     if (type.getKind() == ElementKind.RECORD) {
-      for (RecordComponentElement component : type.getRecordComponents())
+      for (RecordComponentElement component : type.getRecordComponents()) {
+        String simpleName = component.getSimpleName().toString();
+        componentFields.add(simpleName);
+        ExecutableElement accessor = component.getAccessor();
+        accessors.add(accessor);
         property(
             properties,
             component,
-            component.getSimpleName().toString(),
-            component.getSimpleName() + "()",
-            component.asType());
-    } else {
-      for (Element member : processingEnv.getElementUtils().getAllMembers(type)) {
-        var configuration = annotation(member, FIELD);
-        if (Boolean.TRUE.equals(configuration.get("ignore"))) continue;
-        if (!member.getModifiers().contains(Modifier.PUBLIC)
-            || member.getModifiers().contains(Modifier.STATIC)) {
-          if (!configuration.isEmpty())
-            error(member, "@CelField requires a public instance field or getter");
-          continue;
-        }
-        if (member.getKind() == ElementKind.FIELD) {
+            simpleName,
+            simpleName + "()",
+            component.asType(),
+            fieldAnnotation(component, accessor));
+      }
+    }
+    for (Element member : processingEnv.getElementUtils().getAllMembers(type)) {
+      if (member.getKind() == ElementKind.FIELD
+          && componentFields.contains(member.getSimpleName().toString())) continue;
+      var configuration = annotation(member, FIELD);
+      if (Boolean.TRUE.equals(configuration.get("ignore"))) continue;
+      if (!member.getModifiers().contains(Modifier.PUBLIC)
+          || member.getModifiers().contains(Modifier.STATIC)) {
+        if (!configuration.isEmpty())
+          error(member, "@CelField requires a public instance field or getter");
+        continue;
+      }
+      if (member.getKind() == ElementKind.FIELD) {
+        property(
+            properties,
+            member,
+            member.getSimpleName().toString(),
+            member.getSimpleName().toString(),
+            processingEnv.getTypeUtils().asMemberOf((DeclaredType) type.asType(), member),
+            configuration);
+      } else if (member instanceof ExecutableElement method && !accessors.contains(method)) {
+        var resolved =
+            (ExecutableType)
+                processingEnv.getTypeUtils().asMemberOf((DeclaredType) type.asType(), member);
+        String getter = getter(method, resolved.getReturnType());
+        if (getter != null)
           property(
               properties,
               member,
-              member.getSimpleName().toString(),
-              member.getSimpleName().toString(),
-              processingEnv.getTypeUtils().asMemberOf((DeclaredType) type.asType(), member));
-        } else if (member instanceof ExecutableElement method) {
-          var resolved =
-              (ExecutableType)
-                  processingEnv.getTypeUtils().asMemberOf((DeclaredType) type.asType(), member);
-          String getter = getter(method, resolved.getReturnType());
-          if (getter != null)
-            property(
-                properties,
-                member,
-                getter,
-                member.getSimpleName() + "()",
-                resolved.getReturnType());
-          else if (!configuration.isEmpty())
-            error(member, "@CelField requires a zero-argument non-void getter");
-        }
+              getter,
+              member.getSimpleName() + "()",
+              resolved.getReturnType(),
+              configuration);
+        else if (!configuration.isEmpty())
+          error(member, "@CelField requires a zero-argument non-void getter");
       }
     }
     var fields = new ArrayList<String>();
@@ -189,8 +200,12 @@ public final class PojoProcessor extends AbstractProcessor {
   }
 
   private void property(
-      Map<String, Property> fields, Element element, String name, String access, TypeMirror type) {
-    var annotation = annotation(element, FIELD);
+      Map<String, Property> fields,
+      Element element,
+      String name,
+      String access,
+      TypeMirror type,
+      Map<String, Object> annotation) {
     if (!annotation.isEmpty()) {
       if (Boolean.TRUE.equals(annotation.get("ignore"))) return;
       String override = value(annotation);
@@ -199,6 +214,24 @@ public final class PojoProcessor extends AbstractProcessor {
     if (!name.matches("[A-Za-z_][A-Za-z_0-9]*")) error(element, "invalid CEL field name: " + name);
     else if (fields.putIfAbsent(name, new Property(name, access, type, element)) != null)
       error(element, "duplicate CEL field: " + name);
+  }
+
+  /**
+   * The effective {@code @CelField} annotation for a record component, combining annotations
+   * declared on the component header with those on its accessor method. JLS propagation goes only
+   * header-to-members, so an annotation placed directly on an accessor body is invisible on the
+   * component element; merging both keeps header placement working while honoring accessor-targeted
+   * {@code @CelField}. When both declare an annotation with differing values, the accessor
+   * declaration takes precedence as the more explicit placement.
+   */
+  private Map<String, Object> fieldAnnotation(Element component, ExecutableElement accessor) {
+    var componentAnnotation = annotation(component, FIELD);
+    var accessorAnnotation = annotation(accessor, FIELD);
+    if (accessorAnnotation.isEmpty()) return componentAnnotation;
+    if (componentAnnotation.isEmpty()) return accessorAnnotation;
+    var merged = new HashMap<>(componentAnnotation);
+    merged.putAll(accessorAnnotation);
+    return merged;
   }
 
   private Conversion convert(TypeMirror mirror, String access, Element element) {

@@ -240,7 +240,19 @@ public final class PojoProcessorTest {
             Map.entry("@CelPojo class Bad {} class BadCel {}", "cannot generate adapter"),
             Map.entry(
                 "@CelPojo(\"example.Foo\") class A {} @CelPojo(\"example.Foo\") class B {}",
-                "duplicate CEL object type name: example.Foo"));
+                "duplicate CEL object type name: example.Foo"),
+            // Records now diagnose @CelField on method bodies just like classes (parity): a void
+            // body method, an annotated static body method, and a renamed derived accessor that
+            // collides with a component property all fail with a compiler diagnostic instead of
+            // being silently dropped.
+            Map.entry(
+                "@CelPojo record Bad(int x) { @CelField public void m() {} }", "zero-argument"),
+            Map.entry(
+                "@CelPojo record Bad(int x) { @CelField public static int m() { return 1; } }",
+                "public instance"),
+            Map.entry(
+                "@CelPojo record Bad(int value) { @CelField(\"value\") public int extra() { return 0; } }",
+                "duplicate CEL field"));
     for (var entry : invalid.entrySet()) {
       var result = compile(true, "Bad", "import dev.trufflecel.*; " + entry.getKey());
       assertFalse(entry.getKey(), result.success);
@@ -323,5 +335,68 @@ public final class PojoProcessorTest {
     assertTrue(distinct.generated.containsKey("OneCel.java"));
     assertTrue(distinct.generated.containsKey("TwoCel.java"));
     assertTrue(distinct.generated.containsKey("ThreeCel.java"));
+  }
+
+  @Test
+  public void honorsCelFieldOnRecordAccessorsAndDerivedMethods() throws Exception {
+    // A record accessor renamed via @CelField on the method body must be honored, mirroring
+    // class getter behavior. Before the fix this placement was silently dropped.
+    var renamed =
+        compile(
+            true,
+            "rc.Renamed",
+            """
+            package rc;
+            import dev.trufflecel.*;
+            @CelPojo public record Renamed(int foo) {
+              @CelField("bar") @Override public int foo() { return foo; }
+            }
+            """);
+    assertTrue(renamed.diagnostics, renamed.success);
+    String renamedSource = renamed.generated.get("rc/RenamedCel.java");
+    assertNotNull(renamedSource);
+    assertTrue(renamedSource, renamedSource.contains("\"bar\""));
+    assertTrue(renamedSource, renamedSource.contains("value.foo()"));
+    assertFalse(renamedSource, renamedSource.contains("\"foo\""));
+
+    // Combined migration scenario: a derived accessor is exposed under a renamed CEL field while
+    // the canonical component accessor is ignored. Neither may be dropped silently.
+    var combined =
+        compile(
+            true,
+            "rc.Accessors",
+            """
+            package rc;
+            import dev.trufflecel.*;
+            @CelPojo("app.R") public record Accessors(int value) {
+              @CelField("renamed") public int doubled() { return value * 2; }
+              @CelField(ignore = true) @Override public int value() { return value; }
+            }
+            """);
+    assertTrue(combined.diagnostics, combined.success);
+    String combinedSource = combined.generated.get("rc/AccessorsCel.java");
+    assertNotNull(combinedSource);
+    assertTrue(combinedSource, combinedSource.contains("\"renamed\""));
+    assertTrue(combinedSource, combinedSource.contains("value.doubled()"));
+    assertFalse(combinedSource, combinedSource.contains("\"value\""));
+    assertFalse(combinedSource, combinedSource.contains("value.value()"));
+
+    // Header placement on a record component must keep working (regression): the integration
+    // docs document exactly this shape.
+    var header =
+        compile(
+            true,
+            "rc.Header",
+            """
+            package rc;
+            import dev.trufflecel.*;
+            @CelPojo("app.User") public record Header(long id, @CelField("display_name") String displayName) {}
+            """);
+    assertTrue(header.diagnostics, header.success);
+    String headerSource = header.generated.get("rc/HeaderCel.java");
+    assertNotNull(headerSource);
+    assertTrue(headerSource, headerSource.contains("\"display_name\""));
+    assertTrue(headerSource, headerSource.contains("value.displayName()"));
+    assertTrue(headerSource, headerSource.contains("\"id\""));
   }
 }
