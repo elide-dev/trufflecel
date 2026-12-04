@@ -190,13 +190,26 @@ public class BoundaryTest {
     var generous =
         Cel.newBuilder().variable("x", CelType.STRING).evaluationBudget(20_000_000).build();
     String large = "x".repeat(1_000_001);
-    for (String expression : List.of("'a'.replace('a', x)", "'%s'.format([x])"))
+    for (String expression : List.of("'a'.replace('a', x)", "'%s'.format([x])", "x.split('')"))
       assertEquals(
           CelException.Code.RESOURCE_EXHAUSTED,
           assertThrows(
                   CelException.class,
                   () -> generous.compile(expression).evaluate(Map.of("x", large)))
               .code());
+    // The non-empty-separator branch shares the same per-part charge and absolute cap.
+    assertEquals(
+        CelException.Code.RESOURCE_EXHAUSTED,
+        assertThrows(
+                CelException.class,
+                () ->
+                    generous.compile("x.split(',')").evaluate(Map.of("x", "a,".repeat(1_000_000))))
+            .code());
+    // The cap holds one level below the boundary: 1,000,000 parts succeed under the raised budget.
+    assertEquals(
+        1_000_000,
+        ((List<?>) generous.compile("x.split('')").evaluate(Map.of("x", "x".repeat(1_000_000))))
+            .size());
     Object nested = 1L;
     for (int i = 0; i < 103; i++) nested = List.of(nested);
     Object deeplyNested = nested;
