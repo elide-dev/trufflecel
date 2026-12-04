@@ -81,6 +81,7 @@ final class EncoderFunctions {
       } else {
         var reader = new JsonReader(new StringReader(text));
         reader.setStrictness(Strictness.STRICT);
+        reader.setNestingLimit(ctx.environment.maxDepth + 1);
         value = read(reader, ctx, 0);
         var unused = reader.peek(); // Strict mode requires end-of-document after a complete value.
       }
