@@ -373,4 +373,40 @@ public final class PojoTest {
     assertSame(bigShared, pairType.get(result, "a"));
     assertSame(bigShared, pairType.get(result, "b"));
   }
+
+  @Test
+  public void definiteMismatchesPropagateThroughPojoEquality() {
+    var type = PojoFixtures_ScalarsCel.INSTANCE;
+    var userType = PojoFixtures_UserCel.INSTANCE;
+    var environment =
+        userType
+            .register(type.register(Cel.newBuilder()))
+            .variable("a", CelType.of(type.name()))
+            .variable("b", CelType.of(type.name()))
+            .build();
+    var finiteA = type.construct(Map.of("f", 1.5));
+    var finiteB = type.construct(Map.of("f", 1.5));
+    var different = type.construct(Map.of("f", 2.5));
+    // Equal snapshots stay equal; a definite field mismatch short-circuits to false, deferring
+    // to PojoType.equal which routes PojoType.Value pairs field-wise through Values.equalDeep.
+    assertTrue(environment.compile("a == b").test(Map.of("a", finiteA, "b", finiteB)));
+    assertFalse(environment.compile("a == b").test(Map.of("a", finiteA, "b", different)));
+    assertFalse(environment.compile("a in [b]").test(Map.of("a", finiteA, "b", different)));
+    // Values.equalDeep mirrors Values.equal for mismatched-type and field-count pojo pairs.
+    // PojoType.Value leaves are scalar-validated, so they never contain nested Unknown; the
+    // pojo branch delegates to the boolean Values.equal for structural field-wise comparison.
+    assertEquals(Boolean.FALSE, Values.equalDeep(finiteA, userType.construct(Map.of())));
+    var onlyF = type.construct(Map.of("f", 1.5));
+    var fAndN = type.construct(Map.of("f", 1.5, "n", 2.5));
+    assertEquals(Boolean.FALSE, Values.equalDeep(onlyF, fAndN));
+    var onlyN = type.construct(Map.of("n", 2.5));
+    assertEquals(Boolean.FALSE, Values.equalDeep(onlyF, onlyN));
+    assertEquals(Boolean.TRUE, Values.equalDeep(finiteA, finiteB));
+    // Distinct non-NaN snapshots compare unequal through the sets/optional paths too.
+    assertFalse(environment.compile("a != b").test(Map.of("a", finiteA, "b", finiteB)));
+    assertTrue(environment.compile("a != b").test(Map.of("a", finiteA, "b", different)));
+    // A PojoType.Value compared against a non-pojo operand is definitely unequal.
+    var unchecked = userType.register(type.register(Cel.newBuilder().inferVariables(true))).build();
+    assertFalse(unchecked.compile("a == 1").test(Map.of("a", finiteA)));
+  }
 }

@@ -330,12 +330,9 @@ final class ExtensionFunctions {
         case "sets.contains":
           return containsAll((List<?>) a, (List<?>) args[1], ctx);
         case "sets.equivalent":
-          return containsAll((List<?>) a, (List<?>) args[1], ctx)
-              && containsAll((List<?>) args[1], (List<?>) a, ctx);
+          return setEquivalent((List<?>) a, (List<?>) args[1], ctx);
         case "sets.intersects":
-          for (Object item : (List<?>) args[1])
-            if (setContains((List<?>) a, item, ctx)) return true;
-          return false;
+          return setIntersects((List<?>) a, (List<?>) args[1], ctx);
         case "base64.encode", "base64.encodeUrl":
           Bytes bytes = (Bytes) a;
           ctx.charge(4L * ((bytes.size() + 2L) / 3));
@@ -445,18 +442,44 @@ final class ExtensionFunctions {
     return Math.toIntExact((Long) value);
   }
 
-  private static boolean containsAll(List<?> values, List<?> requested, EvalContext ctx) {
-    for (Object item : requested) if (!setContains(values, item, ctx)) return false;
-    return true;
+  private static Object containsAll(List<?> values, List<?> requested, EvalContext ctx) {
+    Unknown unknown = null;
+    for (Object item : requested) {
+      Object r = setContains(values, item, ctx);
+      if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
+      else if (Boolean.FALSE.equals(r)) return false;
+    }
+    return unknown != null ? unknown : true;
   }
 
-  private static boolean setContains(List<?> values, Object item, EvalContext ctx) {
+  private static Object setContains(List<?> values, Object item, EvalContext ctx) {
+    Unknown unknown = null;
     for (Object candidate : values) {
       ctx.tick();
-      if ((Boolean) Functions.apply("==", new Object[] {candidate, item}, ctx.environment))
-        return true;
+      Object r = Functions.apply("==", new Object[] {candidate, item}, ctx.environment);
+      if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
+      else if (Boolean.TRUE.equals(r)) return true;
     }
-    return false;
+    return unknown != null ? unknown : false;
+  }
+
+  private static Object setIntersects(List<?> values, List<?> requested, EvalContext ctx) {
+    Unknown unknown = null;
+    for (Object item : requested) {
+      Object r = setContains(values, item, ctx);
+      if (Boolean.TRUE.equals(r)) return true;
+      if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
+    }
+    return unknown != null ? unknown : false;
+  }
+
+  private static Object setEquivalent(List<?> a, List<?> b, EvalContext ctx) {
+    Object forward = containsAll(a, b, ctx);
+    if (Boolean.FALSE.equals(forward)) return false;
+    Object reverse = containsAll(b, a, ctx);
+    if (Boolean.FALSE.equals(reverse)) return false;
+    if (forward instanceof Unknown u) return reverse instanceof Unknown v ? u.merge(v) : u;
+    return reverse;
   }
 
   private static void flatten(

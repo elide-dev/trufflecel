@@ -356,6 +356,52 @@ final class Values {
   }
 
   /**
+   * Strict equality used by {@code ==}, {@code !=} and {@code in}: like {@link #equal}, but
+   * surfaces a nested {@link Unknown} sentinel instead of collapsing it to a boolean. A sentinel
+   * reached inside a host-supplied list, map, optional or record field makes the comparison
+   * indeterminate, mirroring the top-level merge in {@code ExprNode.scalarBinary}/{@code call}.
+   * Returns {@link Boolean} when no sentinel is encountered, else the merge of all sentinels.
+   */
+  @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
+  static Object equalDeep(Object a, Object b) {
+    if (a instanceof Unknown u) return b instanceof Unknown v ? u.merge(v) : u;
+    if (b instanceof Unknown u) return u;
+    if (a instanceof OptionalValue x && b instanceof OptionalValue y) {
+      if (x.present() != y.present()) return Boolean.FALSE;
+      return x.present() ? equalDeep(x.value(), y.value()) : Boolean.TRUE;
+    }
+    if (a instanceof List<?> x && b instanceof List<?> y) {
+      if (x.size() != y.size()) return Boolean.FALSE;
+      Unknown unknown = null;
+      for (int i = 0; i < x.size(); i++) {
+        Object r = equalDeep(x.get(i), y.get(i));
+        if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
+        else if (Boolean.FALSE.equals(r)) return Boolean.FALSE;
+      }
+      return unknown != null ? unknown : Boolean.TRUE;
+    }
+    if (a instanceof Map<?, ?> x && b instanceof Map<?, ?> y) {
+      if (x.size() != y.size()) return Boolean.FALSE;
+      Unknown unknown = null;
+      for (var entry : x.entrySet()) {
+        Object key = key(y, entry.getKey());
+        if (key == null) return Boolean.FALSE;
+        Object r = equalDeep(entry.getValue(), present(y, key));
+        if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
+        else if (Boolean.FALSE.equals(r)) return Boolean.FALSE;
+      }
+      return unknown != null ? unknown : Boolean.TRUE;
+    }
+    if (a instanceof PojoType.Value x && b instanceof PojoType.Value y) {
+      // PojoType.Value fields are built through Values.in with scalar-validated leaves, so they
+      // never contain an Unknown sentinel; delegate to the boolean structural equality, which
+      // also recurses through nested pojo/list/map fields via the unchanged Values.equal.
+      return equal(x, y);
+    }
+    return equal(a, b);
+  }
+
+  /**
    * Reads a key the caller found present in a map that never stores null values: CEL maps ({@link
    * #in} maps host nulls to {@link CelNull}, and guest-built maps only store evaluated values) and
    * environment registries, whose builders reject null registrations.
