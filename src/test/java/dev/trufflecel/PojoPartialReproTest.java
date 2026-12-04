@@ -86,9 +86,11 @@ public class PojoPartialReproTest {
     assertNotNull("disjoint sibling should keep NO_SUCH_KEY", error);
     assertEquals(CelException.Code.NO_SUCH_KEY, error.code());
     assertEquals(Set.of(), partial.unknownAttributes());
+    var message = error.getMessage();
+    assertNotNull("message should be present", message);
     assertTrue(
         "message should be consistent with maps",
-        error.getMessage().contains("no such key: groups"));
+        message.contains("no such key: groups"));
   }
 
   /** Resolving the unknown leaf and retrying completes evaluation via resolve-and-retry. */
