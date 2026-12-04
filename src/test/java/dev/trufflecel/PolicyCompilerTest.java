@@ -484,7 +484,8 @@ public class PolicyCompilerTest {
                         - condition: 'true'
                           output: "['FALLBACK']"
                     """));
-    assertTrue(Objects.requireNonNull(guardedOutputDeadChoice.getMessage()).contains("unreachable"));
+    assertTrue(
+        Objects.requireNonNull(guardedOutputDeadChoice.getMessage()).contains("unreachable"));
     // A top-level aggregate whose guarded entry nests a non-exhaustive match
     // subrule still compiles and evaluates: the subrule is pruned when it does
     // not match and included when it does, and the always-present aggregate is
