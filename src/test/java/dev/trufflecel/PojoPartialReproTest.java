@@ -88,9 +88,7 @@ public class PojoPartialReproTest {
     assertEquals(Set.of(), partial.unknownAttributes());
     var message = error.getMessage();
     assertNotNull("message should be present", message);
-    assertTrue(
-        "message should be consistent with maps",
-        message.contains("no such key: groups"));
+    assertTrue("message should be consistent with maps", message.contains("no such key: groups"));
   }
 
   /** Resolving the unknown leaf and retrying completes evaluation via resolve-and-retry. */
