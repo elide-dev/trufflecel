@@ -82,12 +82,13 @@ public class PojoPartialReproTest {
     var env = userEnv();
     var activation = PartialActivation.of(Map.of("u", partialUser()), STATE_DEEP);
     var partial = env.compile("dyn(u).groups").partialEvaluate(activation);
-    assertNotNull("disjoint sibling should keep NO_SUCH_KEY", partial.error());
-    assertEquals(CelException.Code.NO_SUCH_KEY, partial.error().code());
+    var error = partial.error();
+    assertNotNull("disjoint sibling should keep NO_SUCH_KEY", error);
+    assertEquals(CelException.Code.NO_SUCH_KEY, error.code());
     assertEquals(Set.of(), partial.unknownAttributes());
     assertTrue(
         "message should be consistent with maps",
-        partial.error().getMessage().contains("no such key: groups"));
+        error.getMessage().contains("no such key: groups"));
   }
 
   /** Resolving the unknown leaf and retrying completes evaluation via resolve-and-retry. */
