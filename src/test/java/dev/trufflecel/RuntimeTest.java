@@ -1125,6 +1125,15 @@ public class RuntimeTest {
     assertFalse(Cel.compile("v == {'k': 1, 'z': 2}").test(Map.of("v", Map.of("k", 1L, "z", 3L))));
     // A list compared against a scalar is definitely unequal.
     assertFalse(Cel.compile("v == 1").test(Map.of("v", nested)));
+    var twoUnknownMap = Map.of("k1", a, "k2", b);
+    assertEquals(both, Cel.compile("3 in v").evaluate(Map.of("v", List.of(a, b))));
+    assertEquals(
+        both, Cel.compile("v == w").evaluate(Map.of("v", twoUnknownMap, "w", twoUnknownMap)));
+    assertEquals(
+        both, Cel.compile("sets.contains(v, [3, 4])").evaluate(Map.of("v", List.of(a, b))));
+    assertEquals(
+        both, Cel.compile("sets.intersects(v, [3, 4])").evaluate(Map.of("v", List.of(a, b))));
+    assertEquals(a, Cel.compile("sets.equivalent([1], v)").evaluate(Map.of("v", List.of(1L, a))));
   }
 
   @Test
