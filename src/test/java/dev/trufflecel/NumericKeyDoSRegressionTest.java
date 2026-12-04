@@ -163,10 +163,9 @@ public class NumericKeyDoSRegressionTest {
     var receiver = new LinkedHashMap<Object, String>();
     receiver.put(1L, "a");
     receiver.put(new UInt(1), "b");
-    var ex =
-        assertThrows(
-            CelException.class,
-            () -> env.compile("m.transformMap(k, v, v)").evaluate(Map.of("m", receiver)));
+    var program = env.compile("m.transformMap(k, v, v)");
+    var args = Map.of("m", receiver);
+    var ex = assertThrows(CelException.class, () -> program.evaluate(args));
     assertEquals(CelException.Code.INVALID_ARGUMENT, ex.code());
     String message = ex.getMessage();
     assertNotNull(message);
@@ -178,10 +177,9 @@ public class NumericKeyDoSRegressionTest {
     var env = Cel.newBuilder().inferVariables(true).build();
     var receiver = new LinkedHashMap<Object, String>();
     receiver.put(1.0, "x");
-    var ex =
-        assertThrows(
-            CelException.class,
-            () -> env.compile("m.transformMap(k, v, v)").evaluate(Map.of("m", receiver)));
+    var doubleProgram = env.compile("m.transformMap(k, v, v)");
+    var doubleArgs = Map.of("m", receiver);
+    var ex = assertThrows(CelException.class, () -> doubleProgram.evaluate(doubleArgs));
     assertEquals(CelException.Code.INVALID_ARGUMENT, ex.code());
     String message = ex.getMessage();
     assertNotNull(message);
@@ -194,12 +192,9 @@ public class NumericKeyDoSRegressionTest {
     var receiver = new LinkedHashMap<Object, String>();
     receiver.put(1L, "a");
     receiver.put(new UInt(1), "b");
-    var ex =
-        assertThrows(
-            CelException.class,
-            () ->
-                env.compile("m.transformMap(k, v, v).transformMap(k, v, v)")
-                    .evaluate(Map.of("m", receiver)));
+    var chainedProgram = env.compile("m.transformMap(k, v, v).transformMap(k, v, v)");
+    var chainedArgs = Map.of("m", receiver);
+    var ex = assertThrows(CelException.class, () -> chainedProgram.evaluate(chainedArgs));
     assertEquals(CelException.Code.INVALID_ARGUMENT, ex.code());
   }
 
@@ -217,15 +212,11 @@ public class NumericKeyDoSRegressionTest {
     var doubleKey = new LinkedHashMap<Object, String>();
     doubleKey.put(1.0, "x");
     for (var receiver : List.of(crossType, doubleKey)) {
-      var fast =
-          assertThrows(
-              CelException.class, () -> env.compile(source).evaluate(Map.of("m", receiver)));
-      var canonical =
-          assertThrows(
-              CelException.class,
-              () ->
-                  CanonicalAst.program(env, CanonicalAst.parse(env, source))
-                      .evaluate(Map.of("m", receiver)));
+      var fastArgs = Map.of("m", receiver);
+      var fastProgram = env.compile(source);
+      var fast = assertThrows(CelException.class, () -> fastProgram.evaluate(fastArgs));
+      var canonicalProgram = CanonicalAst.program(env, CanonicalAst.parse(env, source));
+      var canonical = assertThrows(CelException.class, () -> canonicalProgram.evaluate(fastArgs));
       assertEquals(
           "fast and canonical paths reject " + receiver + " identically",
           fast.code(),
