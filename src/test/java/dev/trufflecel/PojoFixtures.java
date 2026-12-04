@@ -46,7 +46,7 @@ public final class PojoFixtures {
 
     @CelField("upper")
     public String upperName() {
-      return name.toUpperCase();
+      return name.toUpperCase(Locale.ROOT);
     }
   }
 
