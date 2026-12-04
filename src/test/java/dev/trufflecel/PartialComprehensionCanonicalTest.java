@@ -4,6 +4,7 @@ import static org.junit.Assert.*;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import org.junit.Test;
 
 /**
@@ -205,5 +206,83 @@ public class PartialComprehensionCanonicalTest {
     assertTrue(canonical.value() instanceof Unknown);
     assertEquals(Set.of("rows[0].secret", "rows[1].secret"), canonical.unknownAttributes());
     assertFalse(canonical.isComplete());
+  }
+
+  /**
+   * Builds a non-macro comprehension ({@code acc = false; for r in rows: if cond: acc = acc; return
+   * acc}) whose loop condition is {@code cond}. The standard macros never produce an unknown loop
+   * condition ({@code all}/{@code exists} wrap theirs in {@code @not_strictly_false}, which returns
+   * a boolean for unknown input; {@code filter}/{@code map} use {@code literal(true)}), so this
+   * directly exercises {@link ComprehensionNode}'s handling of a loop condition that itself
+   * evaluates to {@link Unknown}, as produced by an arbitrary non-macro comprehension.
+   */
+  private static Program customComprehensionLoop(Function<String, Ast.Node> condition) {
+    Macro loop =
+        Macro.global(
+            "partialLoop",
+            1,
+            (ctx, target, args) -> {
+              String acc = ctx.freshName();
+              String iter = ctx.freshName();
+              return Ast.Node.comprehension(
+                  acc,
+                  iter,
+                  "",
+                  args.get(0),
+                  Ast.Node.literal(false),
+                  condition.apply(iter),
+                  Ast.Node.identifier(acc),
+                  Ast.Node.identifier(acc));
+            });
+    Environment env = Cel.newBuilder().variable("rows", CelType.DYN).macro(loop).build();
+    return env.compile("partialLoop(rows)");
+  }
+
+  private static Ast.Node secretEqOne(String iter) {
+    return Ast.Node.call(
+        "==", Ast.Node.select(Ast.Node.identifier(iter), "secret", false), Ast.Node.literal(1));
+  }
+
+  private static Ast.Node secretEqOneAndNameIsA(String iter) {
+    return Ast.Node.call(
+        "&&",
+        secretEqOne(iter),
+        Ast.Node.call(
+            "==",
+            Ast.Node.select(Ast.Node.identifier(iter), "name", false),
+            Ast.Node.literal("a")));
+  }
+
+  /**
+   * A non-macro comprehension whose loop condition is unknown on every iteration merges the
+   * per-iteration unknowns across iterations (the {@code unknown.merge} arm of the condition path),
+   * returning the carried merged unknown rather than short-circuiting the whole comprehension.
+   */
+  @Test
+  public void customComprehensionMergesUnknownLoopConditionsAcrossIterations() {
+    var activation = activation();
+    var result =
+        customComprehensionLoop(PartialComprehensionCanonicalTest::secretEqOne)
+            .partialEvaluate(activation);
+    assertEquals(new Unknown(Set.of("rows[0].secret", "rows[1].secret")), result.value());
+    assertEquals(Set.of("rows[0].secret", "rows[1].secret"), result.unknownAttributes());
+    assertFalse(result.isComplete());
+  }
+
+  /**
+   * When a non-macro comprehension carries an unknown from an earlier iteration and a later
+   * iteration's loop condition is definitively {@code false} (short-circuit break), the decisive
+   * short-circuit must win: the carried unknown is discarded and the accumulator is returned. This
+   * covers the {@code unknown != null && shortCircuited} arm of the final carried-unknown return.
+   */
+  @Test
+  public void customComprehensionShortCircuitDiscardsCarriedUnknown() {
+    var activation = activation();
+    var result =
+        customComprehensionLoop(PartialComprehensionCanonicalTest::secretEqOneAndNameIsA)
+            .partialEvaluate(activation);
+    assertEquals(false, result.value());
+    assertTrue(result.unknownAttributes().isEmpty());
+    assertTrue(result.isComplete());
   }
 }
