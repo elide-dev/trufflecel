@@ -783,3 +783,14 @@ java_test(
         "@maven//:junit_junit",
     ],
 )
+
+java_test(
+    name = "dottedInference",
+    srcs = ["DottedInferenceTest.java"],
+    test_class = "dev.trufflecel.DottedInferenceTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)

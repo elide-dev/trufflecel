@@ -243,7 +243,8 @@ public final class Environment {
       var free = new TreeSet<String>();
       node.free(Set.of(), free);
       boolean mutable = false;
-      for (String name : free)
+      for (String name : free) {
+        if (name.startsWith(".")) name = name.substring(1);
         if (resolve(name, constants.keySet()) == null
             && resolve(name, objectTypes.keySet()) == null
             && builtinType(name) == null
@@ -258,6 +259,7 @@ public final class Environment {
             declarations.put(name, CelType.DYN);
           }
         }
+      }
     }
     var checker = new Checker(this, declarations, check);
     CelType result = checker.check(node, Map.of()).finish();
