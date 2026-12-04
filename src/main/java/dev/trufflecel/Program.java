@@ -264,6 +264,11 @@ public final class Program {
     return target;
   }
 
+  /** Container used to accept candidate-name attribute resolutions on the partial retry path. */
+  String container() {
+    return environment.container;
+  }
+
   Object evaluateInternal(Map<String, ?> variables) {
     return target.call(arguments(variables));
   }
