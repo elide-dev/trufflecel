@@ -1247,6 +1247,14 @@ public final class NegativeCases {
     c("wrapper-unknown-field", "google.protobuf.Int32Value{no: 1}").staticType();
     c("wrapper-field-type", "google.protobuf.Int32Value{value: 'a'}")
         .type(CelException.Code.NO_OVERLOAD);
+    c("duration-field-type", "google.protobuf.Duration{seconds: 'a'}")
+        .type(CelException.Code.INVALID_ARGUMENT);
+    c("timestamp-field-type", "google.protobuf.Timestamp{seconds: 1u}")
+        .type(CelException.Code.INVALID_ARGUMENT);
+    c("any-field-type", "google.protobuf.Any{type_url: 1}")
+        .type(CelException.Code.INVALID_ARGUMENT);
+    c("field-mask-field-type", "google.protobuf.FieldMask{paths: 1}")
+        .type(CelException.Code.INVALID_ARGUMENT);
   }
 
   private static void shortCircuit() {
