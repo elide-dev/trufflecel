@@ -472,5 +472,65 @@ public final class AstMacroTest {
 
     // An unknown standard-macro name never shadows anything.
     assertFalse(Macro.shadows("unknown", Macro.global("has", 1, noop)));
+
+    // Re-enabling a standard macro after a conflicting custom macro was registered
+    // (while that standard macro was disabled) must be rejected at build time, so
+    // that registration order cannot be used to silently shadow built-in expansions.
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            Cel.newBuilder()
+                .standardMacros(Set.of())
+                .macro(Macro.receiver("map", 2, noop))
+                .standardMacros(Macro.STANDARD)
+                .build());
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            Cel.newBuilder()
+                .standardMacros(Set.of("has"))
+                .macro(Macro.global("cel.bind", 3, noop))
+                .standardMacros(Macro.STANDARD)
+                .build());
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            Cel.newBuilder()
+                .standardMacros(Set.of("map"))
+                .macro(Macro.global("has", 1, noop))
+                .standardMacros(Macro.STANDARD)
+                .build());
+
+    // Re-enabling a non-conflicting standard macro after a custom registration
+    // succeeds: the guard is order-independent, not order-hostile.
+    Cel.newBuilder()
+        .standardMacros(Set.of())
+        .macro(Macro.receiver("custom", 2, noop))
+        .standardMacros(Macro.STANDARD)
+        .build();
+
+    // The build-time check fires before any silent shadowing can occur at parse time.
+    IllegalArgumentException buildError =
+        assertThrows(
+            IllegalArgumentException.class,
+            () ->
+                Cel.newBuilder()
+                    .standardMacros(Set.of())
+                    .macro(Macro.receiver("map", 2, (ctx, target, args) -> Ast.Node.literal(999L)))
+                    .standardMacros(Macro.STANDARD)
+                    .build());
+    assertTrue(buildError.getMessage().contains("map"));
+    assertTrue(buildError.getMessage().contains("standard"));
+
+    // toBuilder funnels through the same build-time validation: re-enabling a
+    // conflicting standard macro on a copied builder is also rejected.
+    Environment.Builder reEnable = base.toBuilder();
+    reEnable.standardMacros(Macro.STANDARD);
+    assertThrows(IllegalArgumentException.class, reEnable::build);
+
+    // toBuilder re-enabling a non-conflicting standard macro still succeeds.
+    Environment nonConflicting =
+        Cel.newBuilder().standardMacros(Set.of()).macro(Macro.receiver("custom", 2, noop)).build();
+    nonConflicting.toBuilder().standardMacros(Macro.STANDARD).build();
   }
 }
