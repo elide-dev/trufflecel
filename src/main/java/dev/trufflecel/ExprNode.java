@@ -1304,7 +1304,7 @@ class ExprNode extends CelNode {
               continue;
             }
           }
-          if (name.equals("transformMap")) mapped.put(key, predicate);
+          if (name.equals("transformMap")) mapped.putValidated(key, predicate);
           else if (name.equals("transformMapEntry")) {
             if (!(predicate instanceof Map<?, ?> entries)) throw Values.overload(name);
             mapped.mergeEntries(entries, ctx);
