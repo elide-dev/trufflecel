@@ -132,7 +132,8 @@ public class AdapterCheckerReproTest {
     var env = probeABuilder(Environment.Validation.DEFERRED).build();
     CelException checked = assertThrows(CelException.class, () -> env.compile("f(1)"));
     assertEquals(CelException.Code.TYPE, checked.code());
-    CelException runtime = assertThrows(CelException.class, () -> env.parse("f(1)").evaluate());
+    Program parsedF1 = env.parse("f(1)");
+    CelException runtime = assertThrows(CelException.class, parsedF1::evaluate);
     assertEquals(CelException.Code.NO_OVERLOAD, runtime.code());
   }
 
@@ -157,8 +158,8 @@ public class AdapterCheckerReproTest {
     assertEquals(3L, program.evaluate(Map.of("s", "abc")));
     // A value the adapter does not accept (a Long) keeps its natural type and matches neither
     // overload, so evaluation reports NO_OVERLOAD exactly as check time would for a typed binding.
-    CelException runtime =
-        assertThrows(CelException.class, () -> program.evaluate(Map.of("s", 7L)));
+    Map<String, Object> badArgs = Map.of("s", 7L);
+    CelException runtime = assertThrows(CelException.class, () -> program.evaluate(badArgs));
     assertEquals(CelException.Code.NO_OVERLOAD, runtime.code());
   }
 
@@ -186,7 +187,8 @@ public class AdapterCheckerReproTest {
     // ("no matching overload") and runtime reports NO_OVERLOAD, exactly as for any unmatched call.
     CelException checked = assertThrows(CelException.class, () -> env.compile("f(true)"));
     assertEquals(CelException.Code.TYPE, checked.code());
-    CelException runtime = assertThrows(CelException.class, () -> env.parse("f(true)").evaluate());
+    Program parsedFTrue = env.parse("f(true)");
+    CelException runtime = assertThrows(CelException.class, parsedFTrue::evaluate);
     assertEquals(CelException.Code.NO_OVERLOAD, runtime.code());
   }
 
@@ -207,8 +209,8 @@ public class AdapterCheckerReproTest {
             .build();
     CelException checked = assertThrows(CelException.class, () -> env.compile("f('hello')"));
     assertEquals(CelException.Code.TYPE, checked.code());
-    CelException runtime =
-        assertThrows(CelException.class, () -> env.parse("f('hello')").evaluate());
+    Program parsedFHello = env.parse("f('hello')");
+    CelException runtime = assertThrows(CelException.class, parsedFHello::evaluate);
     assertEquals(CelException.Code.NO_OVERLOAD, runtime.code());
   }
 
