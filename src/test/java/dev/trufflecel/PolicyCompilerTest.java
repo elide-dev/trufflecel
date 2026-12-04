@@ -434,6 +434,81 @@ public class PolicyCompilerTest {
   }
 
   @Test
+  public void unreachableChoiceUnderUnconditionalAggregateSubruleIsRejected() {
+    Environment env = Cel.newBuilder().variable("x", CelType.INT).build();
+    // An unconditional match choice nests an aggregate whose guarded entry itself
+    // nests a non-exhaustive match subrule. Aggregates always compile to
+    // optional.of(<list>) and are therefore always exhaustive, so the trailing
+    // choice is unreachable and must be rejected at compile time — matching the
+    // pinned fixture unreachable_under_unconditional_aggregate_subrule, which
+    // uses a guarded output in place of the nested match.
+    var nestedMatchDeadChoice =
+        assertThrows(
+            CelException.class,
+            () ->
+                PolicyCompiler.compile(
+                    env,
+                    """
+                    name: repro
+                    rule:
+                      match:
+                        - condition: 'true'
+                          rule:
+                            aggregate:
+                              - condition: 'x >= 0'
+                                rule:
+                                  match:
+                                    - condition: 'x == 1'
+                                      output: "'ONE'"
+                        - condition: 'true'
+                          output: "['FALLBACK']"
+                    """));
+    assertTrue(nestedMatchDeadChoice.getMessage().contains("unreachable"));
+    // Control: the identical shape with a guarded output (not a nested match) is
+    // already rejected; the fix must not regress it.
+    var guardedOutputDeadChoice =
+        assertThrows(
+            CelException.class,
+            () ->
+                PolicyCompiler.compile(
+                    env,
+                    """
+                    name: control
+                    rule:
+                      match:
+                        - condition: 'true'
+                          rule:
+                            aggregate:
+                              - condition: 'x >= 0'
+                                output: "'ONE'"
+                        - condition: 'true'
+                          output: "['FALLBACK']"
+                    """));
+    assertTrue(guardedOutputDeadChoice.getMessage().contains("unreachable"));
+    // A top-level aggregate whose guarded entry nests a non-exhaustive match
+    // subrule still compiles and evaluates: the subrule is pruned when it does
+    // not match and included when it does, and the always-present aggregate is
+    // extracted unconditionally rather than via the hasValue/dyn fallback.
+    var aggregate =
+        PolicyCompiler.compile(
+            env,
+            """
+            name: aggregate
+            rule:
+              aggregate:
+                - condition: 'x > 0'
+                  rule:
+                    match:
+                      - condition: 'x == 1'
+                        output: "'ONE'"
+                - output: "'always'"
+            """);
+    assertEquals(List.of("always"), aggregate.evaluate(Map.of("x", 0)));
+    assertEquals(List.of("ONE", "always"), aggregate.evaluate(Map.of("x", 1)));
+    assertEquals(List.of("always"), aggregate.evaluate(Map.of("x", 2)));
+  }
+
+  @Test
   public void scopeRecoveryAndTypeConstraintsRejectInvalidPolicies() {
     var env = Cel.newBuilder().variable("x", CelType.INT).build();
     for (String rule :
