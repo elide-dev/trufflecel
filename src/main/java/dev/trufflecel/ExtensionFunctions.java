@@ -604,7 +604,7 @@ final class ExtensionFunctions {
       case "format":
         return format(s, (List<?>) a[1], ctx);
       case "split":
-        return split(s, (String) a[1], a.length == 3 ? index(a[2]) : -1);
+        return split(s, (String) a[1], a.length == 3 ? index(a[2]) : -1, ctx);
       case "replace":
         return replace(s, (String) a[1], (String) a[2], a.length == 4 ? index(a[3]) : -1, ctx);
       default:
@@ -626,27 +626,34 @@ final class ExtensionFunctions {
         || c == 0x3000;
   }
 
-  private static List<String> split(String s, String sep, int limit) {
+  private static List<String> split(String s, String sep, int limit, EvalContext ctx) {
     var out = new ArrayList<String>();
     if (limit == 0) return out;
     int start = 0;
     if (sep.isEmpty()) {
       for (int i = 0; i < s.length() && (limit < 0 || out.size() < limit - 1); ) {
         int end = i + Character.charCount(s.codePointAt(i));
-        out.add(s.substring(i, end));
+        addSplitPart(out, s.substring(i, end), ctx);
         i = end;
         start = end;
       }
-      if (start < s.length()) out.add(s.substring(start));
+      if (start < s.length()) addSplitPart(out, s.substring(start), ctx);
       return List.copyOf(out);
     }
     int at;
     while ((limit < 0 || out.size() < limit - 1) && (at = s.indexOf(sep, start)) >= 0) {
-      out.add(s.substring(start, at));
+      addSplitPart(out, s.substring(start, at), ctx);
       start = at + sep.length();
     }
-    out.add(s.substring(start));
+    addSplitPart(out, s.substring(start), ctx);
     return List.copyOf(out);
+  }
+
+  private static void addSplitPart(List<String> out, String part, EvalContext ctx) {
+    if (out.size() >= 1_000_000)
+      throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "split limit exceeded");
+    ctx.charge(1);
+    out.add(part);
   }
 
   private static String replace(

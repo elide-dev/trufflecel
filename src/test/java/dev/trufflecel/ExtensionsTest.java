@@ -242,7 +242,9 @@ public class ExtensionsTest {
             "'abc'.replace('','012345678901234567890123456789')",
             "['longstring','longstring'].join('longseparator')",
             "[1,2,3,4,5].distinct()",
-            "[[1,2],[3,4]].flatten()")) {
+            "[[1,2],[3,4]].flatten()",
+            "'abcdef'.split('')",
+            "'a,b,c,d,e'.split(',')")) {
       CelException ex =
           assertThrows(
               expr,
