@@ -50,6 +50,56 @@ public class DeepPatternReproTest {
     }
   }
 
+  /**
+   * A failed {@code has()} on a present container whose missing key overlaps a deeper unknown
+   * pattern yields an {@link Unknown} (not a definitive {@code false}), so a {@code &&}-guarded
+   * read surfaces a retryable unknown instead of silently short-circuiting to a wrong {@code
+   * false}. Resolving the missing key (an ancestor of the declared pattern) then completes.
+   */
+  @Test
+  public void hasOnPresentContainerWithDeepPatternYieldsUnknownInsteadOfFalse() {
+    var activation = PartialActivation.of(Map.of("data", Map.of()), SECRET_DEEP);
+
+    var direct = Cel.compile("has(data.secret)").partialEvaluate(activation);
+    assertNull(direct.error());
+    assertEquals(Unknown.of("data.secret"), direct.value());
+    assertFalse(direct.isComplete());
+    assertEquals(Set.of("data.secret"), direct.unknownAttributes());
+
+    // Parity with the non-presence read on the same activation.
+    assertEquals(
+        Unknown.of("data.secret"), Cel.compile("data.secret").partialEvaluate(activation).value());
+
+    // The &&-guarded read no longer short-circuits to a terminal false; the right operand runs and
+    // the merged unknowns drive the resolve-and-retry loop.
+    var guarded =
+        Cel.compile("has(data.secret) && data.secret.deep > 1").partialEvaluate(activation);
+    assertNull(guarded.error());
+    assertTrue(guarded.value() instanceof Unknown);
+    assertFalse(guarded.isComplete());
+    var unknowns = guarded.unknownAttributes();
+    assertTrue(unknowns.contains("data.secret"));
+    assertTrue(unknowns.contains("data.secret.deep"));
+
+    // Resolving the missing key (an ancestor of the declared pattern leaf) is legal and completes.
+    var advanced =
+        guarded.advanceEvaluation(
+            Map.of(Attribute.of("data").qualify("secret"), Map.of("deep", 2L)));
+    assertTrue(advanced.isComplete());
+    assertEquals(true, advanced.value());
+    assertEquals(Set.of(), advanced.unknownAttributes());
+
+    // Resolving only the declared leaf does not resolve the ancestor presence test, so the presence
+    // of data.secret stays unknown rather than collapsing to a wrong false.
+    var leafOnly =
+        Cel.compile("has(data.secret) && data.secret.deep > 1")
+            .partialEvaluate(activation)
+            .advanceEvaluation(Map.of(Attribute.of("data").qualify("secret").qualify("deep"), 2L));
+    assertFalse(leafOnly.isComplete());
+    assertTrue(leafOnly.value() instanceof Unknown);
+    assertTrue(leafOnly.unknownAttributes().contains("data.secret"));
+  }
+
   /** A deep pattern with a present container with a missing intermediate key still Unknowns. */
   @Test
   public void deepPatternWithPresentContainerMissingKeyYieldsUnknownInsteadOfNoSuchKey() {
@@ -322,17 +372,25 @@ public class DeepPatternReproTest {
       var activation = PartialActivation.of(bindings, SECRET_DEEP);
       for (var entry :
           Map.of(
-                  "data.secret", "data.secret",
-                  "data.secret.deep", "data.secret.deep",
-                  "data.secret.deep.x", "data.secret.deep",
-                  "data['secret']['deep'][1]", "data.secret.deep",
-                  "has(data.secret.deep)", "data.secret.deep",
-                  "has(data.secret.deep.x)", "data.secret.deep",
-                  "has(data.secret)", "data.secret",
-                  "dyn(data.secret).deep", "data.secret.deep",
-                  "[data.secret][0].deep", "data.secret")
+                  "data.secret",
+                  "data.secret",
+                  "data.secret.deep",
+                  "data.secret.deep",
+                  "data.secret.deep.x",
+                  "data.secret.deep",
+                  "data['secret']['deep'][1]",
+                  "data.secret.deep",
+                  "has(data.secret.deep)",
+                  "data.secret.deep",
+                  "has(data.secret.deep.x)",
+                  "data.secret.deep",
+                  "has(data.secret)",
+                  "data.secret",
+                  "dyn(data.secret).deep",
+                  "data.secret.deep",
+                  "[data.secret][0].deep",
+                  "data.secret")
               .entrySet()) {
-        if (!bindings.isEmpty() && entry.getKey().equals("has(data.secret)")) continue;
         var partial = Cel.compile(entry.getKey()).partialEvaluate(activation);
         assertNull(entry.getKey(), partial.error());
         assertEquals(entry.getKey(), Unknown.of(entry.getValue()), partial.value());

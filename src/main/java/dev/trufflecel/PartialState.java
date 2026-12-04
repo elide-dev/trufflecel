@@ -87,6 +87,23 @@ final class PartialState {
     return false;
   }
 
+  /**
+   * A failed presence test on a present container is authoritative only when the queried path has
+   * already been resolved or no declared unknown pattern overlaps it. When the path is unresolved
+   * and a pattern intersects it, a later {@link PartialActivation#resolve} could supply the key, so
+   * the presence test is not yet definitive and yields an {@link Unknown}; otherwise this returns
+   * {@code null} so the caller keeps the definitive boolean (plain evaluation, resolved ancestors
+   * and disjoint paths alike). This mirrors {@link #missing} for the presence fast path, but never
+   * throws: a resolved or disjoint failed presence keeps its {@code false}.
+   */
+  @TruffleBoundary
+  @Nullable Object unknownPresence(@Nullable Attribute path) {
+    if (path == null || resolved(path)) return null;
+    for (AttributePattern pattern : activation.patterns)
+      if (pattern.intersects(path)) return Unknown.of(path.toString());
+    return null;
+  }
+
   @TruffleBoundary
   Object consume(Object value) {
     Attribute path = attribute;
