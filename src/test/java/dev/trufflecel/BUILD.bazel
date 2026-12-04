@@ -783,3 +783,14 @@ java_test(
         "@maven//:junit_junit",
     ],
 )
+
+java_test(
+    name = "primitiveArraySnapshot",
+    srcs = ["PrimitiveArraySnapshotTest.java"],
+    test_class = "dev.trufflecel.PrimitiveArraySnapshotTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
