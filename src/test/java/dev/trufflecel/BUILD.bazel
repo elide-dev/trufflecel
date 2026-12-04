@@ -580,6 +580,18 @@ java_test(
 )
 
 java_test(
+    name = "partialComprehensionCanonical",
+    srcs = ["PartialComprehensionCanonicalTest.java"],
+    test_class = "dev.trufflecel.PartialComprehensionCanonicalTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "pojoProcessor",
     srcs = ["PojoProcessorTest.java"],
     test_class = "dev.trufflecel.PojoProcessorTest",
