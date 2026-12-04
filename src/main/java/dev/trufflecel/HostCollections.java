@@ -73,17 +73,6 @@ final class HostCollections {
     final Map<Object, Object> map = new LinkedHashMap<>();
     private @Nullable Set<BigInteger> numerics;
 
-    /**
-     * Append one entry without re-validation. Used only by callers that pre-validate keys (e.g.
-     * canonical {@code cel.@mapInsert} which routes through {@link #mergeEntries} instead). Updates
-     * the cross-type numeric index so a later validating insert observes this key as a duplicate.
-     */
-    @TruffleBoundary
-    void put(Object key, Object value) {
-      if (indexable(key)) indexAdd(key);
-      map.put(key, value);
-    }
-
     /** Merge entries with strict cross-type duplicate detection; charges one tick per entry. */
     @TruffleBoundary
     void mergeEntries(Map<?, ?> entries, EvalContext ctx) {
