@@ -29,6 +29,27 @@ public final class PojoFixtures {
   @CelPojo("example.PairUser")
   public record PairUser(User a, User b) {}
 
+  // A JavaBean-to-record migration shape: @CelField lives on accessor bodies rather than on
+  // record component headers, exercising rename, derived-accessor exposure, and ignore.
+  @CelPojo("example.Migrated")
+  public record Migrated(long id, String name) {
+    @CelField("display_name")
+    @Override
+    public String name() {
+      return name;
+    }
+
+    @CelField(ignore = true)
+    public String secret() {
+      return "hidden";
+    }
+
+    @CelField("upper")
+    public String upperName() {
+      return name.toUpperCase();
+    }
+  }
+
   @CelPojo
   public static final class Bean {
     public int count;

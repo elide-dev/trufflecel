@@ -373,4 +373,28 @@ public final class PojoTest {
     assertSame(bigShared, pairType.get(result, "a"));
     assertSame(bigShared, pairType.get(result, "b"));
   }
+
+  @Test
+  public void recordAccessorBodyCelFieldIsHonoredAtEvaluationTime() {
+    // Migration scenario: @CelField placed on record accessor bodies (not headers) must drive
+    // the generated snapshot at runtime. Before the fix these annotations were silently dropped,
+    // so "display_name" and "upper" vanished from the schema and "secret" was never excluded,
+    // producing runtime no-such-field / undefined-attribute failures.
+    var type = PojoFixtures_MigratedCel.INSTANCE;
+    var owned = type.snapshot(new PojoFixtures.Migrated(42, "ada"));
+    var environment =
+        type.register(Cel.newBuilder()).variable("m", CelType.of(type.name())).build();
+    assertTrue(
+        environment
+            .compile("m.id == 42 && m.display_name == 'ada' && m.upper == 'ADA'")
+            .test(Map.of("m", owned)));
+    var fields = owned.fields();
+    assertTrue(fields.containsKey("id"));
+    assertTrue(fields.containsKey("display_name"));
+    assertTrue(fields.containsKey("upper"));
+    // The renamed component ("name") and the ignored accessor ("secret") must be absent.
+    assertFalse(fields.containsKey("name"));
+    assertFalse(fields.containsKey("secret"));
+    assertEquals("ADA", fields.get("upper"));
+  }
 }
