@@ -185,8 +185,8 @@ and versions fail at registration. Math 0 exposes extrema, 1 adds the other nume
 bit functions, and 2 adds sqrt. Lists 0 exposes slice, 1 adds flatten, and 2 adds the
 remaining list helpers. Optional 1 adds optFlatMap and 2 adds first/last. String versions
 follow the [CEL extension function introduction versions](https://github.com/cel-expr/cel-go/blob/master/ext/strings.go):
-0 exposes the original character/search/case/replace/split/substring/trim helpers,
-1 adds format and strings.quote, 2 adds join, and 3 adds string reverse. These versions
+0 exposes the original character/search/case/replace/split/substring/trim helpers and join,
+1 adds format and strings.quote, and 3 adds string reverse. These versions
 gate function availability; formatting always uses TruffleCEL's documented CEL formatting
 behavior, without legacy locale-dependent rendering. Host functions
 are explicitly supplied capabilities and are not removed by library version restrictions;
