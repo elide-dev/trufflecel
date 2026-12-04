@@ -56,11 +56,7 @@ final class LibraryPolicy {
           case "optional" ->
               Set.of("first", "last").contains(name) ? 2 : name.equals("optFlatMap") ? 1 : 0;
           case "strings" ->
-              name.equals("reverse")
-                  ? 3
-                  : name.equals("join")
-                      ? 2
-                      : Set.of("format", "strings.quote").contains(name) ? 1 : 0;
+              name.equals("reverse") ? 3 : Set.of("format", "strings.quote").contains(name) ? 1 : 0;
           default -> 0;
         };
     if (version < required) throw rejection(name, offset);
