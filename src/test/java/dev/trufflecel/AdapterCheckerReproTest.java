@@ -181,6 +181,19 @@ public class AdapterCheckerReproTest {
   }
 
   @Test
+  public void probeAStrictFoldedStringArgumentRefinesThroughAdapter() {
+    // Under STRICT the checker re-runs after folding, so a folded subtree argument reads its
+    // refined value from child.fold.value() exactly as Optimizer.hostOverload does. The program's
+    // resultType is fixed by the initial (pre-fold) check, which sees only the static type string
+    // and binds f_string; the re-check validates against the adapter-refined f_wrapped without
+    // changing it. Evaluation dispatches through the adapter to f_wrapped and returns a Long.
+    var env = probeABuilder(Environment.Validation.STRICT).build();
+    Program program = env.compile("f('a' + 'b')");
+    assertEquals(CelType.STRING, program.resultType());
+    assertEquals(2L, program.evaluate());
+  }
+
+  @Test
   public void probeBUnmatchedConstantStillReportsNoOverloadOnBothPaths() {
     var env = probeBBuilder(Environment.Validation.DEFERRED).build();
     // A boolean constant is accepted by no overload and no adapter; check time reports TYPE
