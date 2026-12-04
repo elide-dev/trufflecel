@@ -370,6 +370,73 @@ public class EnvironmentYamlTest {
   }
 
   @Test
+  public void hostVariablesCollidingWithYamlDeclarationsAreRejected() {
+    // A YAML variable that shadows a host-declared variable must throw, consistent with
+    // duplicate detection within the YAML and context-variable field shadowing.
+    var builder = Cel.newBuilder().variable("x", CelType.INT);
+    var error =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> EnvironmentYaml.read("variables: [{name: x, type: string}]", builder));
+    assertTrue(error.getMessage().contains("duplicate variable: x"));
+    // Same-type collisions are rejected too — the host declaration must not be silently replaced.
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            EnvironmentYaml.read(
+                "variables: [{name: x, type: int}]", Cel.newBuilder().variable("x", CelType.INT)));
+    // A context-variable field that shadows a host-declared variable is also rejected.
+    ObjectType record =
+        new ObjectType() {
+          @Override
+          public String name() {
+            return "example.Context";
+          }
+
+          @Override
+          public Map<String, CelType> fields() {
+            return Map.of("value", CelType.INT);
+          }
+
+          @Override
+          public Object construct(Map<String, Object> fields) {
+            return fields;
+          }
+
+          @Override
+          public Object get(Object value, String field) {
+            return ((Map<?, ?>) value).get(field);
+          }
+
+          @Override
+          public boolean has(Object value, String field) {
+            return ((Map<?, ?>) value).containsKey(field);
+          }
+
+          @Override
+          public boolean accepts(Object value) {
+            return value instanceof Map<?, ?>;
+          }
+        };
+    var contextCollision =
+        assertThrows(
+            IllegalArgumentException.class,
+            () ->
+                EnvironmentYaml.read(
+                    "context_variable: {type_name: example.Context}",
+                    Cel.newBuilder().objectType(record).variable("value", CelType.STRING)));
+    assertTrue(contextCollision.getMessage().contains("duplicate context variable: value"));
+    // Non-colliding host + YAML variables compile and evaluate against their declared types.
+    var env =
+        EnvironmentYaml.read(
+            "variables: [{name: extra, type: int}]",
+            Cel.newBuilder().variable("host", CelType.INT));
+    assertEquals(5L, env.compile("host + extra").evaluate(Map.of("host", 2, "extra", 3)));
+    assertEquals(CelType.INT, env.variables.get("host"));
+    assertEquals(CelType.INT, env.variables.get("extra"));
+  }
+
+  @Test
   public void invalidDataAndUnsupportedSettingsAreRejected() {
     for (String yaml :
         List.of(
