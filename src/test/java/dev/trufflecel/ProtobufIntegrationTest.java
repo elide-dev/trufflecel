@@ -1576,7 +1576,7 @@ public class ProtobufIntegrationTest {
     mapBareNull.put("entries", nullEntryMap);
     var bareMap = (Map<?, ?>) type.get(type.construct(mapBareNull), "entries");
     assertEquals(1, bareMap.size());
-    assertEquals("a", type.get(bareMap.get("present"), "name"));
+    assertEquals("a", type.get(Objects.requireNonNull(bareMap.get("present")), "name"));
   }
 
   @Test
