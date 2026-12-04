@@ -34,10 +34,29 @@ public final class ParserRecoveryTest {
     assertEquals(17 + expression.length(), embedded.sourceEnd);
     assertEquals(plain.bindings[0].sourceStart + 17, embedded.bindings[0].sourceStart);
     for (String invalid :
-        java.util.List.of("[1 + , 2 + ]", "@", "'\\q'", "1 + @", "9223372036854775808", "[")) {
+        java.util.List.of(
+            "[1 + , 2 + ]",
+            "@",
+            "'\\q'",
+            "1 + @",
+            "9223374407370955808",
+            "[",
+            // Lexer errors inside string/bytes/raw/backquoted scanners report the literal start;
+            // they must remap through `offsets[]` like other diagnostics, not report the previous
+            // token's already-mapped offset.
+            "'ab",
+            "x + 'abc",
+            "x + b'ab",
+            "x + r'ab",
+            "x + '\\4'",
+            "x + '\\uD800'",
+            "a.``",
+            "a.`no close",
+            "b'ab",
+            "r'ab")) {
       CelException normal = assertThrows(CelException.class, () -> parsePlain(invalid, env));
       CelException shifted = assertThrows(CelException.class, () -> parseShifted(invalid, env));
-      assertEquals(normal.issues().size(), shifted.issues().size());
+      assertEquals(invalid, normal.issues().size(), shifted.issues().size());
       for (int i = 0; i < normal.issues().size(); i++)
         assertEquals(
             invalid, normal.issues().get(i).offset() + 17, shifted.issues().get(i).offset());

@@ -546,6 +546,11 @@ final class Parser {
         CelException.Code.SYNTAX, message, token == null ? locate(cursor) : token.offset);
   }
 
+  // Lexer-time failures look up the literal currently being scanned; `offset` is a source index.
+  private CelException error(String message, int offset) {
+    return new CelException(CelException.Code.SYNTAX, message, locate(offset));
+  }
+
   // Nesting limits are resource controls, categorized like the other configured limits. They are
   // only reached while a token is current.
   private CelException limit(String message) {
@@ -600,10 +605,10 @@ final class Parser {
       while (cursor < source.length() && source.charAt(cursor) != '`') {
         if (source.charAt(cursor) == '\n'
             || source.charAt(cursor) == '\r'
-            || source.charAt(cursor) == '\\') throw error("invalid quoted field");
+            || source.charAt(cursor) == '\\') throw error("invalid quoted field", start);
         cursor++;
       }
-      if (cursor == source.length() || cursor == begin) throw error("invalid quoted field");
+      if (cursor == source.length() || cursor == begin) throw error("invalid quoted field", start);
       String field = source.substring(begin, cursor++);
       return new Token("QUOTED", field, null, start);
     }
@@ -701,6 +706,7 @@ final class Parser {
   }
 
   private Object string(boolean bytes, boolean raw) {
+    int start = cursor;
     char quote = source.charAt(cursor++);
     boolean triple =
         cursor + 1 < source.length()
@@ -717,10 +723,10 @@ final class Parser {
       }
       int cp = source.codePointAt(cursor);
       cursor += Character.charCount(cp);
-      if (!triple && (cp == '\n' || cp == '\r')) throw error("newline in string literal");
+      if (!triple && (cp == '\n' || cp == '\r')) throw error("newline in string literal", start);
       boolean byteEscape = false;
       if (cp == '\\' && !raw) {
-        if (cursor == source.length()) throw error("unterminated escape");
+        if (cursor == source.length()) throw error("unterminated escape", start);
         char escape = source.charAt(cursor++);
         cp =
             switch (escape) {
@@ -734,16 +740,16 @@ final class Parser {
               case '\\', '?', '"', '\'', '`' -> escape;
               case 'x', 'X' -> {
                 byteEscape = true;
-                yield digits(2, 16);
+                yield digits(2, 16, start);
               }
               case 'u', 'U' -> {
-                if (bytes) throw error("Unicode escape in bytes literal");
-                yield digits(escape == 'u' ? 4 : 8, 16);
+                if (bytes) throw error("Unicode escape in bytes literal", start);
+                yield digits(escape == 'u' ? 4 : 8, 16, start);
               }
               default -> {
-                if (escape < '0' || escape > '3') throw error("invalid escape");
+                if (escape < '0' || escape > '3') throw error("invalid escape", start);
                 byteEscape = true;
-                yield (escape - '0') * 64 + digits(2, 8);
+                yield (escape - '0') * 64 + digits(2, 8, start);
               }
             };
       } else if (cp == '\\' && cursor < source.length()) {
@@ -754,24 +760,24 @@ final class Parser {
         cursor += Character.charCount(cp);
       }
       if (!Character.isValidCodePoint(cp) || (cp >= 0xd800 && cp <= 0xdfff))
-        throw error("invalid Unicode scalar");
+        throw error("invalid Unicode scalar", start);
       if (bytes) {
         if (byteEscape) binary.write(cp);
         else binary.writeBytes(new String(Character.toChars(cp)).getBytes(StandardCharsets.UTF_8));
       } else text.appendCodePoint(cp);
     }
-    throw error("unterminated string literal");
+    throw error("unterminated string literal", start);
   }
 
-  private int digits(int count, int radix) {
+  private int digits(int count, int radix, int start) {
     long value = 0;
     for (int i = 0; i < count; i++) {
-      if (cursor == source.length()) throw error("truncated escape");
+      if (cursor == source.length()) throw error("truncated escape", start);
       int d = digit(source.charAt(cursor++), radix);
-      if (d < 0) throw error("invalid escape digit");
+      if (d < 0) throw error("invalid escape digit", start);
       value = value * radix + d;
     }
-    if (value > 0x10ffff) throw error("invalid Unicode scalar");
+    if (value > 0x10ffff) throw error("invalid Unicode scalar", start);
     return (int) value;
   }
 }
