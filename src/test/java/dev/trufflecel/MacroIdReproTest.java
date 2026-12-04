@@ -54,7 +54,13 @@ public final class MacroIdReproTest {
         .variable("x", CelType.STRING)
         .variable("y", CelType.INT)
         .macro(
-            Macro.receiver("twice", 0, (ctx, target, args) -> Ast.Node.call("+", target, target)))
+            Macro.receiver(
+                "twice",
+                0,
+                (ctx, target, args) -> {
+                  var t = Objects.requireNonNull(target);
+                  return Ast.Node.call("+", t, t);
+                }))
         .build();
   }
 
