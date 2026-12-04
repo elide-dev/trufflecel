@@ -206,7 +206,8 @@ public class BoundaryTest {
                     generous.compile("x.split(',')").evaluate(Map.of("x", "a,".repeat(1_000_000))))
             .code());
     // The cap holds one level below the boundary: 1,000,000 parts succeed under the raised budget.
-    Object splitResult = generous.compile("x.split('')").evaluate(Map.of("x", "x".repeat(1_000_000)));
+    Object splitResult =
+        generous.compile("x.split('')").evaluate(Map.of("x", "x".repeat(1_000_000)));
     assertNotNull(splitResult);
     assertEquals(1_000_000, ((List<?>) splitResult).size());
     Object nested = 1L;
