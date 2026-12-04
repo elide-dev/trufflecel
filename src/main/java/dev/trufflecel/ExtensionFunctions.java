@@ -438,7 +438,7 @@ final class ExtensionFunctions {
 
   private static boolean equal(Object a, Object b, EvalContext ctx) {
     ctx.tick();
-    return Values.equal(a, b);
+    return Functions.celEqual(a, b, ctx.environment);
   }
 
   private static int index(Object value) {
