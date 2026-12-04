@@ -909,7 +909,15 @@ class ExprNode extends CelNode {
           return type.has(operand, name)
               ? OptionalValue.of(type.get(operand, name))
               : OptionalValue.none();
-        return Values.in(type.get(operand, name));
+        try {
+          return Values.in(type.get(operand, name));
+        } catch (CelException e) {
+          if (e.code() != CelException.Code.NO_SUCH_KEY) throw e;
+          return ctx.missing(
+              path,
+              located(Values.error(CelException.Code.NO_SUCH_KEY, "no such key: " + name)),
+              presence);
+        }
       }
     throw Values.overload("select " + name);
   }
