@@ -19,7 +19,8 @@ final class EvaluationState {
     budget = options.budget == 0 ? environment.budget : options.budget;
     control = options.control();
     trace = options.trace;
-    partial = options.partial == null ? null : new PartialState(options.partial);
+    partial =
+        options.partial == null ? null : new PartialState(options.partial, environment.container);
     functions = options.functions;
     for (String id : functions.keySet()) {
       boolean declared = false;
