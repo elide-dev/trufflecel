@@ -478,28 +478,13 @@ public final class AstMacroTest {
     // that registration order cannot be used to silently shadow built-in expansions.
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            Cel.newBuilder()
-                .standardMacros(Set.of())
-                .macro(Macro.receiver("map", 2, noop))
-                .standardMacros(Macro.STANDARD)
-                .build());
+        () -> reEnableStandardAfterCustom(Set.of(), Macro.receiver("map", 2, noop)));
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            Cel.newBuilder()
-                .standardMacros(Set.of("has"))
-                .macro(Macro.global("cel.bind", 3, noop))
-                .standardMacros(Macro.STANDARD)
-                .build());
+        () -> reEnableStandardAfterCustom(Set.of("has"), Macro.global("cel.bind", 3, noop)));
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            Cel.newBuilder()
-                .standardMacros(Set.of("map"))
-                .macro(Macro.global("has", 1, noop))
-                .standardMacros(Macro.STANDARD)
-                .build());
+        () -> reEnableStandardAfterCustom(Set.of("map"), Macro.global("has", 1, noop)));
 
     // Re-enabling a non-conflicting standard macro after a custom registration
     // succeeds: the guard is order-independent, not order-hostile.
@@ -514,13 +499,13 @@ public final class AstMacroTest {
         assertThrows(
             IllegalArgumentException.class,
             () ->
-                Cel.newBuilder()
-                    .standardMacros(Set.of())
-                    .macro(Macro.receiver("map", 2, (ctx, target, args) -> Ast.Node.literal(999L)))
-                    .standardMacros(Macro.STANDARD)
-                    .build());
-    assertTrue(buildError.getMessage().contains("map"));
-    assertTrue(buildError.getMessage().contains("standard"));
+                reEnableStandardAfterCustom(
+                    Set.of(),
+                    Macro.receiver("map", 2, (ctx, target, args) -> Ast.Node.literal(999L))));
+    String buildErrorMessage = buildError.getMessage();
+    assertNotNull(buildErrorMessage);
+    assertTrue(buildErrorMessage.contains("map"));
+    assertTrue(buildErrorMessage.contains("standard"));
 
     // toBuilder funnels through the same build-time validation: re-enabling a
     // conflicting standard macro on a copied builder is also rejected.
@@ -532,5 +517,13 @@ public final class AstMacroTest {
     Environment nonConflicting =
         Cel.newBuilder().standardMacros(Set.of()).macro(Macro.receiver("custom", 2, noop)).build();
     nonConflicting.toBuilder().standardMacros(Macro.STANDARD).build();
+  }
+
+  private static void reEnableStandardAfterCustom(Set<String> initiallyEnabled, Macro custom) {
+    Cel.newBuilder()
+        .standardMacros(initiallyEnabled)
+        .macro(custom)
+        .standardMacros(Macro.STANDARD)
+        .build();
   }
 }
