@@ -1483,6 +1483,12 @@ class ExprNode extends CelNode {
     } catch (ArithmeticException | java.time.DateTimeException unused) {
       // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(CelException.Code.OVERFLOW, "protobuf value out of range");
+    } catch (IllegalArgumentException | ClassCastException e) {
+      // Ill-typed field values from unchecked or dyn-typed construction must surface as a
+      // catchable CEL error, not a host exception (mirrors ProtobufType.construct).
+      throw Values.error(
+          CelException.Code.INVALID_ARGUMENT,
+          "invalid well-known type construction: " + e.getMessage());
     }
   }
 }
