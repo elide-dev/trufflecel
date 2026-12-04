@@ -42,6 +42,8 @@ final class ComprehensionNode extends ExprNode {
     if (!(range instanceof Values.OwnedList)) ctx.charge(items.size());
     String[] names = names();
     long index = 0;
+    Unknown unknown = null;
+    boolean shortCircuited = false;
     for (int position = 0; position < items.size(); position++) {
       Object item = items.get(position);
       ctx.tick();
@@ -68,12 +70,26 @@ final class ComprehensionNode extends ExprNode {
         }
         index++;
         Object condition = children[2].execute(frame, ctx);
-        if (Boolean.FALSE.equals(condition)) break;
-        if (condition instanceof Unknown) return condition;
+        if (Boolean.FALSE.equals(condition)) {
+          shortCircuited = true;
+          break;
+        }
+        if (condition instanceof Unknown u) {
+          unknown = unknown == null ? u : unknown.merge(u);
+          continue;
+        }
         if (!Boolean.TRUE.equals(condition)) throw Values.overload("comprehension condition");
         try {
-          accumulator = children[3].execute(frame, ctx);
-          accumulatorAttribute = ctx.attribute();
+          Object step = children[3].execute(frame, ctx);
+          // A _?_:_ step yields the bare predicate Unknown when its condition is Unknown,
+          // discarding the accumulator; carry it and keep the prior accumulator, mirroring
+          // ExprNode.macro's merge-and-continue. _&&_/_||_/_+_ fold acc into their result.
+          if (step instanceof Unknown u && children[3].kind == Kind.CONDITIONAL) {
+            unknown = unknown == null ? u : unknown.merge(u);
+          } else {
+            accumulator = step;
+            accumulatorAttribute = ctx.attribute();
+          }
         } catch (CelException e) {
           if (e.code() == CelException.Code.RESOURCE_EXHAUSTED) throw e;
           accumulator = e;
@@ -83,6 +99,7 @@ final class ComprehensionNode extends ExprNode {
         for (int i = bindings.length - 1; i >= 0; i--) bindings[i].clear(frame, ctx);
       }
     }
+    if (unknown != null && !shortCircuited) return unknown;
     ctx.attribute(accumulatorAttribute);
     try {
       bindings[0].execute(frame, ctx, accumulator);
