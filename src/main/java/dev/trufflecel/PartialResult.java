@@ -44,6 +44,6 @@ public final class PartialResult {
   }
 
   public PartialResult advanceEvaluation(Map<Attribute, ?> values) {
-    return program.partialEvaluate(activation.resolve(values), options);
+    return program.partialEvaluate(activation.resolve(values, program.container()), options);
   }
 }

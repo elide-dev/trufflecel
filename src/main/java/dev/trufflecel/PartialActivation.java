@@ -71,12 +71,24 @@ public final class PartialActivation {
 
   /** Return a new snapshot; this activation remains unchanged and safe for concurrent reuse. */
   public PartialActivation resolve(Map<Attribute, ?> values) {
+    return resolve(values, "");
+  }
+
+  /**
+   * Rejects attributes outside the declared patterns, accepting any container-resolution candidate
+   * name of an attribute's root variable (bare or container-qualified), mirroring pattern matching.
+   * The container is supplied by the evaluating program so the resolve-and-retry loop accepts the
+   * same candidate name forms that {@link PartialState} matches during partial evaluation.
+   */
+  PartialActivation resolve(Map<Attribute, ?> values, String container) {
     var resolved = new LinkedHashMap<>(resolutions);
     var supplied = new LinkedHashMap<Attribute, Object>();
     for (var entry : values.entrySet()) {
       Attribute attribute = Objects.requireNonNull(entry.getKey());
       boolean applicable = false;
-      for (AttributePattern pattern : patterns) applicable |= pattern.intersects(attribute);
+      var candidateVariables = AttributePattern.candidateNames(attribute.variable(), container);
+      for (AttributePattern pattern : patterns)
+        applicable |= pattern.intersects(attribute, candidateVariables);
       if (!applicable)
         throw Stackless.illegalArgument("attribute is outside unknown patterns: " + attribute);
       Object value = Values.in(entry.getValue());
