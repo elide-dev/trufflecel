@@ -69,6 +69,72 @@ public class ParserTest {
   }
 
   @Test
+  public void lexerErrorsPointAtTheMalformedLiteralStartNotThePreviousToken() {
+    // Each entry is <source, opening-quote/backtick offset, expected message fragment>. Lexer
+    // failures thrown while a string/bytes/raw/backquoted literal is being scanned must report
+    // the literal's opening position, never the previously consumed operator/punctuation token.
+    record Case(String source, int offset, String fragment) {}
+    var cases =
+        List.of(
+            // First-token failures used to land at locate(cursor) past the literal; they now start
+            // at the opening quote/backtick (the prefix `b`/`r` is excluded from the offset).
+            new Case("'ab", 0, "unterminated string literal"),
+            new Case("b'ab", 1, "unterminated string literal"),
+            new Case("r'ab", 1, "unterminated string literal"),
+            new Case("`", 0, "invalid quoted field"),
+            // Unterminated single-quoted/double-quoted strings after operators/punctuation.
+            new Case("x + 'abc", 4, "unterminated string literal"),
+            new Case("x + \"abc", 4, "unterminated string literal"),
+            new Case("f('ab", 2, "unterminated string literal"),
+            new Case("msg.name == 'x", 12, "unterminated string literal"),
+            // Unterminated bytes/raw literals: the offending quote sits after the `b`/`r` prefix.
+            new Case("x + b'ab", 5, "unterminated string literal"),
+            new Case("x + r'ab", 5, "unterminated string literal"),
+            new Case("x + b\"ab", 5, "unterminated string literal"),
+            new Case("x + r\"ab", 5, "unterminated string literal"),
+            // Literal newlines (real characters) are rejected in non-triple string/bytes literals.
+            new Case("x + 'a\nb'", 4, "newline in string literal"),
+            new Case("x + b'a\nb'", 5, "newline in string literal"),
+            // Backquoted field lexing reports the opening backtick.
+            new Case("a.``", 2, "invalid quoted field"),
+            new Case("a.`no close", 2, "invalid quoted field"),
+            new Case("a.`ab\ncd`", 2, "invalid quoted field"),
+            new Case("a.`bad\\field`", 2, "invalid quoted field"),
+            // Escape errors: all reuse the literal start captured when string() was entered.
+            new Case("x + '\\4'", 4, "invalid escape"),
+            new Case("x + '\\q'", 4, "invalid escape"),
+            new Case("x + '\\xG0'", 4, "invalid escape digit"),
+            new Case("x + '\\xzz'", 4, "invalid escape digit"),
+            new Case("x + '\\uD800'", 4, "invalid Unicode scalar"),
+            new Case("x + '\\U00110000'", 4, "invalid Unicode scalar"),
+            new Case("x + b'\\u0041'", 5, "Unicode escape in bytes literal"),
+            // Trailing backslash: escape runs into end of source.
+            new Case("x + '\\", 4, "unterminated escape"),
+            // Truncated Unicode escape: digits() hits end of source mid-escape.
+            new Case("x + '\\u", 4, "truncated escape"));
+    for (Case c : cases) {
+      CelException failure =
+          assertThrows(c.source, CelException.class, () -> Cel.compile(c.source));
+      assertEquals(c.source, CelException.Code.SYNTAX, failure.code());
+      assertEquals(c.source + " -> " + failure.getMessage(), c.offset, failure.offset());
+      assertTrue(
+          c.source + " -> " + failure.getMessage(), failure.getMessage().contains(c.fragment));
+    }
+  }
+
+  @Test
+  public void parserAndUnexpectedCharacterErrorsKeepTheirExistingOffsets() {
+    // Control cases confirming the fix is scoped to the lexer literal scanner.
+    // Parser-level "expected expression": points at the EOF token of `1 +`, the previous fix path.
+    CelException parserLevel = assertThrows(CelException.class, () -> Cel.compile("1 +"));
+    assertEquals(CelException.Code.SYNTAX, parserLevel.code());
+    assertEquals(3, parserLevel.offset());
+    // Unexpected character: direct throw continues to use locate(cursor) at the offending char.
+    assertEquals(0, assertThrows(CelException.class, () -> Cel.compile("@")).offset());
+    assertEquals(4, assertThrows(CelException.class, () -> Cel.compile("1 + @")).offset());
+  }
+
+  @Test
   public void literalEscapesAndRawForms() {
     assertEquals(
         "\u0007\b\f\n\r\t\u000b\\?\"'`",
