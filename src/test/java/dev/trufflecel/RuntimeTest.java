@@ -206,8 +206,8 @@ public class RuntimeTest {
     // Inference declares the absolute reference under its stripped name, so it compiles.
     assertEquals(99L, Cel.compile(".x").evaluate(Map.of("x", 99L)));
     // Without inference, the undeclared absolute reference is still rejected before evaluation.
-    assertThrows(
-        CelException.class, () -> Cel.newBuilder().inferVariables(false).build().compile(".x"));
+    var noInference = Cel.newBuilder().inferVariables(false).build();
+    assertThrows(CelException.class, () -> noInference.compile(".x"));
   }
 
   @Test
