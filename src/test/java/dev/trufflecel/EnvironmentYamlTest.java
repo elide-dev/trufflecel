@@ -378,13 +378,12 @@ public class EnvironmentYamlTest {
         assertThrows(
             IllegalArgumentException.class,
             () -> EnvironmentYaml.read("variables: [{name: x, type: string}]", builder));
-    assertTrue(error.getMessage().contains("duplicate variable: x"));
+    assertTrue(Objects.requireNonNull(error.getMessage()).contains("duplicate variable: x"));
     // Same-type collisions are rejected too — the host declaration must not be silently replaced.
+    var sameTypeBuilder = Cel.newBuilder().variable("x", CelType.INT);
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            EnvironmentYaml.read(
-                "variables: [{name: x, type: int}]", Cel.newBuilder().variable("x", CelType.INT)));
+        () -> EnvironmentYaml.read("variables: [{name: x, type: int}]", sameTypeBuilder));
     // A context-variable field that shadows a host-declared variable is also rejected.
     ObjectType record =
         new ObjectType() {
@@ -405,7 +404,7 @@ public class EnvironmentYamlTest {
 
           @Override
           public Object get(Object value, String field) {
-            return ((Map<?, ?>) value).get(field);
+            return Objects.requireNonNull(((Map<?, ?>) value).get(field));
           }
 
           @Override
@@ -425,7 +424,9 @@ public class EnvironmentYamlTest {
                 EnvironmentYaml.read(
                     "context_variable: {type_name: example.Context}",
                     Cel.newBuilder().objectType(record).variable("value", CelType.STRING)));
-    assertTrue(contextCollision.getMessage().contains("duplicate context variable: value"));
+    assertTrue(
+        Objects.requireNonNull(contextCollision.getMessage())
+            .contains("duplicate context variable: value"));
     // Non-colliding host + YAML variables compile and evaluate against their declared types.
     var env =
         EnvironmentYaml.read(
