@@ -211,8 +211,7 @@ public final class PartialContainerPatternTest {
     // Resolving a genuinely unrelated attribute is still rejected, and resolving the reported
     // unknown always succeeds: both name forms the caller might supply for the reported root.
     var unrelated = Map.of(Attribute.of("z"), 1L);
-    assertThrows(
-        IllegalArgumentException.class, () -> partial.advanceEvaluation(unrelated));
+    assertThrows(IllegalArgumentException.class, () -> partial.advanceEvaluation(unrelated));
   }
 
   /**
