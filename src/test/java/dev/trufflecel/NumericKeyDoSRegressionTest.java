@@ -156,4 +156,82 @@ public class NumericKeyDoSRegressionTest {
         CelException.Code.RESOURCE_EXHAUSTED,
         assertThrows(CelException.class, program::evaluate).code());
   }
+
+  @Test
+  public void crossTypeNumericDuplicateKeysRejectedInTransformMap() {
+    var env = Cel.newBuilder().inferVariables(true).build();
+    var receiver = new LinkedHashMap<Object, String>();
+    receiver.put(1L, "a");
+    receiver.put(new UInt(1), "b");
+    var program = env.compile("m.transformMap(k, v, v)");
+    var args = Map.of("m", receiver);
+    var ex = assertThrows(CelException.class, () -> program.evaluate(args));
+    assertEquals(CelException.Code.INVALID_ARGUMENT, ex.code());
+    String message = ex.getMessage();
+    assertNotNull(message);
+    assertTrue(message.contains("transformed key"));
+  }
+
+  @Test
+  public void invalidDoubleKeyRejectedInTransformMap() {
+    var env = Cel.newBuilder().inferVariables(true).build();
+    var receiver = new LinkedHashMap<Object, String>();
+    receiver.put(1.0, "x");
+    var doubleProgram = env.compile("m.transformMap(k, v, v)");
+    var doubleArgs = Map.of("m", receiver);
+    var ex = assertThrows(CelException.class, () -> doubleProgram.evaluate(doubleArgs));
+    assertEquals(CelException.Code.INVALID_ARGUMENT, ex.code());
+    String message = ex.getMessage();
+    assertNotNull(message);
+    assertTrue(message.contains("transformed key"));
+  }
+
+  @Test
+  public void chainedTransformMapRejectsDuplicatesInFastPath() {
+    var env = Cel.newBuilder().inferVariables(true).build();
+    var receiver = new LinkedHashMap<Object, String>();
+    receiver.put(1L, "a");
+    receiver.put(new UInt(1), "b");
+    var chainedProgram = env.compile("m.transformMap(k, v, v).transformMap(k, v, v)");
+    var chainedArgs = Map.of("m", receiver);
+    var ex = assertThrows(CelException.class, () -> chainedProgram.evaluate(chainedArgs));
+    assertEquals(CelException.Code.INVALID_ARGUMENT, ex.code());
+  }
+
+  @Test
+  public void transformMapKeyValidationMatchesCanonicalPath() {
+    // Cross-type numeric duplicates and Double keys are only reachable via host bindings; CEL map
+    // literals and transformMapEntry already reject them on both paths, so the divergent inputs
+    // here
+    // pin fast-path/canonical-path parity for transformMap itself.
+    var env = Cel.newBuilder().inferVariables(true).build();
+    String source = "m.transformMap(k, v, v)";
+    var crossType = new LinkedHashMap<Object, String>();
+    crossType.put(1L, "a");
+    crossType.put(new UInt(1), "b");
+    var doubleKey = new LinkedHashMap<Object, String>();
+    doubleKey.put(1.0, "x");
+    for (var receiver : List.of(crossType, doubleKey)) {
+      var fastArgs = Map.of("m", receiver);
+      var fastProgram = env.compile(source);
+      var fast = assertThrows(CelException.class, () -> fastProgram.evaluate(fastArgs));
+      var canonicalProgram = CanonicalAst.program(env, CanonicalAst.parse(env, source));
+      var canonical = assertThrows(CelException.class, () -> canonicalProgram.evaluate(fastArgs));
+      assertEquals(
+          "fast and canonical paths reject " + receiver + " identically",
+          fast.code(),
+          canonical.code());
+      assertEquals(CelException.Code.INVALID_ARGUMENT, fast.code());
+      String canonicalMessage = canonical.getMessage();
+      assertNotNull(canonicalMessage);
+      assertTrue(canonicalMessage.contains("transformed key"));
+    }
+    // Control: valid Long+UInt host keys succeed with identical results on both paths.
+    var valid = new LinkedHashMap<Object, String>();
+    valid.put(1L, "a");
+    valid.put(new UInt(2), "b");
+    assertEquals(
+        env.compile(source).evaluate(Map.of("m", valid)),
+        CanonicalAst.program(env, CanonicalAst.parse(env, source)).evaluate(Map.of("m", valid)));
+  }
 }
