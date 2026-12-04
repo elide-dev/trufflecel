@@ -168,7 +168,9 @@ public class NumericKeyDoSRegressionTest {
             CelException.class,
             () -> env.compile("m.transformMap(k, v, v)").evaluate(Map.of("m", receiver)));
     assertEquals(CelException.Code.INVALID_ARGUMENT, ex.code());
-    assertTrue(ex.getMessage().contains("transformed key"));
+    String message = ex.getMessage();
+    assertNotNull(message);
+    assertTrue(message.contains("transformed key"));
   }
 
   @Test
@@ -181,7 +183,9 @@ public class NumericKeyDoSRegressionTest {
             CelException.class,
             () -> env.compile("m.transformMap(k, v, v)").evaluate(Map.of("m", receiver)));
     assertEquals(CelException.Code.INVALID_ARGUMENT, ex.code());
-    assertTrue(ex.getMessage().contains("transformed key"));
+    String message = ex.getMessage();
+    assertNotNull(message);
+    assertTrue(message.contains("transformed key"));
   }
 
   @Test
@@ -227,7 +231,9 @@ public class NumericKeyDoSRegressionTest {
           fast.code(),
           canonical.code());
       assertEquals(CelException.Code.INVALID_ARGUMENT, fast.code());
-      assertTrue(canonical.getMessage().contains("transformed key"));
+      String canonicalMessage = canonical.getMessage();
+      assertNotNull(canonicalMessage);
+      assertTrue(canonicalMessage.contains("transformed key"));
     }
     // Control: valid Long+UInt host keys succeed with identical results on both paths.
     var valid = new LinkedHashMap<Object, String>();
