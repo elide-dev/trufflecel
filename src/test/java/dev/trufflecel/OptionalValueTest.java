@@ -142,7 +142,7 @@ public class OptionalValueTest {
 
   @Test
   public void ownedListPassesThroughOptionalBoundaryByIdentity() {
-    Values.OwnedList list = HostCollections.range(List.of(1L, 2L, 3L));
+    Object list = HostCollections.range(List.of(1L, 2L, 3L));
     assertTrue(list instanceof Values.Owned);
     assertSame(list, OptionalValue.of(list).value());
     assertSame(list, new OptionalValue(true, list).value());
@@ -199,6 +199,7 @@ public class OptionalValueTest {
     Object result = env.compile("optional.of(lists.range(400000).map(i, [i, i]))").evaluate();
     assertTrue(result instanceof OptionalValue);
     var optional = (OptionalValue) result;
+    assertNotNull(optional);
     assertTrue(optional.present());
     assertTrue(optional.value() instanceof List);
     assertEquals(400000L, (long) ((List<?>) optional.value()).size());
