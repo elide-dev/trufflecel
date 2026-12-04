@@ -49,7 +49,7 @@ public final class EnvironmentYaml {
         }
       }
     }
-    var names = new HashSet<String>();
+    var names = new HashSet<String>(builder.variables.keySet());
     for (Object item : list(data, "variables")) {
       var variable = object(item);
       keys(variable, "name", "description", "type", "type_name", "params", "is_type_param");

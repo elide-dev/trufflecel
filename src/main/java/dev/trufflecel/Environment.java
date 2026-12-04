@@ -366,7 +366,7 @@ public final class Environment {
   // stack trace is the diagnostic; no builder method runs during evaluation.
   @SuppressWarnings("TruffleStackfulException")
   public static final class Builder {
-    private final Map<String, CelType> variables = new LinkedHashMap<>();
+    final Map<String, CelType> variables = new LinkedHashMap<>();
     private final Map<String, Object> constants = new LinkedHashMap<>();
     private final Map<String, ObjectType> objectTypes = new LinkedHashMap<>();
     private final Set<String> constructorOnlyTypes = new HashSet<>();
