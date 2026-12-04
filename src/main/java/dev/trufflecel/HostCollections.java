@@ -112,8 +112,9 @@ final class HostCollections {
       map.put(key, value);
     }
 
+    @TruffleBoundary
     Map<?, ?> freeze() {
-      return Collections.unmodifiableMap(map);
+      return Values.ownedMapView(map);
     }
 
     private boolean has(Object key) {
