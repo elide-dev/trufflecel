@@ -394,7 +394,7 @@ final class Values {
    * callers that have no environment).
    */
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-  static Object equalDeep(Object a, Object b, @Nullable ObjectType[] types) {
+  static Object equalDeep(Object a, Object b, ObjectType @Nullable [] types) {
     if (types != null)
       for (ObjectType type : types) if (type.accepts(a) && type.accepts(b)) return type.equal(a, b);
     if (a instanceof Unknown u) return b instanceof Unknown v ? u.merge(v) : u;
