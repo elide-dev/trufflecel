@@ -734,6 +734,11 @@ public final class Environment {
     }
 
     public Environment build() {
+      for (Macro custom : customMacros)
+        for (String standard : standardMacros)
+          if (Macro.shadows(standard, custom))
+            throw new IllegalArgumentException(
+                "macro conflicts with standard macro: " + custom.name());
       return new Environment(this);
     }
   }

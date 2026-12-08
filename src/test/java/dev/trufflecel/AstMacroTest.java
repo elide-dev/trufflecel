@@ -472,5 +472,67 @@ public final class AstMacroTest {
 
     // An unknown standard-macro name never shadows anything.
     assertFalse(Macro.shadows("unknown", Macro.global("has", 1, noop)));
+
+    // Re-enabling a standard macro after a conflicting custom macro was registered
+    // (while that standard macro was disabled) must be rejected at build time, so
+    // that registration order cannot be used to silently shadow built-in expansions.
+    assertThrows(IllegalArgumentException.class, AstMacroTest::reEnableMapAfterDisabledStandard);
+    assertThrows(IllegalArgumentException.class, AstMacroTest::reEnableCelBindAfterHas);
+    assertThrows(IllegalArgumentException.class, AstMacroTest::reEnableHasAfterMap);
+
+    // Re-enabling a non-conflicting standard macro after a custom registration
+    // succeeds: the guard is order-independent, not order-hostile.
+    Cel.newBuilder()
+        .standardMacros(Set.of())
+        .macro(Macro.receiver("custom", 2, noop))
+        .standardMacros(Macro.STANDARD)
+        .build();
+
+    // The build-time check fires before any silent shadowing can occur at parse time.
+    IllegalArgumentException buildError =
+        assertThrows(IllegalArgumentException.class, AstMacroTest::reEnableMapReturning999);
+    String buildErrorMessage = buildError.getMessage();
+    assertNotNull(buildErrorMessage);
+    assertTrue(buildErrorMessage.contains("map"));
+    assertTrue(buildErrorMessage.contains("standard"));
+
+    // toBuilder funnels through the same build-time validation: re-enabling a
+    // conflicting standard macro on a copied builder is also rejected.
+    Environment.Builder reEnable = base.toBuilder();
+    reEnable.standardMacros(Macro.STANDARD);
+    assertThrows(IllegalArgumentException.class, reEnable::build);
+
+    // toBuilder re-enabling a non-conflicting standard macro still succeeds.
+    Environment nonConflicting =
+        Cel.newBuilder().standardMacros(Set.of()).macro(Macro.receiver("custom", 2, noop)).build();
+    nonConflicting.toBuilder().standardMacros(Macro.STANDARD).build();
+  }
+
+  private static void reEnableStandardAfterCustom(Set<String> initiallyEnabled, Macro custom) {
+    Cel.newBuilder()
+        .standardMacros(initiallyEnabled)
+        .macro(custom)
+        .standardMacros(Macro.STANDARD)
+        .build();
+  }
+
+  private static void reEnableMapAfterDisabledStandard() {
+    reEnableStandardAfterCustom(
+        Set.of(), Macro.receiver("map", 2, (ctx, target, args) -> Ast.Node.literal(0)));
+  }
+
+  private static void reEnableCelBindAfterHas() {
+    reEnableStandardAfterCustom(
+        Set.of("has"), Macro.global("cel.bind", 3, (ctx, target, args) -> Ast.Node.literal(0)));
+  }
+
+  private static void reEnableHasAfterMap() {
+    reEnableStandardAfterCustom(
+        Set.of("map"), Macro.global("has", 1, (ctx, target, args) -> Ast.Node.literal(0)));
+  }
+
+  private static void reEnableMapReturning999() {
+    reEnableStandardAfterCustom(
+        Set.of(), Macro.receiver("map", 2, (ctx, target, args) -> Ast.Node.literal(999L)));
   }
 }
