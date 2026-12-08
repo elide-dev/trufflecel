@@ -151,6 +151,32 @@ public final class EncoderTest {
   }
 
   @Test
+  public void jsonDeepNestingIsResourceExhaustedNotNone() {
+    var env = Cel.newBuilder().maxDepth(512).inferVariables(true).build();
+    for (int depth : List.of(256, 300)) {
+      for (String format : List.of("json", "yaml")) {
+        var program = env.compile(format + ".parse(s)");
+        var input = "[".repeat(depth) + "1" + "]".repeat(depth);
+        assertEquals(
+            "depth " + depth + ", " + format,
+            CelException.Code.RESOURCE_EXHAUSTED,
+            assertThrows(CelException.class, () -> program.evaluate(Map.of("s", input))).code());
+      }
+    }
+    var defaults = Cel.newBuilder().inferVariables(true).build();
+    for (String format : List.of("json", "yaml")) {
+      var program = defaults.compile(format + ".parse(s)");
+      var input = "[".repeat(300) + "1" + "]".repeat(300);
+      assertEquals(
+          "defaults, " + format,
+          CelException.Code.RESOURCE_EXHAUSTED,
+          assertThrows(CelException.class, () -> program.evaluate(Map.of("s", input))).code());
+    }
+    var shallow = env.compile("json.parse(s).hasValue()");
+    assertEquals(true, shallow.evaluate(Map.of("s", "[".repeat(50) + "1" + "]".repeat(50))));
+  }
+
+  @Test
   public void dynamicTypesObjectsAndMalformedValues() {
     var type =
         new ObjectType() {
