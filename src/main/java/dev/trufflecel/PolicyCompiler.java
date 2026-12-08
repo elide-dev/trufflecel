@@ -210,7 +210,7 @@ public final class PolicyCompiler {
           if (i != entries.size() - 1)
             throw failure("unreachable choice after an unconditional outcome");
         }
-        if (!unconditional && nested && !complete) conditionalAbsence = true;
+        if (!aggregate && !unconditional && nested && !complete) conditionalAbsence = true;
         choices.add(new Choice(condition, outcome, unconditional, nested, complete));
       }
       ExprNode result;
