@@ -762,6 +762,19 @@ java_test(
 )
 
 java_test(
+    name = "protoNanMembershipDistinct",
+    srcs = ["ProtoNanMembershipDistinctTest.java"],
+    test_class = "dev.trufflecel.ProtoNanMembershipDistinctTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "quotedFoldRepro",
     srcs = ["QuotedFoldReproTest.java"],
     test_class = "dev.trufflecel.QuotedFoldReproTest",
