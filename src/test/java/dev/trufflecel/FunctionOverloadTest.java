@@ -186,9 +186,34 @@ public class FunctionOverloadTest {
     assertEquals(CelType.DYN, env.compile("same2(1, 1u)").resultType());
     assertEquals(CelType.DYN, env.compile("same2(1, 1.0)").resultType());
     assertEquals(CelType.DYN, env.compile("same2(1u, 1.0)").resultType());
-    // A null then a wrapper-typed value binds through the asymmetric accept path
-    // (null_type accepts the wrapper, but not the other way around).
+    // A wrapper-typed value and null_type form a one-way-accepting pair (wrapper(int) accepts
+    // null_type, but not the reverse); the deduced binding must be the more-general wrapper(int)
+    // regardless of argument order.
     assertEquals(CelType.wrapper(CelType.INT), env.compile("same2(null, w)").resultType());
+    assertEquals(CelType.wrapper(CelType.INT), env.compile("same2(w, null)").resultType());
+  }
+
+  @Test
+  public void genericHostFunctionBindingsAreOrderIndependent() {
+    var t = CelType.parameter("T");
+    var env =
+        Cel.newBuilder()
+            .variable("w", CelType.wrapper(CelType.INT))
+            .function("same2", "same2_T", false, List.of(t, t), t, a -> a.get(0))
+            .build();
+    // wrapper(int) paired with a plain int deduces the more-general wrapper(int) in either order.
+    assertEquals(CelType.wrapper(CelType.INT), env.compile("same2(1, w)").resultType());
+    assertEquals(CelType.wrapper(CelType.INT), env.compile("same2(w, 1)").resultType());
+    // Order-independence holds when binding recurses into parameterized types.
+    assertEquals(
+        CelType.list(CelType.wrapper(CelType.INT)), env.compile("same2([1], [w])").resultType());
+    assertEquals(
+        CelType.list(CelType.wrapper(CelType.INT)), env.compile("same2([w], [1])").resultType());
+    // Downstream checks must be order-independent: `same2(w, null) + 1` was previously rejected
+    // with "no matching overload: +".
+    assertEquals(CelType.INT, env.compile("same2(null, w) + 1").resultType());
+    assertEquals(CelType.INT, env.compile("same2(w, null) + 1").resultType());
+    assertEquals(8L, env.compile("same2(w, null) + 1").evaluate(Map.of("w", 7L)));
   }
 
   @Test

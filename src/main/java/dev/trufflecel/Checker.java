@@ -610,7 +610,7 @@ final class Checker {
     if (expected.name().startsWith("$")) {
       CelType existing = bindings.get(expected.name());
       if (existing == null || existing.accepts(actual) || actual.accepts(existing)) {
-        bindings.merge(expected.name(), actual, (a, b) -> a.isDyn() ? a : b);
+        bindings.merge(expected.name(), actual, CelType::join);
         return;
       }
       if (existing.isNumeric() && actual.isNumeric()) {
