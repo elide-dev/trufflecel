@@ -191,6 +191,16 @@ sealed class EvalContext {
     return evaluation.partial.missing(path, error, presence);
   }
 
+  /**
+   * Returns an {@link Unknown} for a failed presence test when the queried path is unresolved and
+   * overlaps a declared unknown pattern, else {@code null} so the caller keeps the definitive
+   * boolean. Declines outside partial evaluation; see {@link PartialState#unknownPresence}.
+   */
+  @Nullable Object unknownPresence(@Nullable Attribute path) {
+    if (evaluation == null || evaluation.partial == null) return null;
+    return evaluation.partial.unknownPresence(path);
+  }
+
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static @Nullable Attribute qualify(@Nullable Attribute parent, @Nullable Object qualifier) {
     if (parent == null) return null;
