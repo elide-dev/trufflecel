@@ -27,13 +27,11 @@ Provide these existing organization conventions to `elide-dev/trufflecel`:
 | `CODECOV_TOKEN` (optional) / Codecov GitHub integration | JVM LCOV and JVM/native JIT test reporting; uses OIDC when no token is provided |
 | CodSpeed GitHub integration | Enable `elide-dev/trufflecel`; uploads use GitHub OIDC, without a stored CodSpeed token |
 
-Release Please uses the built-in `GITHUB_TOKEN`; Contents/Pull requests writes and
-Actions writes are isolated in separate jobs. The caller grants their union as
-the reusable workflow's permission ceiling. No bot app or PAT is required. It explicitly
-dispatches `ci.yml` on each created/updated release branch. Those runs execute the same Bazel
-and simulation checks; they cannot run Release Please or publish because those jobs require
-a main push. Publishing still runs directly after release creation in the main CI chain.
-The repository must allow GitHub Actions to create pull requests (already enabled here).
+After the dependency gate, the shared release workflow authenticates with OIDC and opens
+release PRs as `roboelide[bot]`. Those PRs trigger the normal Bazel and benchmark checks.
+On release, the workflow pushes a verified annotated tag and creates a draft. The Maven
+publisher attaches the qualified provenance files, their OpenPGP signatures and Sigstore
+bundles, then publishes the GitHub release.
 Fork PRs get no BuildBuddy key; their builds use the local Linux profile.
 
 The files must be committed and pushed to the repository for GitHub to run them. Branch

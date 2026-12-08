@@ -7,6 +7,8 @@
       "version-file": "VERSION",
       "include-component-in-tag": false,
       "prerelease": false,
+      "draft": true,
+      "force-tag-creation": true,
       "versioning": "default",
       "bump-minor-pre-major": true,
       "changelog-path": "CHANGELOG.md"

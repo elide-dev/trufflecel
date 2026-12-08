@@ -96,15 +96,11 @@ class ReleaseTest(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/release-please.yml').read_text()
         top = re.search(r'^permissions:\n(.*?)(?=^[^\s])', workflow, re.M | re.S).group(1)
         self.assertEqual(top.strip(), 'contents: read')
-        release, dispatch = workflow.split('  check-release-prs:\n')
-        self.assertIn('      contents: write', release)
-        self.assertNotIn('actions: write', release)
-        self.assertIn('      actions: write', dispatch)
-        self.assertNotIn('contents: write', dispatch)
-        self.assertNotIn('actions/checkout@', dispatch)
-        self.assertIn("needs.release.outputs.prs_created == 'true'", dispatch)
-        self.assertIn("pr.baseBranchName !== 'main'", dispatch)
-        self.assertIn("!pr.headBranchName.startsWith('release-please--')", dispatch)
+        self.assertIn("if: needs.dependencies.outputs.ready == 'true'", workflow)
+        self.assertIn('id-token: write', workflow)
+        self.assertIn('build-infra/.github/workflows/release-please.yml@', workflow)
+        self.assertNotIn('contents: write', workflow)
+        self.assertNotIn('actions: write', workflow)
 
 
 if __name__ == '__main__':
