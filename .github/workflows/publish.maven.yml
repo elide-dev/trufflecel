@@ -106,8 +106,17 @@ jobs:
           name: maven-${{ inputs.version }}
           path: build/release-repo.*/
           retention-days: 30
-  attach-provenance:
+  sign:
     needs: publish
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    uses: elide-dev/build-infra/.github/workflows/sign-release-assets.yml@b92090c2407487ab5571c1bf8a6e4993fa4efb12
+    with:
+      artifact: maven-provenance-${{ inputs.version }}
+  attach-provenance:
+    needs: sign
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -122,6 +131,10 @@ jobs:
         with:
           name: maven-provenance-${{ inputs.version }}
           path: provenance
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ needs.sign.outputs.artifact }}
+          path: signed
       - name: Attach evidence without replacing release assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -131,4 +144,6 @@ jobs:
           gh release upload "v$RELEASE_VERSION" \
             provenance/trufflecel-provenance.sigstore.json \
             provenance/trufflecel-provenance.intoto.jsonl \
-            provenance/subjects.sha256
+            provenance/subjects.sha256 \
+            signed/release-key.asc signed/signatures/trufflecel-* signed/signatures/subjects.sha256.*
+          gh release edit "v$RELEASE_VERSION" --draft=false
