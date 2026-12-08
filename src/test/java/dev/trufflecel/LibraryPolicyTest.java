@@ -201,15 +201,19 @@ public class LibraryPolicyTest {
 
   @Test
   public void stringVersionsGateIntroducedFunctions() {
-    String[] expressions = {
-      "'A'.lowerAscii()", "'%s'.format(['a'])", "['a'].join()", "'a'.reverse()"
+    String[][] byVersion = {
+      {"'A'.lowerAscii()", "['a'].join()"},
+      {"'%s'.format(['a'])"},
+      {},
+      {"'a'.reverse()"}
     };
     for (int version = 0; version <= 3; version++) {
       var env = Cel.newBuilder().libraries(Map.of("strings", version)).build();
       for (int introduced = 0; introduced <= 3; introduced++) {
-        if (introduced <= version)
-          assertEquals("a", env.compile(expressions[introduced]).evaluate());
-        else disabled(env, expressions[introduced]);
+        for (String source : byVersion[introduced]) {
+          if (introduced <= version) assertEquals("a", env.compile(source).evaluate());
+          else disabled(env, source);
+        }
       }
       if (version == 0) disabled(env, "strings.quote('a')");
       else assertEquals("\"a\"", env.compile("strings.quote('a')").evaluate());
