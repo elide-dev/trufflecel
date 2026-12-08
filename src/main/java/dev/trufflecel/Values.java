@@ -387,17 +387,16 @@ final class Values {
 
   /**
    * Adapter-aware {@link #equalDeep}: when a registered {@link ObjectType} accepts both operands,
-   * its {@link ObjectType#equal equal} decides the pair (e.g. protobuf-java's reflexive NaN
-   * check), recursing through nested list/map/optional elements so a message nested inside a
-   * collection also gets the adapter's correction. The {@code types} array is the originating
-   * environment's {@link Environment#runtimeObjectTypes}, or {@code null} to skip the adapter
-   * (used by host callers that have no environment).
+   * its {@link ObjectType#equal equal} decides the pair (e.g. protobuf-java's reflexive NaN check),
+   * recursing through nested list/map/optional elements so a message nested inside a collection
+   * also gets the adapter's correction. The {@code types} array is the originating environment's
+   * {@link Environment#runtimeObjectTypes}, or {@code null} to skip the adapter (used by host
+   * callers that have no environment).
    */
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-  static Object equalDeep(Object a, Object b, ObjectType[] types) {
+  static Object equalDeep(Object a, Object b, @Nullable ObjectType[] types) {
     if (types != null)
-      for (ObjectType type : types)
-        if (type.accepts(a) && type.accepts(b)) return type.equal(a, b);
+      for (ObjectType type : types) if (type.accepts(a) && type.accepts(b)) return type.equal(a, b);
     if (a instanceof Unknown u) return b instanceof Unknown v ? u.merge(v) : u;
     if (b instanceof Unknown u) return u;
     if (a instanceof OptionalValue x && b instanceof OptionalValue y) {
