@@ -303,6 +303,22 @@ public class BoundaryTest {
   }
 
   @Test
+  public void illTypedWellKnownConstructionSurfacesAsCelError() {
+    var deferred = Cel.newBuilder().build();
+    for (String source :
+        List.of(
+            "google.protobuf.Duration{seconds: dyn('a')}",
+            "google.protobuf.Timestamp{seconds: dyn(1u)}",
+            "google.protobuf.Any{type_url: dyn(1)}",
+            "google.protobuf.FieldMask{paths: dyn(1)}")) {
+      assertEquals(
+          source,
+          CelException.Code.INVALID_ARGUMENT,
+          assertThrows(CelException.class, () -> deferred.compile(source).evaluate()).code());
+    }
+  }
+
+  @Test
   public void runtimeFallbacksRejectMismatchedOperands() {
     for (Object[] arguments :
         List.of(
