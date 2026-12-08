@@ -342,6 +342,17 @@ java_test(
 )
 
 java_test(
+    name = "adapterCheckerRepro",
+    srcs = ["AdapterCheckerReproTest.java"],
+    test_class = "dev.trufflecel.AdapterCheckerReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "libraryPolicy",
     srcs = ["LibraryPolicyTest.java"],
     test_class = "dev.trufflecel.LibraryPolicyTest",

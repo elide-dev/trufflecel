@@ -368,12 +368,40 @@ final class Checker {
     n.optionalFallback = n.name.equals("or") || n.name.equals("orValue");
     n.stringPredicate =
         n.name.equals("contains") || n.name.equals("startsWith") || n.name.equals("endsWith");
-    var types = new ArrayList<CelType>();
-    for (ExprNode child : n.children) types.add(check(child, locals));
     // Registered overload lists are never empty.
     var signatures = env.overloads.getOrDefault(n.name, List.of());
     n.customOverloads =
         !signatures.isEmpty() && (signatures.size() > 1 || signatures.get(0).receiver() != null);
+    var types = new ArrayList<CelType>();
+    for (ExprNode child : n.children) {
+      CelType type = check(child, locals);
+      // Plan-time matching mirrors the runtime dispatch: multi-signature or receiver bindings
+      // dispatch through FunctionOverloads.select, which refines each argument via adapters;
+      // single-global host bindings dispatch through Functions.applyHost, which matches only
+      // Values.type. Refine the same way here (gated on customOverloads, as in
+      // Optimizer.hostOverload)
+      // so a constant call the runtime dispatches via an adapter is bound at check time, and a call
+      // folded to NO_OVERLOAD by the optimizer is rejected at check time too. Only constants and
+      // folded values can be refined at check time; the checker runs before the Optimizer computes
+      // folds (and again, under STRICT, after), so parser constants are read via a CONSTANT node's
+      // value and folded subtrees via their Fold — the same two sources Optimizer.hostOverload
+      // reads.
+      if (n.customOverloads) {
+        Object refined =
+            child.fold != null && child.fold.error() == null
+                ? child.fold.value()
+                : child.kind == ExprNode.Kind.CONSTANT && !(child.value instanceof Unknown)
+                    ? child.value
+                    : null;
+        if (refined != null)
+          for (ObjectType adapter : env.runtimeObjectTypes)
+            if (adapter.accepts(refined)) {
+              type = CelType.of(adapter.name());
+              break;
+            }
+      }
+      types.add(type);
+    }
     if (n.customOverloads) {
       n.standardOverload = FunctionOverloads.standard(n.name);
       CelType result = null;
