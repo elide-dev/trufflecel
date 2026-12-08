@@ -954,7 +954,11 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
       var oneofs = new HashSet<OneofDescriptor>();
       for (var entry : values.entrySet()) {
         FieldDescriptor f = field(entry.getKey());
-        Object value = entry.getValue();
+        // Normalize bare Java null to CelNull.INSTANCE so every field-kind branch applies the
+        // same null handling as the guest evaluator (which unwraps host null to CelNull.INSTANCE).
+        // Otherwise scalar unboxing, map entrySet and repeated DataArray construction dereference
+        // the null and escape as a raw NullPointerException past the catch list below.
+        Object value = entry.getValue() == null ? CelNull.INSTANCE : entry.getValue();
         if (value == CelNull.INSTANCE && !f.isRepeated() && nullableMessage(f)) continue;
         if (f.getContainingOneof() != null && !oneofs.add(f.getContainingOneof()))
           throw Stackless.illegalArgument("Multiple oneof fields");
@@ -962,22 +966,26 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
           var entries = new ArrayList<Object>();
           for (var item : ((Map<?, ?>) value).entrySet()) {
             Descriptor d = f.getMessageType();
-            if (item.getValue() == CelNull.INSTANCE && nullableMessage(d.findFieldByNumber(2)))
-              continue;
+            Object entryValue = item.getValue() == null ? CelNull.INSTANCE : item.getValue();
+            if (entryValue == CelNull.INSTANCE && nullableMessage(d.findFieldByNumber(2))) continue;
             ProtobufType entryType = type(d);
             entries.add(
                 ((Value)
                         entryType.construct(
                             Map.of(
-                                d.findFieldByNumber(1).getName(), item.getKey(),
-                                d.findFieldByNumber(2).getName(), item.getValue())))
+                                d.findFieldByNumber(1).getName(),
+                                item.getKey(),
+                                d.findFieldByNumber(2).getName(),
+                                entryValue)))
                     .row());
           }
           builder.set(ordinal(f), new DataArray(entries.toArray()));
         } else if (f.isRepeated()) {
           var entries = new ArrayList<Object>();
-          for (Object item : (List<?>) value)
+          for (Object item : (List<?>) value) {
+            if (item == null) item = CelNull.INSTANCE;
             if (item != CelNull.INSTANCE || !nullableMessage(f)) entries.add(toProto(item, f));
+          }
           builder.set(ordinal(f), new DataArray(entries.toArray()));
         } else builder.set(ordinal(f), toProto(value, f));
       }
@@ -989,6 +997,12 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
       // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(CelException.Code.OVERFLOW, "Protobuf field overflow");
     } catch (IllegalArgumentException | IllegalStateException | ClassCastException e) {
+      throw Values.error(
+          CelException.Code.INVALID_ARGUMENT, "Invalid protobuf construction: " + e.getMessage());
+    } catch (NullPointerException e) {
+      // Defensive backstop: a bare Java null that slipped past normalization at a cast/deref
+      // site (well-known messageValue, Map.of keys, etc.) surfaces as INVALID_ARGUMENT, not a
+      // raw host crash — consistent with the sibling DataType/PojoType null-handling contract.
       throw Values.error(
           CelException.Code.INVALID_ARGUMENT, "Invalid protobuf construction: " + e.getMessage());
     }
