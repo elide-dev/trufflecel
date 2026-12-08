@@ -73,17 +73,6 @@ final class HostCollections {
     final Map<Object, Object> map = new LinkedHashMap<>();
     private @Nullable Set<BigInteger> numerics;
 
-    /**
-     * Append without duplicate detection; silently overwrites same-type keys and tolerates
-     * cross-type numeric "duplicates" side by side, matching the prior {@code transformMap}
-     * behavior (keys originate from a receiver whose host snapshot may already contain both).
-     */
-    @TruffleBoundary
-    void put(Object key, Object value) {
-      if (indexable(key)) indexAdd(key);
-      map.put(key, value);
-    }
-
     /** Merge entries with strict cross-type duplicate detection; charges one tick per entry. */
     @TruffleBoundary
     void mergeEntries(Map<?, ?> entries, EvalContext ctx) {
@@ -96,6 +85,22 @@ final class HostCollections {
         if (indexable(key)) indexAdd(key);
         map.put(key, entry.getValue());
       }
+    }
+
+    /**
+     * Append one transformed entry with strict cross-type duplicate detection, matching {@code
+     * cel.@mapInsert}/{@code mergeEntries}; the fast-path comprehension loop already charges one
+     * tick per step, so defense-in-depth charging stays in {@link #mergeEntries} where {@code
+     * transformMapEntry} can amplify it across data-driven iterations. Kept as a single boundary
+     * call so partial evaluation folds it like {@link #putLiteral}/{@link #mergeEntries}.
+     */
+    @TruffleBoundary
+    void putValidated(Object key, Object value) {
+      if (!Values.validKey(key) || has(key))
+        throw Values.error(
+            CelException.Code.INVALID_ARGUMENT, "invalid or duplicate transformed key");
+      if (indexable(key)) indexAdd(key);
+      map.put(key, value);
     }
 
     /**
