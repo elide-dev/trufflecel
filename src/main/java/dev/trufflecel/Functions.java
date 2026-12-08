@@ -292,12 +292,7 @@ final class Functions {
   private static Object binary(String name, Object a, Object b, Environment env) {
     switch (name) {
       case "==", "!=":
-        Object deep = Values.equalDeep(a, b);
-        for (ObjectType type : env.runtimeObjectTypes)
-          if (type.accepts(a) && type.accepts(b)) {
-            deep = type.equal(a, b);
-            break;
-          }
+        Object deep = Values.equalDeep(a, b, env.runtimeObjectTypes);
         if (deep instanceof Unknown u) return u;
         boolean equal = Boolean.TRUE.equals(deep);
         return name.equals("==") ? equal : !equal;
@@ -356,7 +351,7 @@ final class Functions {
         if (b instanceof List<?> l) {
           Unknown unknown = null;
           for (Object v : l) {
-            Object r = Values.equalDeep(a, v);
+            Object r = Values.equalDeep(a, v, env.runtimeObjectTypes);
             if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
             else if (Boolean.TRUE.equals(r)) return true;
           }

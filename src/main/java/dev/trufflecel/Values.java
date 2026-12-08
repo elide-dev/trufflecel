@@ -382,17 +382,33 @@ final class Values {
    */
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static Object equalDeep(Object a, Object b) {
+    return equalDeep(a, b, null);
+  }
+
+  /**
+   * Adapter-aware {@link #equalDeep}: when a registered {@link ObjectType} accepts both operands,
+   * its {@link ObjectType#equal equal} decides the pair (e.g. protobuf-java's reflexive NaN
+   * check), recursing through nested list/map/optional elements so a message nested inside a
+   * collection also gets the adapter's correction. The {@code types} array is the originating
+   * environment's {@link Environment#runtimeObjectTypes}, or {@code null} to skip the adapter
+   * (used by host callers that have no environment).
+   */
+  @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
+  static Object equalDeep(Object a, Object b, ObjectType[] types) {
+    if (types != null)
+      for (ObjectType type : types)
+        if (type.accepts(a) && type.accepts(b)) return type.equal(a, b);
     if (a instanceof Unknown u) return b instanceof Unknown v ? u.merge(v) : u;
     if (b instanceof Unknown u) return u;
     if (a instanceof OptionalValue x && b instanceof OptionalValue y) {
       if (x.present() != y.present()) return Boolean.FALSE;
-      return x.present() ? equalDeep(x.value(), y.value()) : Boolean.TRUE;
+      return x.present() ? equalDeep(x.value(), y.value(), types) : Boolean.TRUE;
     }
     if (a instanceof List<?> x && b instanceof List<?> y) {
       if (x.size() != y.size()) return Boolean.FALSE;
       Unknown unknown = null;
       for (int i = 0; i < x.size(); i++) {
-        Object r = equalDeep(x.get(i), y.get(i));
+        Object r = equalDeep(x.get(i), y.get(i), types);
         if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
         else if (Boolean.FALSE.equals(r)) return Boolean.FALSE;
       }
@@ -404,7 +420,7 @@ final class Values {
       for (var entry : x.entrySet()) {
         Object key = key(y, entry.getKey());
         if (key == null) return Boolean.FALSE;
-        Object r = equalDeep(entry.getValue(), present(y, key));
+        Object r = equalDeep(entry.getValue(), present(y, key), types);
         if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
         else if (Boolean.FALSE.equals(r)) return Boolean.FALSE;
       }
