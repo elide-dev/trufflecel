@@ -48,8 +48,26 @@ final class Values {
       values.forEach(value -> r.add(in(value, depth + 1, remaining)));
       return List.copyOf(r);
     }
+    if (v instanceof int[] arr) return primitiveList(arr.length, i -> (long) arr[i], remaining);
+    if (v instanceof long[] arr) return primitiveList(arr.length, i -> arr[i], remaining);
+    if (v instanceof short[] arr) return primitiveList(arr.length, i -> (long) arr[i], remaining);
+    if (v instanceof boolean[] arr) return primitiveList(arr.length, i -> arr[i], remaining);
+    if (v instanceof float[] arr) return primitiveList(arr.length, i -> (double) arr[i], remaining);
+    if (v instanceof double[] arr) return primitiveList(arr.length, i -> arr[i], remaining);
     if (v instanceof Object[] values) return in(Arrays.asList(values), depth + 1, remaining);
     return v;
+  }
+
+  private static OwnedList primitiveList(
+      int length, java.util.function.IntFunction<Object> at, int[] remaining) {
+    if (length > 1_000_000)
+      throw error(CelException.Code.RESOURCE_EXHAUSTED, "host array size limit exceeded");
+    if ((remaining[0] -= length) < 0)
+      throw error(CelException.Code.RESOURCE_EXHAUSTED, "host data size limit exceeded");
+    if (length == 0) return OwnedList.EMPTY;
+    Object[] values = new Object[length];
+    for (int i = 0; i < length; i++) values[i] = at.apply(i);
+    return new OwnedList(values);
   }
 
   /** Compact insertion-ordered snapshots, with bounded hash chains and a collision fallback. */
