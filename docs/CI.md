@@ -11,9 +11,8 @@ actual native guest compilation.
 
 Jobs use Ubuntu 24.04, commit-pinned actions, StepSecurity harden-runner in audit mode,
 explicit permissions, timeouts and non-persistent checkout credentials. Codecov reporting and CodSpeed
-measurement get OIDC permission. The Release Please creation job gets repository/PR
-write permission; a separate job gets Actions write permission to dispatch checks
-without checking out release-branch code. Reusable-workflow defaults are read-only.
+measurement get OIDC permission. Reusable-workflow defaults are read-only; Release Please itself needs
+only `contents: read` and `id-token: write`.
 The publisher has read-only GitHub access and scoped R2 credentials in its upload step.
 
 ## Repository provisioning
