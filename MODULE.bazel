@@ -64,7 +64,7 @@ use_repo(maven, "fuzzing")
 # plugins only; never a runtime or publication dependency. Versions match the trufflecheck profile's pins.
 maven.install(
     name = "trufflecheck",
-    artifacts = ["dev.elide:trufflecheck-errorprone:0.1.1", "com.uber.nullaway:nullaway:0.14.4"],
+    artifacts = ["dev.elide:trufflecheck-errorprone:0.2.0", "com.uber.nullaway:nullaway:0.14.4"],
     repositories = ["https://repo.maven.apache.org/maven2", "https://maven.elide.dev"],
     lock_file = "//:trufflecheck_install.json",
     fail_if_repin_required = True,
@@ -131,8 +131,8 @@ http_archive(
 http_archive(
     name = "trufflecheck_profiles",
     build_file_content = 'exports_files(glob(["profiles/**"]))',
-    sha256 = "c815ce50b4930e97a6e5678387d62aa6f6705032222b923489a907f5519a3882",
-    urls = ["https://github.com/elide-dev/trufflecheck/releases/download/v0.1.1/trufflecheck-profiles-0.1.1.tar.gz"],
+    sha256 = "17ae7704862f1860fe402f5db6cf7d4b3b369e86229666032830fb0b67ca3b71",
+    urls = ["https://github.com/elide-dev/trufflecheck/releases/download/v0.2.0/trufflecheck-profiles-0.2.0.tar.gz"],
 )
 
 # API reference generator (bazel/doclet.bzl): elide-dev/doclet's standalone Javadoc doclet. GitHub release asset,

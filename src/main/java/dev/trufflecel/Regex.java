@@ -38,7 +38,16 @@ final class Regex {
 
   // Dynamic patterns come from data, so both the entry count and the cached key size are bounded.
   private static final int CACHE_ENTRIES = 256, CACHE_KEY_LENGTH = 4096;
+
+  // Deliberately process-wide: entries are context-free compiled patterns or Failure records with
+  // no
+  // guest or context ownership, bounded above. No dynamic pattern is compiled during an image
+  // build,
+  // so the image heap holds an empty cache.
+  @SuppressWarnings("TruffleBuildTimeMutableStatic")
   private static final ConcurrentHashMap<String, Object> CACHE = new ConcurrentHashMap<>();
+
+  @SuppressWarnings("TruffleBuildTimeMutableStatic") // Admission order for CACHE; see above.
   private static final ArrayDeque<String> CACHE_ORDER = new ArrayDeque<>();
 
   /** Cache error data, never exceptions with stacks or guest/context ownership. */
@@ -228,6 +237,8 @@ final class Regex {
       return token == expectedToken && owner.isEntered();
     }
 
+    // Reached from MatchNode.find in compiled code. Uncached interop is deliberate; see below.
+    @SuppressWarnings("TruffleUncachedOnFastPath")
     boolean find(String text) {
       try {
         // A cached receiver or DirectCallNode here must never become a child of the CEL program:

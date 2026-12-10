@@ -221,7 +221,10 @@ final class Values {
 
   /** Owned immutable array or an immutable, canonical protobuf scalar range. */
   static final class OwnedList extends AbstractList<Object> implements RandomAccess, Owned {
+    // OwnedList is immutable; the rule counts every AbstractList subclass as a mutable collection.
+    @SuppressWarnings("TruffleBuildTimeMutableStatic")
     private static final OwnedList EMPTY = new OwnedList(new Object[0]);
+
     private final Object storage;
     private final int length;
 
