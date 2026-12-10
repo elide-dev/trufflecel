@@ -821,6 +821,17 @@ java_test(
 )
 
 java_test(
+    name = "partialContainerPattern",
+    srcs = ["PartialContainerPatternTest.java"],
+    test_class = "dev.trufflecel.PartialContainerPatternTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "primitiveArraySnapshot",
     srcs = ["PrimitiveArraySnapshotTest.java"],
     test_class = "dev.trufflecel.PrimitiveArraySnapshotTest",

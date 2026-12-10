@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import com.oracle.truffle.api.CompilerDirectives.TruffleBoundary;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /** Attribute metadata is per evaluation and never stored in program or caller values. */
@@ -31,10 +32,29 @@ final class PartialState {
   }
 
   private final PartialActivation activation;
+  private final String container;
+  // Whether the most recent root read walked the container. Set by EvalContext.rootBinding; field
+  // accesses retain the root read's value. Absolute (".x") and checker-resolved reads don't walk,
+  // so their candidate list is the bare name alone, matching plain (non-container) evaluation.
+  boolean walked;
   @Nullable Attribute attribute;
 
-  PartialState(PartialActivation activation) {
+  PartialState(PartialActivation activation, String container) {
     this.activation = activation;
+    this.container = container;
+  }
+
+  /**
+   * Container-resolution candidate names of an attribute's root variable, mirroring {@link
+   * EvalContext}'s container walk for value lookup — but only when the root read actually walked
+   * the container. A parse-only bare name walks, so a pattern in either the bare or
+   * container-qualified form matches the same read; an absolute (".x") or checker-resolved name
+   * reads exactly the selected declaration, so only the bare name is a candidate.
+   */
+  private List<String> candidates(Attribute path) {
+    return walked
+        ? AttributePattern.candidateNames(path.variable(), container)
+        : List.of(path.variable());
   }
 
   @TruffleBoundary
@@ -52,8 +72,9 @@ final class PartialState {
           ? presence ? true : Values.present(activation.resolutions, parent)
           : NONE;
     Unknown unknown = null;
+    List<String> candidateVariables = candidates(path);
     for (AttributePattern pattern : activation.patterns)
-      if (pattern.matches(path)) {
+      if (pattern.matches(path, candidateVariables)) {
         var root =
             new Attribute(
                 path.variable(), path.qualifiers().subList(0, pattern.qualifiers().size()));
@@ -74,10 +95,12 @@ final class PartialState {
    */
   @TruffleBoundary(transferToInterpreterOnException = false)
   Object missing(@Nullable Attribute path, CelException error, boolean presence) {
-    if (path != null && !resolved(path))
+    if (path != null && !resolved(path)) {
+      List<String> candidateVariables = candidates(path);
       for (AttributePattern pattern : activation.patterns)
-        if (pattern.intersects(path))
+        if (pattern.intersects(path, candidateVariables))
           return presence ? Unknown.of(path.toString()) : new Missing(error);
+    }
     throw error;
   }
 
@@ -108,14 +131,17 @@ final class PartialState {
   Object consume(Object value) {
     Attribute path = attribute;
     if (path == null || value instanceof Unknown || resolved(path)) return value;
+    List<String> candidateVariables = candidates(path);
     for (AttributePattern pattern : activation.patterns)
-      if (pattern.intersects(path)) return Unknown.of(path.toString());
+      if (pattern.intersects(path, candidateVariables)) return Unknown.of(path.toString());
     return value;
   }
 
   @TruffleBoundary
   boolean containsUnknown(Attribute path) {
-    for (AttributePattern pattern : activation.patterns) if (pattern.intersects(path)) return true;
+    List<String> candidateVariables = candidates(path);
+    for (AttributePattern pattern : activation.patterns)
+      if (pattern.intersects(path, candidateVariables)) return true;
     return false;
   }
 }
