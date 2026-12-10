@@ -314,6 +314,8 @@ build:trufflecheck --javacopt=-Xep:TruffleFrameEscape:ERROR
 build:trufflecheck --javacopt=-Xep:TruffleNonConstantNodeState:ERROR
 build:trufflecheck --javacopt=-Xep:TruffleGenericCatch:ERROR
 build:trufflecheck --javacopt=-Xep:TruffleDslSuppressions:ERROR
+build:trufflecheck --javacopt=-Xep:TrufflePeConstantQueryIgnored:ERROR
+build:trufflecheck --javacopt=-Xep:TruffleInlinedNodeTarget:ERROR
 build:trufflecheck --javacopt=-Xep:TruffleChildrenLoop:WARN
 build:trufflecheck --javacopt=-Xep:TruffleDeoptLoop:WARN
 build:trufflecheck --javacopt=-Xep:TruffleGuestLoop:WARN
@@ -326,6 +328,14 @@ build:trufflecheck --javacopt=-Xep:TruffleDeclaredType:WARN
 build:trufflecheck --javacopt=-Xep:TruffleBoundaryExceptionPolicy:WARN
 build:trufflecheck --javacopt=-Xep:TruffleSlowPathInline:WARN
 build:trufflecheck --javacopt=-Xep:TruffleBytecodeSwitch:WARN
+build:trufflecheck --javacopt=-Xep:TruffleExecuteNamedHelper:WARN
+build:trufflecheck --javacopt=-Xep:TruffleInteropSizeNarrowing:WARN
+build:trufflecheck --javacopt=-Xep:TruffleSystemPropertyOption:WARN
+build:trufflecheck --javacopt=-Xep:TruffleRestrictedApi:WARN
+build:trufflecheck --javacopt=-Xep:TruffleRuntimeInitConstant:WARN
+build:trufflecheck --javacopt=-Xep:TruffleBuildTimeMutableStatic:WARN
+build:trufflecheck --javacopt=-Xep:TruffleCallWithoutLocation:OFF
+build:trufflecheck --javacopt=-Xep:TruffleMutableNodeField:OFF
 build:trufflecheck --javacopt=-Xep:NullAway:ERROR
 build:trufflecheck --javacopt=-XepOpt:NullAway:OnlyNullMarked=true
 build:trufflecheck --javacopt=-XepOpt:NullAway:JSpecifyMode=true
