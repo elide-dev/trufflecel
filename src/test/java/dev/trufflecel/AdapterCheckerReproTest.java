@@ -370,4 +370,46 @@ public class AdapterCheckerReproTest {
     assertEquals(CelType.INT, program.resultType());
     assertEquals(3L, program.evaluate());
   }
+
+  /**
+   * {@code last} (like {@code first}) is an extension name whose host declaration is authoritative,
+   * so the name gate keeps adapter refinement for it: a constant string still binds the {@code
+   * wrapped} overload at check time, matching the runtime dispatch.
+   */
+  @Test
+  public void hostLastOverloadStillRefinesConstantThroughAdapter() {
+    var env =
+        Cel.newBuilder()
+            .objectType(wrappedAdapter())
+            .validation(Environment.Validation.DEFERRED)
+            .function(
+                "last",
+                "last_string",
+                false,
+                List.of(CelType.STRING),
+                CelType.STRING,
+                a -> "str:" + a.get(0))
+            .function(
+                "last",
+                "last_wrapped",
+                false,
+                List.of(CelType.of("wrapped")),
+                CelType.INT,
+                a -> (long) ((String) a.get(0)).length())
+            .build();
+    Program program = env.compile("last('abc')");
+    assertEquals(CelType.INT, program.resultType());
+    assertEquals(3L, program.evaluate());
+  }
+
+  /**
+   * An environment constant may hold an {@link Unknown}; it has no concrete runtime value to
+   * refine, so the checker keeps its static type, and evaluation propagates the unknown instead of
+   * calling the host function.
+   */
+  @Test
+  public void unknownConstantArgumentIsNotRefinedThroughAdapter() {
+    var env = probeABuilder(Environment.Validation.DEFERRED).constant("u", Unknown.of("u")).build();
+    assertEquals(Unknown.of("u"), env.compile("f(u)").evaluate());
+  }
 }

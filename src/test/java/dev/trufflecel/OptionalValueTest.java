@@ -204,4 +204,19 @@ public class OptionalValueTest {
     assertTrue(optional.value() instanceof List);
     assertEquals(400000L, (long) ((List<?>) optional.value()).size());
   }
+
+  @Test
+  public void ownedMapViewRejectsRemovalOfAbsentKeys() {
+    @SuppressWarnings("unchecked")
+    var owned = (Map<Object, Object>) Values.in(Map.of("k", 1L));
+    assertThrows(UnsupportedOperationException.class, () -> owned.remove("absent"));
+    assertEquals(1, owned.size());
+  }
+
+  @Test
+  public void ownedContainerNestedInHostDataIsNotReSnapshotted() {
+    Object owned = HostCollections.range(List.of(1L, 2L));
+    var ingested = (Map<?, ?>) Values.in(Map.of("k", owned));
+    assertSame(owned, ingested.get("k"));
+  }
 }
