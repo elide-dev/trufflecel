@@ -378,15 +378,24 @@ final class Checker {
       // Plan-time matching mirrors the runtime dispatch: multi-signature or receiver bindings
       // dispatch through FunctionOverloads.select, which refines each argument via adapters;
       // single-global host bindings dispatch through Functions.applyHost, which matches only
-      // Values.type. Refine the same way here (gated on customOverloads, as in
-      // Optimizer.hostOverload)
-      // so a constant call the runtime dispatches via an adapter is bound at check time, and a call
-      // folded to NO_OVERLOAD by the optimizer is rejected at check time too. Only constants and
-      // folded values can be refined at check time; the checker runs before the Optimizer computes
-      // folds (and again, under STRICT, after), so parser constants are read via a CONSTANT node's
-      // value and folded subtrees via their Fold — the same two sources Optimizer.hostOverload
-      // reads.
-      if (n.customOverloads) {
+      // Values.type. Refine the same way here (gated on customOverloads, and with the same
+      // standard-name / get* / extension-function name gate as the single-global branch below and
+      // Optimizer.hostOverload) so a constant call the runtime dispatches via an adapter is bound
+      // at
+      // check time, and a call folded to NO_OVERLOAD by the optimizer is rejected at check time
+      // too. The name gate is required: a standard builtin with unmatched custom overloads falls
+      // back to the builtin (FunctionOverloads.standard), so refining its constant arguments would
+      // make the builtin-specific switch checks below reject types the runtime accepts; get* and
+      // extension names dispatch to their own builtins first too. Only constants and folded values
+      // can be refined at check time; the checker runs before the Optimizer computes folds (and
+      // again, under STRICT, after), so parser constants are read via a CONSTANT node's value and
+      // folded subtrees via their Fold — the same two sources Optimizer.hostOverload reads.
+      if (n.customOverloads
+          && !Optimizer.STANDARD.contains(n.name)
+          && !n.name.startsWith("get")
+          && (!ExtensionFunctions.supports(n.name)
+              || n.name.equals("first")
+              || n.name.equals("last"))) {
         Object refined =
             child.fold != null && child.fold.error() == null
                 ? child.fold.value()

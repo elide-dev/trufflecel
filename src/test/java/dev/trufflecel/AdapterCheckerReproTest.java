@@ -248,4 +248,126 @@ public class AdapterCheckerReproTest {
     assertEquals(CelType.INT, program.resultType());
     assertEquals(5L, program.evaluate());
   }
+
+  /**
+   * Registers the {@code wrapped} adapter (which accepts any {@link String}) together with explicit
+   * custom overloads on standard builtin names that take strings. The custom signatures take {@code
+   * int} (or two {@code int}s), so a constant {@link String} argument whose runtime value is
+   * accepted by the adapter never matches a custom overload at runtime: {@link
+   * FunctionOverloads#select} refines it to {@code wrapped}, no signature matches, and evaluation
+   * falls back to the standard builtin. The checker must accept the same programs.
+   *
+   * <p>Before the fix the adapter-refinement loop refined the constant {@link String} argument to
+   * {@code wrapped} even for these standard names, so the builtin-specific checks (size requires
+   * string, bytes, list, or map; string functions require strings) rejected {@code wrapped} and
+   * {@code env.compile} threw {@code TYPE}.
+   */
+  private static Environment.Builder standardNameAdapterBuilder(Environment.Validation validation) {
+    return Cel.newBuilder()
+        .objectType(wrappedAdapter())
+        .validation(validation)
+        // Standard names dispatch to the builtin before any unmatched host binding, so these custom
+        // overloads only bind non-string (int) arguments; string arguments fall back to the
+        // builtin.
+        .function(
+            "size", "size_int", false, List.of(CelType.INT), CelType.INT, a -> (Long) a.get(0) + 1)
+        .function(
+            "contains",
+            "contains_int",
+            true,
+            List.of(CelType.INT, CelType.INT),
+            CelType.BOOL,
+            a -> a.get(0).equals(a.get(1)))
+        .function(
+            "startsWith",
+            "startsWith_int",
+            true,
+            List.of(CelType.INT, CelType.INT),
+            CelType.BOOL,
+            a -> a.get(0).equals(a.get(1)))
+        .function(
+            "endsWith",
+            "endsWith_int",
+            true,
+            List.of(CelType.INT, CelType.INT),
+            CelType.BOOL,
+            a -> a.get(0).equals(a.get(1)))
+        .function(
+            "matches",
+            "matches_int",
+            true,
+            List.of(CelType.INT, CelType.INT),
+            CelType.BOOL,
+            a -> a.get(0).equals(a.get(1)));
+  }
+
+  @Test
+  public void standardNameSizeCompilesAndFallsBackToBuiltinWithAdapterRegistered() {
+    var env = standardNameAdapterBuilder(Environment.Validation.DEFERRED).build();
+    // The adapter would refine 'abc' to wrapped; without the name gate this rejected the call.
+    Program sizeString = env.compile("size('abc')");
+    assertEquals(CelType.INT, sizeString.resultType());
+    assertEquals(3L, sizeString.evaluate()); // builtin fallback: no custom overload matches wrapped
+    // A non-string argument accepted by no adapter is not refined and matches the custom overload.
+    Program sizeInt = env.compile("size(4)");
+    assertEquals(CelType.INT, sizeInt.resultType());
+    assertEquals(5L, sizeInt.evaluate());
+  }
+
+  @Test
+  public void standardNameStringFunctionsCompileAndFallBackToBuiltinWithAdapterRegistered() {
+    var env = standardNameAdapterBuilder(Environment.Validation.DEFERRED).build();
+    // Each call's string constants are accepted by the wrapped adapter, so the runtime refines
+    // them to wrapped and the custom (int) overload does not match — the builtin handles them.
+    var contains = env.compile("'abc'.contains('b')");
+    assertEquals(CelType.BOOL, contains.resultType());
+    assertEquals(true, contains.evaluate());
+    assertEquals(true, env.compile("'abc'.startsWith('a')").evaluate());
+    assertEquals(true, env.compile("'abc'.endsWith('c')").evaluate());
+    assertEquals(true, env.compile("'abc'.matches('abc')").evaluate());
+    assertEquals(false, env.compile("'abc'.startsWith('c')").evaluate());
+    // Non-string arguments accepted by no adapter bind the custom overload, not the builtin.
+    assertEquals(true, env.compile("4.contains(4)").evaluate());
+  }
+
+  @Test
+  public void standardNameStrictFoldedStringArgumentFallsBackToBuiltin() {
+    // Under STRICT the checker re-runs after folding. A folded subtree argument reads its refined
+    // value from child.fold.value() exactly as Optimizer.hostOverload does; before the fix this
+    // folded value was refined through the adapter for the standard name and the call was rejected.
+    var env = standardNameAdapterBuilder(Environment.Validation.STRICT).build();
+    Program sizeFolded = env.compile("size('a' + 'bc')");
+    assertEquals(3L, sizeFolded.evaluate());
+    Program containsFolded = env.compile("('a' + 'b').contains('b')");
+    assertEquals(true, containsFolded.evaluate());
+  }
+
+  @Test
+  public void nonStandardNameStillRefinesConstantThroughAdapterAtCheckTime() {
+    // Regression guard: the name gate must not suppress refinement for a non-standard name. The
+    // adapter still refines a constant string to wrapped, so a wrapped-taking overload binds at
+    // check time and the result type is int (not string) — the contract from probeA above.
+    var env =
+        Cel.newBuilder()
+            .objectType(wrappedAdapter())
+            .validation(Environment.Validation.DEFERRED)
+            .function(
+                "f",
+                "f_string",
+                false,
+                List.of(CelType.STRING),
+                CelType.STRING,
+                a -> "str:" + a.get(0))
+            .function(
+                "f",
+                "f_wrapped",
+                false,
+                List.of(CelType.of("wrapped")),
+                CelType.INT,
+                a -> (long) ((String) a.get(0)).length())
+            .build();
+    Program program = env.compile("f('abc')");
+    assertEquals(CelType.INT, program.resultType());
+    assertEquals(3L, program.evaluate());
+  }
 }
