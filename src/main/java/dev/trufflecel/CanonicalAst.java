@@ -245,7 +245,7 @@ public final class CanonicalAst {
     }
   }
 
-  /** Macro source IDs occupy a separate namespace; resolve nested id-only macro references. */
+  /** Macro source ids are local to the wire-format copy; Ast.assign reassigns them on freezing. */
   private static final class MacroSource {
     final Reader reader;
     long next = 1;
