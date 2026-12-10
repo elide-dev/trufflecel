@@ -33,6 +33,10 @@ final class PartialState {
 
   private final PartialActivation activation;
   private final String container;
+  // Whether the most recent root read walked the container. Set by EvalContext.rootBinding; field
+  // accesses retain the root read's value. Absolute (".x") and checker-resolved reads don't walk,
+  // so their candidate list is the bare name alone, matching plain (non-container) evaluation.
+  boolean walked;
   @Nullable Attribute attribute;
 
   PartialState(PartialActivation activation, String container) {
@@ -41,12 +45,16 @@ final class PartialState {
   }
 
   /**
-   * Every container-resolution candidate name of an attribute's root variable. Mirrors {@link
-   * EvalContext}'s container walk for value lookup, so a pattern spelled in either the bare or the
-   * container-qualified form matches the same read of a parse-only program in a container.
+   * Container-resolution candidate names of an attribute's root variable, mirroring {@link
+   * EvalContext}'s container walk for value lookup — but only when the root read actually walked
+   * the container. A parse-only bare name walks, so a pattern in either the bare or
+   * container-qualified form matches the same read; an absolute (".x") or checker-resolved name
+   * reads exactly the selected declaration, so only the bare name is a candidate.
    */
   private List<String> candidates(Attribute path) {
-    return AttributePattern.candidateNames(path.variable(), container);
+    return walked
+        ? AttributePattern.candidateNames(path.variable(), container)
+        : List.of(path.variable());
   }
 
   @TruffleBoundary
