@@ -203,8 +203,11 @@ public class RuntimeTest {
     assertFalse(p.test(Map.of("x", 98L)));
     assertTrue(Cel.compile("[null].all(x, x == null)").test());
     assertNull(Cel.compile("x").evaluate(Collections.singletonMap("x", null)));
-    // Compilation rejects the undeclared absolute reference before evaluation.
-    assertThrows(CelException.class, () -> Cel.compile(".x"));
+    // Inference declares the absolute reference under its stripped name, so it compiles.
+    assertEquals(99L, Cel.compile(".x").evaluate(Map.of("x", 99L)));
+    // Without inference, the undeclared absolute reference is still rejected before evaluation.
+    var noInference = Cel.newBuilder().inferVariables(false).build();
+    assertThrows(CelException.class, () -> noInference.compile(".x"));
   }
 
   @Test
