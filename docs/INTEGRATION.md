@@ -336,6 +336,13 @@ contracts described in [benchmark details](BENCHMARKS.md). Production image size
 allocation across arbitrary inputs, and compiled throughput in Elide still need qualification. The embedder must provide the matching Truffle runtime and
 its Native Image integration. No speculative reflection/resource configuration is shipped.
 
+With Elide GraalVM 25.6 and runtime compilation, images that expose TruffleData rows through
+host interop make every `java.lang.reflect.GenericArrayType` implementation reachable from
+runtime-compiled code, including Gson's (a `trufflecel-core` dependency). The image build then
+fails Truffle's runtime-compilation check unless that class initializes at build time:
+`--initialize-at-build-time=com.google.gson.internal.GsonTypes$GenericArrayTypeImpl`. The
+representative benchmark images carry this flag.
+
 ## Names, result types and AST size
 
 `Builder.alias("short", "package.QualifiedName")` resolves a leading identifier before
