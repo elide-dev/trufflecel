@@ -64,7 +64,7 @@ use_repo(maven, "fuzzing")
 # plugins only; never a runtime or publication dependency. Versions match the trufflecheck profile's pins.
 maven.install(
     name = "trufflecheck",
-    artifacts = ["dev.elide:trufflecheck-errorprone:0.1.1", "com.uber.nullaway:nullaway:0.14.3"],
+    artifacts = ["dev.elide:trufflecheck-errorprone:0.1.1", "com.uber.nullaway:nullaway:0.14.4"],
     repositories = ["https://repo.maven.apache.org/maven2", "https://maven.elide.dev"],
     lock_file = "//:trufflecheck_install.json",
     fail_if_repin_required = True,
@@ -76,9 +76,9 @@ bazel_dep(name = "rules_go", version = "0.65.0", dev_dependency = True)
 bazel_dep(name = "platforms", version = "1.1.0")
 
 go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk", dev_dependency = True)
-go_sdk.download(version = "1.27.4")
+go_sdk.download(version = "1.27.5")
 
-bazel_dep(name = "rules_cc", version = "0.2.28")
+bazel_dep(name = "rules_cc", version = "0.2.29")
 register_toolchains("//bazel/platforms:cc_toolchain")
 
 # Pinned GraalVM JVM/Native Image toolchains for compilation gates and benchmarks.
@@ -120,9 +120,9 @@ http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "ht
 http_archive(
     name = "codspeed_hooks",
     build_file = "//bazel:codspeed_hooks.BUILD",
-    sha256 = "4cc3b05659a3f72d1bacf4f1e151d784a2451ff15f8503bfbf4183acfa12572f",
-    strip_prefix = "instrument-hooks-8fd5b878499f819561b33219cdafaa6f8c28b4e4",
-    urls = ["https://codeload.github.com/CodSpeedHQ/instrument-hooks/tar.gz/8fd5b878499f819561b33219cdafaa6f8c28b4e4"],
+    sha256 = "9b5a1810d21934f1bdb4455499a3c4a63d73ccaa5915847009ce48089a4853bb",
+    strip_prefix = "instrument-hooks-b8a85ec76ec832541cf0379a391d4014e63b1253",
+    urls = ["https://codeload.github.com/CodSpeedHQ/instrument-hooks/tar.gz/b8a85ec76ec832541cf0379a391d4014e63b1253"],
     type = "tar.gz",
 )
 
@@ -141,20 +141,20 @@ http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_
 http_file(
     name = "elide_doclet",
     downloaded_file_path = "elide-doclet.jar",
-    sha256 = "781206316cea4fc4c7ee07482c8a412f380b538435b9304b1ea7d491f8f365f9",
+    sha256 = "4427993424cb80956065d0fb9521d0804206794df6457d194d0f455698893cc1",
     urls = [
-        "https://github.com/elide-dev/doclet/releases/download/v0.3.0/elide-doclet-0.3.0.jar",
-        "https://maven.elide.dev/dev/elide/elide-doclet/0.3.0/elide-doclet-0.3.0.jar",
+        "https://github.com/elide-dev/doclet/releases/download/v0.7.0/elide-doclet-0.7.0.jar",
+        "https://maven.elide.dev/dev/elide/elide-doclet/0.7.0/elide-doclet-0.7.0.jar",
     ],
 )
 
 # Node.js LTS runs the doclet's bundled renderer. Digests from the release's GPG-signed SHASUMS256.txt.
-NODE_VERSION = "26.13.1"
+NODE_VERSION = "26.15.0"
 
 http_archive(
     name = "nodejs_linux_amd64",
     build_file_content = 'exports_files(["bin/node"])',
-    sha256 = "5c063e46bab0fbc1c17cc445d7ff129cbdcd0471be6ed83b6ab864f8143bc864",
+    sha256 = "8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6",
     strip_prefix = "node-v%s-linux-x64" % NODE_VERSION,
     urls = ["https://nodejs.org/dist/v{0}/node-v{0}-linux-x64.tar.xz".format(NODE_VERSION)],
 )
@@ -162,7 +162,7 @@ http_archive(
 http_archive(
     name = "nodejs_macos_aarch64",
     build_file_content = 'exports_files(["bin/node"])',
-    sha256 = "af6202f5370a3a5209e85dc543758dfd9f44c8726626a236730cd603a67a8559",
+    sha256 = "301ba5407ac685098145d542eebcba79937595064d4b65a57a94321821c2cf1f",
     strip_prefix = "node-v%s-darwin-arm64" % NODE_VERSION,
     urls = ["https://nodejs.org/dist/v{0}/node-v{0}-darwin-arm64.tar.xz".format(NODE_VERSION)],
 )
