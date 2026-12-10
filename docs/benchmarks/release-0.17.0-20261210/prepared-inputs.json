@@ -1,0 +1,555 @@
+{
+  "schema": 1,
+  "cells": [
+    {
+      "time_ns": 620.1010328371875,
+      "time_forks_ns": [
+        617.8143586937776,
+        639.113534329401,
+        603.3752054883839
+      ],
+      "measurement_drift_percent": [
+        -0.09380804298475542,
+        -0.9045974734419149,
+        0.16001299929009338
+      ],
+      "runtime": "jvm",
+      "engine": "cel-java-optimized-immutable",
+      "workload": "proto-policy",
+      "allocation_bytes": 1182.0,
+      "allocation_forks_bytes": [
+        1182.0,
+        1182.0,
+        1182.0
+      ],
+      "rss_mib": 399.1328125,
+      "rss_forks_mib": [
+        399.1328125,
+        399.1328125,
+        399.1328125
+      ],
+      "peak_rss_mib": 399.1328125,
+      "peak_rss_forks_mib": [
+        399.1328125,
+        399.1328125,
+        399.1328125
+      ]
+    },
+    {
+      "time_ns": 542.3954873113371,
+      "time_forks_ns": [
+        538.1207952406859,
+        507.6303180618664,
+        581.4353486314592
+      ],
+      "measurement_drift_percent": [
+        0.4131300979526076,
+        0.31774830124533526,
+        -0.8782805582369213
+      ],
+      "runtime": "jvm",
+      "engine": "cel-java-prepared-map",
+      "workload": "scalar-wide",
+      "allocation_bytes": 2936.0,
+      "allocation_forks_bytes": [
+        2936.0,
+        2936.0,
+        2936.0
+      ],
+      "rss_mib": 387.015625,
+      "rss_forks_mib": [
+        386.91796875,
+        387.015625,
+        387.09765625
+      ],
+      "peak_rss_mib": 387.015625,
+      "peak_rss_forks_mib": [
+        386.91796875,
+        387.015625,
+        387.09765625
+      ]
+    },
+    {
+      "time_ns": 25.379021962927798,
+      "time_forks_ns": [
+        25.235258373137636,
+        25.4076697609921,
+        25.49413775465366
+      ],
+      "measurement_drift_percent": [
+        0.693840327510653,
+        0.13867584483200357,
+        -0.15210331730799442
+      ],
+      "runtime": "jvm",
+      "engine": "cel-java-immutable",
+      "workload": "scalar-wide",
+      "allocation_bytes": 72.0,
+      "allocation_forks_bytes": [
+        72.0,
+        72.0,
+        72.0
+      ],
+      "rss_mib": 130.9765625,
+      "rss_forks_mib": [
+        130.9765625,
+        130.9296875,
+        130.9765625
+      ],
+      "peak_rss_mib": 130.9765625,
+      "peak_rss_forks_mib": [
+        130.9765625,
+        130.9296875,
+        130.9765625
+      ]
+    },
+    {
+      "time_ns": 25.79750561053868,
+      "time_forks_ns": [
+        25.214643230908372,
+        26.835349771640956,
+        25.342523829066703
+      ],
+      "measurement_drift_percent": [
+        -0.11067584404153008,
+        -0.044356160344327655,
+        0.0159297003921699
+      ],
+      "runtime": "jvm",
+      "engine": "cel-java-optimized-immutable",
+      "workload": "scalar-wide",
+      "allocation_bytes": 72.0,
+      "allocation_forks_bytes": [
+        72.0,
+        72.0,
+        72.0
+      ],
+      "rss_mib": 134.4765625,
+      "rss_forks_mib": [
+        134.4453125,
+        134.4765625,
+        134.57421875
+      ],
+      "peak_rss_mib": 134.4765625,
+      "peak_rss_forks_mib": [
+        134.4453125,
+        134.4765625,
+        134.57421875
+      ]
+    },
+    {
+      "time_ns": 537.4229867078253,
+      "time_forks_ns": [
+        539.8325387506362,
+        507.95591591188855,
+        564.4805054609512
+      ],
+      "measurement_drift_percent": [
+        -0.18273636548633565,
+        -0.8411972510454335,
+        -0.15690882476192547
+      ],
+      "runtime": "jvm",
+      "engine": "cel-java-optimized-prepared-map",
+      "workload": "scalar-wide",
+      "allocation_bytes": 2936.0,
+      "allocation_forks_bytes": [
+        2936.0,
+        2936.0,
+        2936.0
+      ],
+      "rss_mib": 388.9296875,
+      "rss_forks_mib": [
+        388.9296875,
+        389.03125,
+        388.91015625
+      ],
+      "peak_rss_mib": 388.9296875,
+      "peak_rss_forks_mib": [
+        388.9296875,
+        389.03125,
+        388.91015625
+      ]
+    },
+    {
+      "time_ns": 1233.7709717342557,
+      "time_forks_ns": [
+        1181.534585336909,
+        1267.9567690103506,
+        1251.8215608555072
+      ],
+      "measurement_drift_percent": [
+        -2.121530913527947,
+        -0.5167723577349514,
+        -0.41038454726991525
+      ],
+      "runtime": "jvm",
+      "engine": "cel-java-prepared-map",
+      "workload": "proto-policy",
+      "allocation_bytes": 4142.0,
+      "allocation_forks_bytes": [
+        4142.0,
+        4142.0,
+        4142.0
+      ],
+      "rss_mib": 398.33203125,
+      "rss_forks_mib": [
+        398.33203125,
+        398.39453125,
+        398.2421875
+      ],
+      "peak_rss_mib": 398.33203125,
+      "peak_rss_forks_mib": [
+        398.33203125,
+        398.39453125,
+        398.2421875
+      ]
+    },
+    {
+      "time_ns": 1157.5106192570092,
+      "time_forks_ns": [
+        1147.7128535064253,
+        1182.8570967941585,
+        1141.9619074704437
+      ],
+      "measurement_drift_percent": [
+        -0.9509675193435596,
+        0.2258970803756366,
+        -0.4922109234982486
+      ],
+      "runtime": "jvm",
+      "engine": "cel-java-optimized-prepared-map",
+      "workload": "proto-policy",
+      "allocation_bytes": 4046.0,
+      "allocation_forks_bytes": [
+        4046.0,
+        4046.0,
+        4046.0
+      ],
+      "rss_mib": 399.9140625,
+      "rss_forks_mib": [
+        399.8203125,
+        399.9296875,
+        399.9140625
+      ],
+      "peak_rss_mib": 399.9140625,
+      "peak_rss_forks_mib": [
+        399.8203125,
+        399.9296875,
+        399.9140625
+      ]
+    },
+    {
+      "time_ns": 683.2710199394515,
+      "time_forks_ns": [
+        715.055182469985,
+        671.6686571494479,
+        663.0892201989219
+      ],
+      "measurement_drift_percent": [
+        -0.7182135212972729,
+        -0.4808149538909956,
+        0.3165634704649811
+      ],
+      "runtime": "jvm",
+      "engine": "cel-java-immutable",
+      "workload": "proto-policy",
+      "allocation_bytes": 1294.0,
+      "allocation_forks_bytes": [
+        1294.0,
+        1278.0,
+        1294.0
+      ],
+      "rss_mib": 397.76171875,
+      "rss_forks_mib": [
+        397.7265625,
+        397.76171875,
+        397.7890625
+      ],
+      "peak_rss_mib": 397.76171875,
+      "peak_rss_forks_mib": [
+        397.7265625,
+        397.76171875,
+        397.7890625
+      ]
+    },
+    {
+      "time_ns": 1346.9971794181035,
+      "time_forks_ns": [
+        1357.3618479629952,
+        1346.9971794181035,
+        1321.8513312045338
+      ],
+      "measurement_drift_percent": [
+        0.14012091516646397,
+        -2.055701244704222,
+        0.8237272284247199
+      ],
+      "runtime": "svm",
+      "engine": "cel-java-prepared-map",
+      "workload": "scalar-wide",
+      "allocation_bytes": 3504.0,
+      "allocation_forks_bytes": [
+        3504.0,
+        3504.0,
+        3504.0
+      ],
+      "rss_mib": 134.48046875,
+      "rss_forks_mib": [
+        134.48046875,
+        134.265625,
+        135.40234375
+      ],
+      "peak_rss_mib": 162.7734375,
+      "peak_rss_forks_mib": [
+        162.421875,
+        162.7734375,
+        164.078125
+      ]
+    },
+    {
+      "time_ns": 2477.464058536779,
+      "time_forks_ns": [
+        2436.9324508733625,
+        2566.2787715517243,
+        2477.464058536779
+      ],
+      "measurement_drift_percent": [
+        -0.965951330003334,
+        -5.022075823865113,
+        0.6228793134372745
+      ],
+      "runtime": "svm",
+      "engine": "cel-java-prepared-map",
+      "workload": "proto-policy",
+      "allocation_bytes": 4794.0,
+      "allocation_forks_bytes": [
+        4794.0,
+        4794.0,
+        4794.0
+      ],
+      "rss_mib": 120.421875,
+      "rss_forks_mib": [
+        120.4140625,
+        121.8359375,
+        120.421875
+      ],
+      "peak_rss_mib": 169.55078125,
+      "peak_rss_forks_mib": [
+        170.0390625,
+        168.29296875,
+        169.55078125
+      ]
+    },
+    {
+      "time_ns": 1358.4702850591202,
+      "time_forks_ns": [
+        1358.4702850591202,
+        1422.6040803668973,
+        1313.26497100353
+      ],
+      "measurement_drift_percent": [
+        0.4332870517824272,
+        0.39049788277669695,
+        0.6798609051647198
+      ],
+      "runtime": "svm",
+      "engine": "cel-java-optimized-prepared-map",
+      "workload": "scalar-wide",
+      "allocation_bytes": 3504.0,
+      "allocation_forks_bytes": [
+        3504.0,
+        3504.0,
+        3504.0
+      ],
+      "rss_mib": 135.15625,
+      "rss_forks_mib": [
+        135.22265625,
+        135.15625,
+        134.5390625
+      ],
+      "peak_rss_mib": 164.21484375,
+      "peak_rss_forks_mib": [
+        164.390625,
+        164.21484375,
+        163.578125
+      ]
+    },
+    {
+      "time_ns": 2268.214876632801,
+      "time_forks_ns": [
+        2227.9475914242944,
+        2268.214876632801,
+        2276.359279420332
+      ],
+      "measurement_drift_percent": [
+        0.20458769315572223,
+        0.6212337080817143,
+        0.39008529968973527
+      ],
+      "runtime": "svm",
+      "engine": "cel-java-optimized-prepared-map",
+      "workload": "proto-policy",
+      "allocation_bytes": 4598.0,
+      "allocation_forks_bytes": [
+        4598.0,
+        4598.0,
+        4598.0
+      ],
+      "rss_mib": 125.81640625,
+      "rss_forks_mib": [
+        125.77734375,
+        126.25390625,
+        125.81640625
+      ],
+      "peak_rss_mib": 169.3984375,
+      "peak_rss_forks_mib": [
+        168.921875,
+        169.3984375,
+        170.328125
+      ]
+    },
+    {
+      "time_ns": 64.09656049250535,
+      "time_forks_ns": [
+        64.09656049250535,
+        67.66609673947876,
+        64.07968674386272
+      ],
+      "measurement_drift_percent": [
+        0.08692177337090712,
+        0.008692243609553785,
+        -0.03858971825368984
+      ],
+      "runtime": "svm",
+      "engine": "cel-java-immutable",
+      "workload": "scalar-wide",
+      "allocation_bytes": 120.0,
+      "allocation_forks_bytes": [
+        120.0,
+        120.0,
+        120.0
+      ],
+      "rss_mib": 128.61328125,
+      "rss_forks_mib": [
+        128.28515625,
+        128.61328125,
+        128.69140625
+      ],
+      "peak_rss_mib": 128.61328125,
+      "peak_rss_forks_mib": [
+        128.28515625,
+        128.61328125,
+        128.69140625
+      ]
+    },
+    {
+      "time_ns": 1157.4954282407407,
+      "time_forks_ns": [
+        1158.0321971802282,
+        1150.5458074105434,
+        1157.4954282407407
+      ],
+      "measurement_drift_percent": [
+        -0.3079985394365603,
+        0.813974261011019,
+        -0.04589670443615468
+      ],
+      "runtime": "svm",
+      "engine": "cel-java-immutable",
+      "workload": "proto-policy",
+      "allocation_bytes": 1410.0,
+      "allocation_forks_bytes": [
+        1410.0,
+        1410.0,
+        1410.0
+      ],
+      "rss_mib": 157.38671875,
+      "rss_forks_mib": [
+        157.078125,
+        157.38671875,
+        158.0078125
+      ],
+      "peak_rss_mib": 168.984375,
+      "peak_rss_forks_mib": [
+        168.984375,
+        169.171875,
+        168.60546875
+      ]
+    },
+    {
+      "time_ns": 63.863366571093415,
+      "time_forks_ns": [
+        64.41663703506732,
+        63.863366571093415,
+        63.857165170543716
+      ],
+      "measurement_drift_percent": [
+        0.013664010143377148,
+        0.09009384459957026,
+        -0.019427978923236555
+      ],
+      "runtime": "svm",
+      "engine": "cel-java-optimized-immutable",
+      "workload": "scalar-wide",
+      "allocation_bytes": 120.0,
+      "allocation_forks_bytes": [
+        120.0,
+        120.0,
+        120.0
+      ],
+      "rss_mib": 128.828125,
+      "rss_forks_mib": [
+        128.89453125,
+        128.70703125,
+        128.828125
+      ],
+      "peak_rss_mib": 128.828125,
+      "peak_rss_forks_mib": [
+        128.89453125,
+        128.70703125,
+        128.828125
+      ]
+    },
+    {
+      "time_ns": 997.9495864733683,
+      "time_forks_ns": [
+        1002.1331692534633,
+        996.3063332855139,
+        997.9495864733683
+      ],
+      "measurement_drift_percent": [
+        -0.3192442526747774,
+        1.103897697882683,
+        0.010654637270612888
+      ],
+      "runtime": "svm",
+      "engine": "cel-java-optimized-immutable",
+      "workload": "proto-policy",
+      "allocation_bytes": 1214.0,
+      "allocation_forks_bytes": [
+        1214.0,
+        1214.0,
+        1214.0
+      ],
+      "rss_mib": 158.1796875,
+      "rss_forks_mib": [
+        157.83984375,
+        158.19921875,
+        158.1796875
+      ],
+      "peak_rss_mib": 169.66796875,
+      "peak_rss_forks_mib": [
+        169.921875,
+        169.66796875,
+        169.27734375
+      ]
+    }
+  ],
+  "timing_aggregation": {
+    "jvm": "mean of three fork means",
+    "svm": "median of three fork medians"
+  },
+  "memory_aggregation": "median of three fork medians (allocation) or process checkpoints (RSS)",
+  "caveat": "Point estimates and observed ranges, not significance tests. RSS is whole-process footprint at uncontrolled GC position; extra guest-JIT preparation is included."
+}

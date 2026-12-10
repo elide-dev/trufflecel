@@ -1,0 +1,36 @@
+{
+  "release": "0.17.0",
+  "commit": "23ba3a07ab96fd3e9f33e33cb8743a9b16a4e307",
+  "measured": "2026-12-10",
+  "source_sha256": {
+    "summary.json": "c5738b12fd21bd037617eb4f6a6e5769ca9ffd9c331a1f12902b27a34f3013b9",
+    "prepared-inputs.json": "88026cf9d8bdeb678eb1a9c897559f429f265ae3f2a2c0d30e35a89f4f322e8e",
+    "source.json": "0be9be82860e27e6ea02e71a84d38ea1302f5fb3c9f5685ed15db5ac82a2ffa7"
+  },
+  "renderer_sha256": {
+    "render_cards.py": "105b00013c1abd61422346099af0ecf8dba4b3017d883598e48daf948ef3f0a8",
+    "cards.py": "810cb62b52b18904bdf9244f23ee2a9d2310aace54a9a74615e4e29f508a961c"
+  },
+  "font_sha256": {
+    "instrument-sans-latin-wght-normal.woff2": "2ee17598a98d8a59e4df8152d015bec9ab8e4d5672cc0ab42bef806b568e3971",
+    "inter-latin-wght-normal.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
+    "jetbrains-mono-latin-wght-normal.woff2": "18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e"
+  },
+  "artifact_sha256": {
+    "interpreter-time-light.svg": "574f715a6e3ddef323047845949fc615a16df8020bc2c71ab70dc57fcdec9b30",
+    "interpreter-time-dark.svg": "e154815c86b4594cefade34a72e6112ca41038a78ebe1eec8183da1c2dda930d",
+    "evaluation-time-light.svg": "d17c5dacb86312a1335c0d194089398c82a6ed1bcb7f2e6319babb3db927dbed",
+    "evaluation-time-dark.svg": "9c867674e2b2efe99991315a471f7e17ab09e0bdfd1441e65b21103b2003006c",
+    "evaluation-allocation-light.svg": "346f8937c10c55a78ba648038142ebe532ec47df0764dd5361e919d7a740d42d",
+    "evaluation-allocation-dark.svg": "35030b0e75a98f8d18380fc79383abcda17c5bfb5918c67dcaf1b3e24359a397",
+    "evaluation-rss-light.svg": "d17adcced1fce892b054e132ae589ad60bfa3efb6539405ccb1d5342eea08720",
+    "evaluation-rss-dark.svg": "38c4e813718ca9aa86dd58ef1aabc55ed6aefee34e67a10f1cd86f760503c3c0",
+    "evaluation-peak-rss-light.svg": "4f4b9e4aca54e7d9388edefb0fe0810ed3cae4fed1ef6d08e444ea66db00e399",
+    "evaluation-peak-rss-dark.svg": "e9d3ad380a0297d34025f88b073032e84cdeb2843c5c265454cd804c03a4f196",
+    "prepared-time-light.svg": "36c65031bf5113c62f88f382a6e7a8f05ca72e4ebc79fb656f25957fb0811de1",
+    "prepared-time-dark.svg": "88b4c1db862b9b7591dc81cf0a41985a0284e50b3b4ed58a8ca46860448fde87",
+    "prepared-allocation-light.svg": "1196ad425bac096dbe73b466f4d9fa83cb73f7abb8378ed62586bb4373bdea78",
+    "prepared-allocation-dark.svg": "56f41239515b6983c3358cbbc9d8e6ca49dcc6f0b67ca9944f015ad8a734c71d",
+    "cards.md": "69e579396708c51dda4740db328ebf87d482181a2c2414e57fd3bf8ea665d369"
+  }
+}
