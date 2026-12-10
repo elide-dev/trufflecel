@@ -10,24 +10,24 @@
     "com.google.protobuf:protobuf-java": -226930769,
     "com.google.re2j:re2j": 207020501,
     "com.h2database:h2": -1123940597,
-    "dev.elide:truffledata-core": 1961027202,
-    "dev.elide:truffledata-jdbc": -35537186,
-    "dev.elide:truffledata-protobuf": -1108339602,
-    "dev.elide:truffledata-protobuf-runtime": -574817607,
+    "dev.elide:truffledata-core": -1810035172,
+    "dev.elide:truffledata-jdbc": 488367736,
+    "dev.elide:truffledata-protobuf": -584434680,
+    "dev.elide:truffledata-protobuf-runtime": -50912685,
     "io.grpc:grpc-netty-shaded": -1834167451,
     "io.grpc:grpc-protobuf": 264074958,
     "io.grpc:grpc-stub": 1519309041,
     "junit:junit": 1633899997,
-    "org.graalvm.polyglot:polyglot": 1827336136,
-    "org.graalvm.regex:regex": 16574382,
-    "org.graalvm.sdk:nativeimage": -123700252,
-    "org.graalvm.shadowed:json": 286481859,
-    "org.graalvm.truffle:truffle-api": 1141448993,
-    "org.graalvm.truffle:truffle-dsl-processor": -1856277063,
-    "org.graalvm.truffle:truffle-runtime": -1126200285,
+    "org.graalvm.polyglot:polyglot": 1821875020,
+    "org.graalvm.regex:regex": 11113266,
+    "org.graalvm.sdk:nativeimage": -129161368,
+    "org.graalvm.shadowed:json": 281020743,
+    "org.graalvm.truffle:truffle-api": 1135987877,
+    "org.graalvm.truffle:truffle-dsl-processor": -1861738179,
+    "org.graalvm.truffle:truffle-runtime": -1131661401,
     "org.jspecify:jspecify": 1749507267,
     "org.snakeyaml:snakeyaml-engine": 976355645,
-    "repositories": -1529687709
+    "repositories": -1319387417
   },
   "__RESOLVED_ARTIFACTS_HASH": {
     "com.google.android:annotations": 769933135,
@@ -41,13 +41,13 @@
     "com.google.guava:listenablefuture": 1588902908,
     "com.google.j2objc:j2objc-annotations": -596695707,
     "com.google.protobuf:protobuf-java": 1679593551,
-    "com.google.protobuf:protobuf-java-util": 204051468,
+    "com.google.protobuf:protobuf-java-util": -1038624174,
     "com.google.re2j:re2j": -1730109305,
     "com.h2database:h2": -1852482952,
-    "dev.elide:truffledata-core": 766273351,
-    "dev.elide:truffledata-jdbc": 1791113845,
-    "dev.elide:truffledata-protobuf": 1705194054,
-    "dev.elide:truffledata-protobuf-runtime": 1054138234,
+    "dev.elide:truffledata-core": 1250896286,
+    "dev.elide:truffledata-jdbc": 742219021,
+    "dev.elide:truffledata-protobuf": -894381965,
+    "dev.elide:truffledata-protobuf-runtime": -1532988297,
     "io.grpc:grpc-api": 143374178,
     "io.grpc:grpc-context": -556232365,
     "io.grpc:grpc-core": 80340529,
@@ -62,19 +62,19 @@
     "org.codehaus.mojo:animal-sniffer-annotations": -1057852823,
     "org.commonmark:commonmark": 127068869,
     "org.commonmark:commonmark-ext-gfm-tables": -2040303003,
-    "org.graalvm.polyglot:polyglot": -1006316526,
-    "org.graalvm.regex:regex": 1374479266,
-    "org.graalvm.sdk:collections": -2078934264,
-    "org.graalvm.sdk:jniutils": 1988783943,
-    "org.graalvm.sdk:nativeimage": 1983867439,
-    "org.graalvm.sdk:word": 1058737999,
-    "org.graalvm.shadowed:icu4j": 1180018824,
-    "org.graalvm.shadowed:json": 87035010,
-    "org.graalvm.shadowed:xz": -1085125681,
-    "org.graalvm.truffle:truffle-api": -1014004317,
-    "org.graalvm.truffle:truffle-compiler": 1232264638,
-    "org.graalvm.truffle:truffle-dsl-processor": -578491255,
-    "org.graalvm.truffle:truffle-runtime": -1187317744,
+    "org.graalvm.polyglot:polyglot": -1095255567,
+    "org.graalvm.regex:regex": 1583104439,
+    "org.graalvm.sdk:collections": -1693060362,
+    "org.graalvm.sdk:jniutils": 1267618925,
+    "org.graalvm.sdk:nativeimage": -1044462851,
+    "org.graalvm.sdk:word": -65375256,
+    "org.graalvm.shadowed:icu4j": -1938679841,
+    "org.graalvm.shadowed:json": -24462534,
+    "org.graalvm.shadowed:xz": -1670147491,
+    "org.graalvm.truffle:truffle-api": -172487531,
+    "org.graalvm.truffle:truffle-compiler": 28552082,
+    "org.graalvm.truffle:truffle-dsl-processor": -1673964721,
+    "org.graalvm.truffle:truffle-runtime": 1380957300,
     "org.hamcrest:hamcrest-core": 866476646,
     "org.jspecify:jspecify": -857182007,
     "org.snakeyaml:snakeyaml-engine": 1070167874
@@ -148,9 +148,9 @@
     },
     "com.google.protobuf:protobuf-java-util": {
       "shasums": {
-        "jar": "90722adb6fa80fb0dba8d49602abae2d14f8483e922cae29431d78edbfd4d040"
+        "jar": "b67a109066cf06f60bb447a6cbcc6709b94d1a5a41ced84330d68e8023e8e0c5"
       },
-      "version": "4.36.1"
+      "version": "4.36.2"
     },
     "com.google.re2j:re2j": {
       "shasums": {
@@ -168,25 +168,25 @@
       "shasums": {
         "jar": "afae3e2b7a5500c527d34c2dc83030bb710ec0fbbfe2281e1b6504c2ec4de68d"
       },
-      "version": "0.18.0"
+      "version": "0.23.0"
     },
     "dev.elide:truffledata-jdbc": {
       "shasums": {
         "jar": "100bc1224b8fcace15a1aaca128b8edb983854573c40b8c821c4f6ebf5f38394"
       },
-      "version": "0.18.0"
+      "version": "0.23.0"
     },
     "dev.elide:truffledata-protobuf": {
       "shasums": {
         "jar": "c923020d924acc0574be8cdc57cb020e31cc4b5e049c45218f614bf28af189f5"
       },
-      "version": "0.18.0"
+      "version": "0.23.0"
     },
     "dev.elide:truffledata-protobuf-runtime": {
       "shasums": {
-        "jar": "f6dd2b3825b51a3d0f61e26d7e6cb89c5c0fa85152aa3db9e2da3819de6e4c1a"
+        "jar": "6b9250607169ba3340298fc55dd8a94d37980563ec13c26425fc245312fe9b4a"
       },
-      "version": "0.18.0"
+      "version": "0.23.0"
     },
     "io.grpc:grpc-api": {
       "shasums": {
@@ -274,81 +274,81 @@
     },
     "org.graalvm.polyglot:polyglot": {
       "shasums": {
-        "jar": "f6c64245c2f9c0d7aa2c30aac30f0243fde57b7db71761c4848e00e449bd87a1"
+        "jar": "a5350690bfddd27acab49313a44471838f21a0e66648a701249c9e72e8647943"
       },
-      "version": "25.5.5-elide.33"
+      "version": "25.6.0-elide.11"
     },
     "org.graalvm.regex:regex": {
       "shasums": {
-        "jar": "0e797bfaaecccfbcc7d6fc907013b025980da8e21e1806d9f033cea1aa3954f8"
+        "jar": "33e4520ae272100cb6e7c1b272ed228ccfe0426fa5945f7348e2f4be25de96b8"
       },
-      "version": "25.5.5-elide.33"
+      "version": "25.6.0-elide.11"
     },
     "org.graalvm.sdk:collections": {
       "shasums": {
-        "jar": "90695828a02f27baabb1a7b01676c263976f93b5237d44b8be061d2dc8713b57"
+        "jar": "e4cebc3114d389bb4c570a927a041631b2959d0b852ce76c56356b616ac25ab2"
       },
-      "version": "25.5.5-elide.33"
+      "version": "25.6.0-elide.11"
     },
     "org.graalvm.sdk:jniutils": {
       "shasums": {
-        "jar": "9ebfa77332d992976c0da9b7a93a297ce9955fc88106db6dfbc3f9c6462f9847"
+        "jar": "ced1cd0341c1c0c731623cce51e955dbb091f88992cafc5a9e6ddb9b417bbc6f"
       },
-      "version": "25.5.5-elide.33"
+      "version": "25.6.0-elide.11"
     },
     "org.graalvm.sdk:nativeimage": {
       "shasums": {
-        "jar": "8d7fcf5f1cc06abf0e5db2f9942193ab08de0563f27ce467339f5e7d63bf12b3"
+        "jar": "cc1a8e02ca2e15f04b109e6fec554be444c562a52abc2d1ad3b88e4999665b6c"
       },
-      "version": "25.5.5-elide.33"
+      "version": "25.6.0-elide.11"
     },
     "org.graalvm.sdk:word": {
       "shasums": {
-        "jar": "017a24e1ec4366ca0ff280aee8193bbd69d48df09945adbc4e5ea03fd880b6b5"
+        "jar": "b73c2419f38ca23d06131e58a95aad2e7e860873536ba021a494e0f73975d33c"
       },
-      "version": "25.5.5-elide.33"
+      "version": "25.6.0-elide.11"
     },
     "org.graalvm.shadowed:icu4j": {
       "shasums": {
-        "jar": "085ac10076fbabf7d274346ce8fd19be5f7c46db5ed48e0f3d3b32c62aae5172"
+        "jar": "600c61563ee6674315012b4eecec3a157710547ac45a3379d4d0930ea52b1302"
       },
-      "version": "25.5.5-elide.33"
+      "version": "25.6.0-elide.11"
     },
     "org.graalvm.shadowed:json": {
       "shasums": {
-        "jar": "8da286b37389a84720cd052a4811746b26c557c94ac64e1378e5ca74efe06d6a"
+        "jar": "131e13e5164895795089db6f16fd9b9521ed3ee81376bf390998443e5bd56d1e"
       },
-      "version": "25.5.5-elide.33"
+      "version": "25.6.0-elide.11"
     },
     "org.graalvm.shadowed:xz": {
       "shasums": {
-        "jar": "b23752345871b5a436eab13772d81d438acf12f6e590aaa65e37f94da3ad67a5"
+        "jar": "9f5416567211fb7975b2facf81239c0c50bcebb841b34d306a55fffe236fb748"
       },
-      "version": "25.5.5-elide.33"
+      "version": "25.6.0-elide.11"
     },
     "org.graalvm.truffle:truffle-api": {
       "shasums": {
-        "jar": "98ca94ead0123c6289e4e4abad11845040d2ae3c4f627d758d150d1acd8bfebb"
+        "jar": "d08cef738097d127db54d8d3d160b8e6ad55eaed279264c7e125dccc1d68b7ed"
       },
-      "version": "25.5.5-elide.33"
+      "version": "25.6.0-elide.11"
     },
     "org.graalvm.truffle:truffle-compiler": {
       "shasums": {
-        "jar": "7a8adc77577f3ebb5f94c5122dadbffa56d92519740f8c4acd7d9512056aedbe"
+        "jar": "4939a6615e8f1ca0686f2d186324a12864d7448218aebab7df432f29efee87de"
       },
-      "version": "25.5.5-elide.33"
+      "version": "25.6.0-elide.11"
     },
     "org.graalvm.truffle:truffle-dsl-processor": {
       "shasums": {
-        "jar": "67c1010b0c0105452641b6733df64920564fd7b70c7aa4f62a63ef837e7e3d72"
+        "jar": "608ad95bb63cfce90bfdc5b11b3019ad70826094fe1a61bb40717dab9a127bb2"
       },
-      "version": "25.5.5-elide.33"
+      "version": "25.6.0-elide.11"
     },
     "org.graalvm.truffle:truffle-runtime": {
       "shasums": {
-        "jar": "6ed3cb151ffa1ab151ff6e4a94d74e1450431a53c909398c2686f596d75bcdaa"
+        "jar": "27038d03c18fa12dfc724d92daf2dc1442b11adab464df99a24c8a51272726e2"
       },
-      "version": "25.5.5-elide.33"
+      "version": "25.6.0-elide.11"
     },
     "org.hamcrest:hamcrest-core": {
       "shasums": {
@@ -1157,7 +1157,7 @@
       "org.jspecify:jspecify",
       "org.snakeyaml:snakeyaml-engine"
     ],
-    "https://maven.elide.dev/gvm-elide/25.5.5-elide.33/": [
+    "https://maven.elide.dev/gvm-elide/25.6.0-elide.11/": [
       "com.google.android:annotations",
       "com.google.api.grpc:proto-google-common-protos",
       "com.google.code.findbugs:jsr305",
