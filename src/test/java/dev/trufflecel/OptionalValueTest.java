@@ -139,4 +139,69 @@ public class OptionalValueTest {
     var canonical = OptionalValue.of(Map.of("key", 1L));
     assertSame(canonical, OptionalValue.of(canonical).value());
   }
+
+  @Test
+  public void ownedListPassesThroughOptionalBoundaryByIdentity() {
+    Object list = HostCollections.range(List.of(1L, 2L, 3L));
+    assertTrue(list instanceof Values.Owned);
+    assertSame(list, OptionalValue.of(list).value());
+    assertSame(list, new OptionalValue(true, list).value());
+  }
+
+  @Test
+  public void ownedMapPassesThroughOptionalBoundaryByIdentity() {
+    var guest = HostCollections.numericKeyMap();
+    guest.putLiteral("k", 1L);
+    var guestMap = guest.freeze();
+    assertTrue(guestMap instanceof Values.Owned);
+    assertSame(guestMap, OptionalValue.of(guestMap).value());
+
+    var proto = new LinkedHashMap<Object, Object>();
+    proto.put("k", 1L);
+    var ownedProtoMap = Values.ownedMap(proto);
+    assertTrue(ownedProtoMap instanceof Values.Owned);
+    assertSame(ownedProtoMap, OptionalValue.of(ownedProtoMap).value());
+
+    Object ingested = Values.in(Map.of("k", 1L));
+    assertTrue(ingested instanceof Values.Owned);
+    assertSame(ingested, OptionalValue.of(ingested).value());
+  }
+
+  @Test
+  public void ownedMapInOptionalRemainsUnmodifiable() {
+    var guest = HostCollections.numericKeyMap();
+    guest.putLiteral("k", 1L);
+    Object stored = OptionalValue.of(guest.freeze()).value();
+    @SuppressWarnings("unchecked")
+    Map<Object, Object> asMap = (Map<Object, Object>) stored;
+    assertThrows(UnsupportedOperationException.class, () -> asMap.put("x", 2L));
+    var entryIterator = asMap.entrySet().iterator();
+    entryIterator.next();
+    assertThrows(UnsupportedOperationException.class, entryIterator::remove);
+  }
+
+  @Test
+  public void rawHostMapPayloadIsStillSnapshottedNotPassedThrough() {
+    var mutable = new HashMap<String, Object>();
+    mutable.put("k", 1L);
+    var stored = (Map<?, ?>) OptionalValue.of(mutable).value();
+    assertNotSame(mutable, stored);
+    assertEquals(1L, stored.get("k"));
+    mutable.put("k", 999L);
+    assertEquals(1L, stored.get("k"));
+  }
+
+  @Test
+  public void wrappingLargeGuestListDoesNotReChargeHostBudget() {
+    var env = Cel.newBuilder().inferVariables(true).evaluationBudget(20_000_000).build();
+    // ~1.2M guest nodes: 400k [i, i] pairs. Pre-fix, optional.of re-entered Values.in and
+    // exhausted the 1,000,000-node host-ingestion budget with RESOURCE_EXHAUSTED.
+    Object result = env.compile("optional.of(lists.range(400000).map(i, [i, i]))").evaluate();
+    assertTrue(result instanceof OptionalValue);
+    var optional = (OptionalValue) result;
+    assertNotNull(optional);
+    assertTrue(optional.present());
+    assertTrue(optional.value() instanceof List);
+    assertEquals(400000L, (long) ((List<?>) optional.value()).size());
+  }
 }

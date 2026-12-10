@@ -16,10 +16,13 @@ final class Values {
     // Canonical scalar inputs have no nested data to count or snapshot.
     if (v instanceof Long || v instanceof Boolean || v instanceof String || v instanceof Double)
       return v;
+    // Already-canonical owned containers were charged when built or ingested; pass them through.
+    if (v instanceof Owned) return v;
     return in(v, 0, new int[] {1_000_000});
   }
 
   private static Object in(@Nullable Object v, int depth, int[] remaining) {
+    if (v instanceof Owned) return v;
     if (depth > 100 || --remaining[0] < 0)
       throw error(CelException.Code.RESOURCE_EXHAUSTED, "host data limit exceeded");
     if (v == null) return CelNull.INSTANCE;
@@ -31,8 +34,7 @@ final class Values {
       // Host size is only a bounded allocation hint; traversal enforces the actual node budget.
       int size = Math.clamp(m.size(), 0, 1024);
       OwnedMap snapshot = new OwnedMap(m, size, depth, remaining);
-      if (snapshot.fallback != null) return Collections.unmodifiableMap(snapshot.fallback);
-      return snapshot.length == 0 ? OwnedMap.EMPTY : Collections.unmodifiableMap(snapshot);
+      return ownedMapView(snapshot.fallback != null ? snapshot.fallback : snapshot);
     }
     if (v instanceof List<?> values) {
       int size = values.size();
@@ -70,10 +72,11 @@ final class Values {
     return new OwnedList(values);
   }
 
+  /** Already-canonical immutable container that needs no host-ingestion snapshotting. */
+  interface Owned {}
+
   /** Compact insertion-ordered snapshots, with bounded hash chains and a collision fallback. */
   private static final class OwnedMap extends AbstractMap<Object, Object> {
-    private static final Map<Object, Object> EMPTY =
-        Collections.unmodifiableMap(new OwnedMap(Map.of(), 0, 0, new int[] {0}));
     private final Object[] entries;
     // Bucket heads followed by one next-link per entry; zero denotes the end of a chain.
     private final int[] index;
@@ -209,11 +212,15 @@ final class Values {
   static Map<?, ?> ownedMap(Map<Object, Object> values) {
     if (values.size() >= 500_000)
       throw error(CelException.Code.RESOURCE_EXHAUSTED, "host data limit exceeded");
-    return Collections.unmodifiableMap(values);
+    return ownedMapView(values);
+  }
+
+  static Map<?, ?> ownedMapView(Map<Object, Object> values) {
+    return new OwnedMapView(values);
   }
 
   /** Owned immutable array or an immutable, canonical protobuf scalar range. */
-  static final class OwnedList extends AbstractList<Object> implements RandomAccess {
+  static final class OwnedList extends AbstractList<Object> implements RandomAccess, Owned {
     private static final OwnedList EMPTY = new OwnedList(new Object[0]);
     private final Object storage;
     private final int length;
@@ -245,6 +252,53 @@ final class Values {
       Object[] copy = new Object[size()];
       for (int i = 0; i < copy.length; i++) copy[i] = get(i);
       return copy;
+    }
+  }
+
+  /** Unmodifiable view of an already-canonical map snapshot; marked so wrappers pass it through. */
+  static final class OwnedMapView extends AbstractMap<Object, Object> implements Owned {
+    private final Map<Object, Object> delegate;
+    // The unmodifiable JDK wrapper enforces mutation rejection (put/remove/clear) from JDK code,
+    // avoiding runtime-compilation-blocklist stack walks in our own mutation overrides.
+    private final Map<Object, Object> unmodifiable;
+    private final Set<Entry<Object, Object>> entries;
+
+    OwnedMapView(Map<Object, Object> delegate) {
+      this.delegate = delegate;
+      this.unmodifiable = Collections.unmodifiableMap(delegate);
+      this.entries = this.unmodifiable.entrySet();
+    }
+
+    @Override
+    public @Nullable Object get(Object key) {
+      return delegate.get(key);
+    }
+
+    @Override
+    public boolean containsKey(Object key) {
+      return delegate.containsKey(key);
+    }
+
+    @Override
+    public int size() {
+      return delegate.size();
+    }
+
+    @Override
+    public void forEach(java.util.function.BiConsumer<? super Object, ? super Object> action) {
+      delegate.forEach(action);
+    }
+
+    @Override
+    public Set<Entry<Object, Object>> entrySet() {
+      return entries;
+    }
+
+    // AbstractMap.remove returns null for absent keys instead of throwing; delegate to the
+    // unmodifiable wrapper which always rejects mutation for every key.
+    @Override
+    public @Nullable Object remove(Object key) {
+      return unmodifiable.remove(key);
     }
   }
 
