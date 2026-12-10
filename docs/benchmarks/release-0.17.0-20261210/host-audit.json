@@ -1,0 +1,64 @@
+{
+  "phases": [
+    {
+      "phase": "evaluation/memory",
+      "captured_at": "2026-12-10T22:03:36.770252+00:00",
+      "min_one_minute_load": 0.1611328125,
+      "max_one_minute_load": 1.15234375,
+      "commands_above_load_5": 0,
+      "commands": 144
+    },
+    {
+      "phase": "evaluation/jvm-timing",
+      "captured_at": "2026-12-10T22:08:21.662732+00:00",
+      "min_one_minute_load": 1.0390625,
+      "max_one_minute_load": 1.88916015625,
+      "commands_above_load_5": 0,
+      "commands": 24
+    },
+    {
+      "phase": "evaluation/native-timing",
+      "captured_at": "2026-12-10T22:20:56.204749+00:00",
+      "min_one_minute_load": 1.029296875,
+      "max_one_minute_load": 1.33349609375,
+      "commands_above_load_5": 0,
+      "commands": 72
+    },
+    {
+      "phase": "prepared-inputs/memory",
+      "captured_at": "2026-12-10T22:31:10.759198+00:00",
+      "min_one_minute_load": 1.15380859375,
+      "max_one_minute_load": 1.255859375,
+      "commands_above_load_5": 0,
+      "commands": 48
+    },
+    {
+      "phase": "prepared-inputs/jvm-timing",
+      "captured_at": "2026-12-10T22:32:10.882334+00:00",
+      "min_one_minute_load": 1.14501953125,
+      "max_one_minute_load": 1.5673828125,
+      "commands_above_load_5": 0,
+      "commands": 8
+    },
+    {
+      "phase": "prepared-inputs/native-timing",
+      "captured_at": "2026-12-10T22:36:21.091649+00:00",
+      "min_one_minute_load": 1.0107421875,
+      "max_one_minute_load": 1.3251953125,
+      "commands_above_load_5": 0,
+      "commands": 24
+    }
+  ],
+  "guard": {
+    "status": "complete",
+    "exit_code": 0,
+    "started_at": "2026-12-10T22:03:36.590937+00:00",
+    "completed_at": "2026-12-10T22:40:26.470887+00:00",
+    "interval_seconds": 5,
+    "measurement_observations": 440,
+    "observations_with_external_work": 0,
+    "max_one_minute_load": 2.15576171875
+  },
+  "timing_cells_over_10_percent_window_drift": [],
+  "caveat": "Every five seconds the guard flags other processes above 20% CPU for at least five seconds, or named compilers/build tools. It cannot detect shorter or lighter work, and it does not establish exclusive use of the host."
+}

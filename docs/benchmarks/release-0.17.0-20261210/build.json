@@ -1,0 +1,35 @@
+{
+  "source_commit": "23ba3a07ab96fd3e9f33e33cb8743a9b16a4e307",
+  "build_result": "success",
+  "build_invocation": "https://app.buildbuddy.io/invocation/e3ec7a00-4c6a-49f5-a3cf-2a5b02934a20",
+  "build_log_sha256": "519a745af3847ccaf80fced4da8185eb48369266ee1569cf3c4f72ce5ddc865c",
+  "toolchain_archive_sha256": "bb1778f97e24f3bc3cf12d407c1515a2f5ef86aec4b1bbffdbdadfaad13631c9",
+  "artifacts": {
+    "jmh.jar": {
+      "sha256": "0c9f6597919d11646e1baa265d04cede7df73e252304b13a42497ab014c94099",
+      "bytes": 41693968
+    },
+    "memory.jar": {
+      "sha256": "8be5b803fc1c3cfd5bb80b1929a30a749aaf2447cad456468de57ee30ca0d56e",
+      "bytes": 38670626
+    },
+    "timing-native": {
+      "sha256": "860580a6f0fd4e4baccf6f7621605c7043cad958660886fec232bd5dce35d93f",
+      "bytes": 86313240
+    },
+    "memory-native": {
+      "sha256": "f0d67bae1d15bf3853d3734059ac333149f465018d6c3eaee09b3dd72d75fdd9",
+      "bytes": 86313240
+    },
+    "ingestion.jar": {
+      "sha256": "f11e3bca873bf4e83dbb6fa0522f11d75ed07a40d7ff3ce42a772576d562dda0",
+      "bytes": 38676356
+    },
+    "ingestion-native": {
+      "sha256": "0f932b0e445bded0bf12f73da6ef245bdce14bfcf123f941df6ea699f1f77a95",
+      "bytes": 86706456
+    }
+  },
+  "build_log": "build.log.gz (authentication-related lines filtered, if present)",
+  "build_log_content_sha256": "85b5b6dce27c64e2aced4469addde48161acef9647a1ed58f8bf3a001ae59be9"
+}

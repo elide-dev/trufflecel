@@ -3,8 +3,24 @@
 Start with the [comparison guide](BENCHMARK_COMPARISON.md) for interpreter-first
 results, prepared-input controls, allocation/current/peak RSS definitions, and an
 explicit accounting of upstream methodology feedback and remaining evidence gaps.
-The [benchmark cards](images/benchmark-0.11.0/README.md) collect light and dark
+The [benchmark cards](images/benchmark-0.17.0/README.md) collect light and dark
 SVG figures, with every plotted value in text.
+
+## 0.17.0 release measurements
+
+The [December 10 release report](benchmarks/release-0.17.0-20261210/README.md)
+measures the published 0.17.0 source with TruffleData 0.23.0 and Elide GraalVM
+25.6.0-elide.11 against cel-java 0.15.0 on JVM and Native Image, repeating the
+0.11.0 protocol on the same host: six ordinary-map fixtures, both TruffleCEL modes,
+both cel-java planners, caller-prepared input controls and ingestion allocation
+samples. The guarded round completed on its first start, with no competing compute
+observation and no timing cell above 10% window drift.
+
+The ordinary-map matrix records 24/24 lower TruffleCEL evaluation times, 23/24 lower
+allocations with one tie, 8/24 lower current RSS values and 11/24 lower peak RSS
+values. The [cards](images/benchmark-0.17.0/README.md) use the same renderer. The
+0.11.0 and 0.17.0 rounds are separate and not pooled; neither is a controlled
+before/after experiment attributing changes to one dependency.
 
 ## 0.11.0 release measurements
 
@@ -290,7 +306,7 @@ python3 tools/bench/startup.py --java /path/to/pinned-graalvm/bin/java \
   --cpus 2,3,4,5,6,7,8,9 --host-conditions 'Describe actual reservation, load and thermals'
 ```
 
-The pinned distribution is GraalVM 25.5.5-elide.28 from `MODULE.bazel`; its Java banner
+The pinned distribution is GraalVM 25.6.0-elide.11 from `MODULE.bazel`; its Java banner
 uses the JVM build number rather than that distribution filename. Preserve the source
 manifest's commit, dirty state, per-file hashes and exact artifact-build commands,
 including `MODULE.bazel`, lockfiles, `.bazelversion`, `.bazelrc`, `bazel/`, `src/main/`,
