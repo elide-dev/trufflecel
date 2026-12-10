@@ -183,6 +183,71 @@ public final class PartialContainerPatternTest {
     assertEquals(Unknown.of("y.k"), partial.value());
   }
 
+  // --- Absolute names: candidate expansion does not apply to reads that don't walk ------------
+
+  /**
+   * An absolute name (".x") reads the bare declaration directly and never walks the container, so a
+   * container-qualified pattern does not match it: the resolved value is returned, not an Unknown.
+   */
+  @Test
+  public void absoluteNameIgnoresContainerQualifiedPattern() {
+    Environment env = Cel.newBuilder().container("a").inferVariables(true).build();
+    var activation = PartialActivation.of(Map.of("x", 1L), AttributePattern.of("a.x"));
+    assertEquals(1L, env.parse(".x").partialEvaluate(activation).value());
+  }
+
+  /** An absolute field read likewise ignores a container-qualified pattern on the root. */
+  @Test
+  public void absoluteFieldReadIgnoresContainerQualifiedPattern() {
+    Environment env = Cel.newBuilder().container("a").inferVariables(true).build();
+    var activation =
+        PartialActivation.of(Map.of("x", Map.of("k", 2L)), AttributePattern.of("a.x").qualify("k"));
+    assertEquals(2L, env.parse(".x.k").partialEvaluate(activation).value());
+  }
+
+  /** A bare pattern still matches an absolute name, since the bare name is always a candidate. */
+  @Test
+  public void absoluteNameMatchesBarePattern() {
+    Environment env = Cel.newBuilder().container("a").inferVariables(true).build();
+    var activation = PartialActivation.of(Map.of(), AttributePattern.of("x"));
+    var partial = env.parse(".x").partialEvaluate(activation);
+    assertNull(partial.error());
+    assertEquals(Unknown.of("x"), partial.value());
+    assertEquals(Set.of("x"), partial.unknownAttributes());
+  }
+
+  // --- Checked programs: a checker-resolved name does not over-expand candidates -------------
+
+  /**
+   * A checked program resolves a bare name to the container-qualified declaration, which reads the
+   * selected declaration exactly; a container-qualified pattern (the resolved name) still matches.
+   */
+  @Test
+  public void checkedResolvedNameMatchesContainerQualifiedPattern() {
+    Environment env = Cel.newBuilder().container("a").variable("a.y", CelType.INT).build();
+    Program program = env.compile("y"); // checker resolves y -> a.y
+    var activation = PartialActivation.of(Map.of(), AttributePattern.of("a.y"));
+    var partial = program.partialEvaluate(activation);
+    assertNull(partial.error());
+    assertEquals(Unknown.of("a.y"), partial.value());
+    assertEquals(Set.of("a.y"), partial.unknownAttributes());
+  }
+
+  /**
+   * A bare pattern does not match a checker-resolved name, since the resolved name is the only
+   * candidate and the bare name never participates.
+   */
+  @Test
+  public void checkedResolvedNameIgnoresBarePattern() {
+    Environment env = Cel.newBuilder().container("a").variable("a.y", CelType.INT).build();
+    Program program = env.compile("y"); // checker resolves y -> a.y
+    var activation = PartialActivation.of(Map.of(), AttributePattern.of("y"));
+    var partial = program.partialEvaluate(activation);
+    assertNotNull("bare pattern should not match the checker-resolved name", partial.error());
+    assertEquals(CelException.Code.UNDECLARED, partial.error().code());
+    assertEquals(Set.of(), partial.unknownAttributes());
+  }
+
   // --- Sanity: container-less partial evaluation is unchanged ----------------------------------
 
   /** Without a container, the single name form is the only candidate, so behavior is unchanged. */

@@ -297,6 +297,7 @@ sealed class EvalContext {
   @SuppressWarnings("NullAway")
   private Object rootBinding(String name, boolean walk) {
     Attribute path = evaluation == null || evaluation.partial == null ? null : Attribute.of(name);
+    if (path != null) evaluation.partial.walked = walk;
     Object override = attributeRead(path, false);
     if (override != PartialState.NONE) return override;
     // Program normalizes host nulls to CelNull, so null denotes an absent binding.
