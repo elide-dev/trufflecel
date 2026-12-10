@@ -399,4 +399,74 @@ public final class PojoProcessorTest {
     assertTrue(headerSource, headerSource.contains("value.displayName()"));
     assertTrue(headerSource, headerSource.contains("\"id\""));
   }
+
+  @Test
+  public void recordsDoNotExposeUnannotatedBeanGetters() throws Exception {
+    // A record's unannotated bean-style getter (derived or inherited) must not be promoted to a
+    // CEL field: the record schema is exactly its components unless a member carries @CelField.
+    // Before the fix, the class-style member loop ran over records too, registering plain
+    // getX()/isX() getters and silently widening the record's CEL schema.
+    var widened =
+        compile(
+            true,
+            "rc.Wid",
+            """
+            package rc;
+            import dev.trufflecel.*;
+            @CelPojo public record Wid(int id) {
+              public String getLabel() { return "L" + id; }
+              public boolean isActive() { return true; }
+            }
+            """);
+    assertTrue(widened.diagnostics, widened.success);
+    String source = widened.generated.get("rc/WidCel.java");
+    assertNotNull(source);
+    assertTrue(source, source.contains("\"id\""));
+    assertFalse(source, source.contains("\"label\""));
+    assertFalse(source, source.contains("\"active\""));
+    assertFalse(source, source.contains("getLabel"));
+    assertFalse(source, source.contains("isActive"));
+
+    // A record component whose name collides with an unannotated bean getter (the canonical
+    // JavaBean-to-record migration shape retaining a legacy getName() bridge) must still compile:
+    // the unannotated getter is not registered, so no "duplicate CEL field" diagnostic.
+    var migrated =
+        compile(
+            true,
+            "rc.Mig",
+            """
+            package rc;
+            import dev.trufflecel.*;
+            @CelPojo public record Mig(long id, String name) {
+              public String getName() { return name; }
+            }
+            """);
+    assertTrue(migrated.diagnostics, migrated.success);
+    String migratedSource = migrated.generated.get("rc/MigCel.java");
+    assertNotNull(migratedSource);
+    assertTrue(migratedSource, migratedSource.contains("\"id\""));
+    assertTrue(migratedSource, migratedSource.contains("\"name\""));
+    assertTrue(migratedSource, migratedSource.contains("value.name()"));
+    assertFalse(migratedSource, migratedSource.contains("getName"));
+
+    // An unannotated getter inherited from an implemented interface is likewise not promoted.
+    var inherited =
+        compile(
+            true,
+            "rc.Has",
+            """
+            package rc;
+            import dev.trufflecel.*;
+            interface Named { String getValue(); }
+            @CelPojo public record Has(int id) implements Named {
+              @Override public String getValue() { return "v"; }
+            }
+            """);
+    assertTrue(inherited.diagnostics, inherited.success);
+    String inheritedSource = inherited.generated.get("rc/HasCel.java");
+    assertNotNull(inheritedSource);
+    assertTrue(inheritedSource, inheritedSource.contains("\"id\""));
+    assertFalse(inheritedSource, inheritedSource.contains("\"value\""));
+    assertFalse(inheritedSource, inheritedSource.contains("getValue"));
+  }
 }
