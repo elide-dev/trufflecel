@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.17.0](https://github.com/elide-dev/trufflecel/compare/v0.16.0...v0.17.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* assign unique IDs to macro-call metadata subtrees when freezing Ast ([#265](https://github.com/elide-dev/trufflecel/issues/265)) ([5fff380](https://github.com/elide-dev/trufflecel/commit/5fff380d627c99c675a6867f0b8cb24cd62fd653))
+* **bench:** initialize Gson's GenericArrayTypeImpl at build time for native images ([37de88c](https://github.com/elide-dev/trufflecel/commit/37de88cfb6a6a03e5728ed0d6f66f914de27e4e8))
+* canonicalize absolute names during variable inference ([#257](https://github.com/elide-dev/trufflecel/issues/257)) ([62de82b](https://github.com/elide-dev/trufflecel/commit/62de82b0aa340fd8dfcb1cbb64c7b87dc5dcd81b))
+* charge budget and cap result size for strings split ([#243](https://github.com/elide-dev/trufflecel/issues/243)) ([b42cea6](https://github.com/elide-dev/trufflecel/commit/b42cea6e76df4231c83ad73d160d1f73d61039d8))
+* enable strings join at version 0 for cel-go parity ([#259](https://github.com/elide-dev/trufflecel/issues/259)) ([8a28a66](https://github.com/elide-dev/trufflecel/commit/8a28a66c703f3558d4e43efb2821a79f423d33a5))
+* isolate primitive java arrays in activation snapshots ([#246](https://github.com/elide-dev/trufflecel/issues/246)) ([d76dddb](https://github.com/elide-dev/trufflecel/commit/d76dddb4dc465266b09a03e8ddf0e8350312487a))
+* make generic host function type inference order-independent ([#255](https://github.com/elide-dev/trufflecel/issues/255)) ([c5bb11c](https://github.com/elide-dev/trufflecel/commit/c5bb11c3e000c3cf69bc6db8b68fe41e7ae7fa9f))
+* merge per-iteration unknowns in canonical comprehensions ([#249](https://github.com/elide-dev/trufflecel/issues/249)) ([dbb7c5e](https://github.com/elide-dev/trufflecel/commit/dbb7c5e6173b3ef78b40feaba108dd144aff20a4))
+* normalize bare Java null in ProtobufType.construct ([#248](https://github.com/elide-dev/trufflecel/issues/248)) ([3dc78f9](https://github.com/elide-dev/trufflecel/commit/3dc78f90dfef12b861a10aa64f2325d602f34eb4))
+* pass owned containers through optional wrappers without deep copy ([#254](https://github.com/elide-dev/trufflecel/issues/254)) ([34ea0fc](https://github.com/elide-dev/trufflecel/commit/34ea0fc0707c3ed6fce9875092cddb7293d8f325))
+* point lexer syntax errors at the malformed literal start ([#244](https://github.com/elide-dev/trufflecel/issues/244)) ([f5fb664](https://github.com/elide-dev/trufflecel/commit/f5fb66417c412e99f451a74250ed2cfe6ad12fd1))
+* **processor:** honor @CelField on record accessor methods ([#258](https://github.com/elide-dev/trufflecel/issues/258)) ([acc0601](https://github.com/elide-dev/trufflecel/commit/acc060188e1d56d4c3b14f6e2c8dbe2c80b4b8ca))
+* **processor:** skip unannotated bean getters on @CelPojo records ([#272](https://github.com/elide-dev/trufflecel/issues/272)) ([6d7d2be](https://github.com/elide-dev/trufflecel/commit/6d7d2becbf6809eb56c5ede40a56826768bff865))
+* propagate nested Unknown through equality, membership, and set operators ([#263](https://github.com/elide-dev/trufflecel/issues/263)) ([6a58bf5](https://github.com/elide-dev/trufflecel/commit/6a58bf5132a8470172c850f371e02df2f089c37c))
+* raise RESOURCE_EXHAUSTED for over-deep JSON parse input ([#262](https://github.com/elide-dev/trufflecel/issues/262)) ([1305cdc](https://github.com/elide-dev/trufflecel/commit/1305cdc8a2f1ef78d3892b7a9d5eee0fba19ceba))
+* refine adapter-typed constant arguments in checked overload selection ([#261](https://github.com/elide-dev/trufflecel/issues/261)) ([ac77079](https://github.com/elide-dev/trufflecel/commit/ac77079620d5dd8fdffd473ca72139cbf49bcda1))
+* reject custom macros that re-enable a shadowed standard macro ([#252](https://github.com/elide-dev/trufflecel/issues/252)) ([b6d54fb](https://github.com/elide-dev/trufflecel/commit/b6d54fbe01cda32d89bb6baf11026207f4685e27))
+* reject unreachable choices nested under unconditional aggregate subrules ([#264](https://github.com/elide-dev/trufflecel/issues/264)) ([c285c12](https://github.com/elide-dev/trufflecel/commit/c285c12db7bb7a078cac496510e25b2e11ae59c5))
+* reject YAML variables that shadow host-declared variables in EnvironmentYaml.read ([#245](https://github.com/elide-dev/trufflecel/issues/245)) ([ed807ee](https://github.com/elide-dev/trufflecel/commit/ed807ee008d9a279763eb256bc7ca3b414f3b463))
+* route list `in`, `distinct`, and list `==` through adapter-corrected equality ([#247](https://github.com/elide-dev/trufflecel/issues/247)) ([081723e](https://github.com/elide-dev/trufflecel/commit/081723ed8aa9bc435f3f082c4dc0183e2a0865a0))
+* route missing POJO field reads through partial-eval carry ([#253](https://github.com/elide-dev/trufflecel/issues/253)) ([61c8f4d](https://github.com/elide-dev/trufflecel/commit/61c8f4df969f9401e8afeba06aca033959497868))
+* skip adapter refinement for standard builtins in checker ([#273](https://github.com/elide-dev/trufflecel/issues/273)) ([4e1ee00](https://github.com/elide-dev/trufflecel/commit/4e1ee00cdbc2b5985ce917756417c92805061e3d))
+* translate ill-typed well-known type construction to a CEL error ([#251](https://github.com/elide-dev/trufflecel/issues/251)) ([a92ea88](https://github.com/elide-dev/trufflecel/commit/a92ea885a8c62d2cf81f33b517c2179acf96377a))
+* validate transformMap keys on the compiled fast path ([#250](https://github.com/elide-dev/trufflecel/issues/250)) ([63f4daf](https://github.com/elide-dev/trufflecel/commit/63f4daf624e1206859cc3a2c9ed3ef6195bf5be9))
+* yield Unknown for has() on missing map key under overlapping partial-eval pattern ([#260](https://github.com/elide-dev/trufflecel/issues/260)) ([0171879](https://github.com/elide-dev/trufflecel/commit/0171879e753a7aab18c6ca5912c12942b4ae8cd0))
+
+
+### Documentation
+
+* point the README quick start at 0.17.0 ([644faf1](https://github.com/elide-dev/trufflecel/commit/644faf16b9574515c1403c7b23e6f491ac2a8888))
+
 ## [0.16.0](https://github.com/elide-dev/trufflecel/compare/v0.15.0...v0.16.0) (2026-11-28)
 
 
