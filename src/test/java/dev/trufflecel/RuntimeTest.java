@@ -1071,6 +1071,75 @@ public class RuntimeTest {
   }
 
   @Test
+  public void nestedUnknownsPropagateThroughEqualityMembershipAndSets() {
+    var a = Unknown.of("a");
+    var b = Unknown.of("b");
+    var both = new Unknown(Set.of("a", "b"));
+    // An Unknown nested inside a host-supplied list/map/optional must propagate through strict
+    // operators instead of collapsing to a definite boolean via record equals. See
+    // Values.equalDeep.
+    var nested = List.of(a);
+    assertEquals(a, Cel.compile("v == [1]").evaluate(Map.of("v", nested)));
+    assertEquals(a, Cel.compile("v != [1]").evaluate(Map.of("v", nested)));
+    assertEquals(a, Cel.compile("[1] == v").evaluate(Map.of("v", nested)));
+    assertEquals(both, Cel.compile("v == w").evaluate(Map.of("v", nested, "w", List.of(b))));
+    assertEquals(a, Cel.compile("v == w").evaluate(Map.of("v", nested, "w", List.of(a))));
+    // Membership: a definite hit short-circuits; otherwise an unknown element is indeterminate.
+    assertEquals(a, Cel.compile("3 in v").evaluate(Map.of("v", List.of(2L, a))));
+    assertTrue(Cel.compile("2 in v").test(Map.of("v", List.of(2L, a))));
+    // Nested unknowns inside map values surface just like list elements.
+    assertEquals(a, Cel.compile("v == {'k': 1}").evaluate(Map.of("v", Map.of("k", a))));
+    // Unknowns nest arbitrarily deep.
+    assertEquals(a, Cel.compile("v == [[1]]").evaluate(Map.of("v", List.of(nested))));
+    // Optional values participate in the same propagation.
+    assertEquals(
+        a, Cel.compile("optional.of(v) == optional.of([1])").evaluate(Map.of("v", nested)));
+    // Top-level operands are still merged before reaching equality (regression guard).
+    assertEquals(both, Cel.compile("x == y").evaluate(Map.of("x", a, "y", b)));
+    assertEquals(a, Cel.compile("x == 1").evaluate(Map.of("x", a)));
+    // Definite equality is unaffected by the change.
+    assertTrue(Cel.compile("[1, 2] == [1, 2]").test());
+    assertFalse(Cel.compile("[1, 2] == [1, 3]").test());
+    // The sets extension dispatches through equality; sentinels must not collapse to false.
+    assertEquals(a, Cel.compile("sets.contains(v, [1])").evaluate(Map.of("v", nested)));
+    assertTrue(Cel.compile("sets.contains(v, [1])").test(Map.of("v", List.of(a, 1L))));
+    assertEquals(a, Cel.compile("sets.intersects(v, [1])").evaluate(Map.of("v", nested)));
+    assertEquals(a, Cel.compile("sets.equivalent(v, [1])").evaluate(Map.of("v", nested)));
+    // A definite element mismatch short-circuits to false even when a later element is unknown.
+    assertFalse(Cel.compile("[1] == [2]").test());
+    assertFalse(Cel.compile("[1, 2] == [1, 3]").test());
+    assertFalse(Cel.compile("v == [2]").test(Map.of("v", List.of(1L, a))));
+    // Multiple unknown elements merge across positions; size mismatch is still a definite false.
+    assertEquals(both, Cel.compile("v == [1, 2]").evaluate(Map.of("v", List.of(a, b))));
+    assertFalse(Cel.compile("v == [1, 2, 3]").test(Map.of("v", List.of(a, b))));
+    // Map values with a definite mismatch short-circuit; nested unknowns still surface.
+    assertFalse(Cel.compile("{'k': 1} == {'k': 2}").test());
+    assertEquals(
+        both, Cel.compile("v == w").evaluate(Map.of("v", Map.of("k", a), "w", Map.of("k", b))));
+    assertFalse(Cel.compile("v == {'k': 1, 'z': 2}").test(Map.of("v", Map.of("k", a))));
+    // Optional present/absent mismatch short-circuits to false (independent of unknown).
+    assertFalse(Cel.compile("optional.of(1) == optional.none()").test());
+    assertEquals(
+        a, Cel.compile("optional.of(v) == optional.of([1])").evaluate(Map.of("v", nested)));
+    // `in` over a map tests key membership (boolean), unaffected by nested unknown values.
+    assertTrue(Cel.compile("'k' in v").test(Map.of("v", Map.of("k", a))));
+    assertFalse(Cel.compile("'z' in v").test(Map.of("v", Map.of("k", a))));
+    // A definite map value mismatch short-circuits to false through equalDeep.
+    assertFalse(Cel.compile("v == {'k': 1, 'z': 2}").test(Map.of("v", Map.of("k", 1L, "z", 3L))));
+    // A list compared against a scalar is definitely unequal.
+    assertFalse(Cel.compile("v == 1").test(Map.of("v", nested)));
+    var twoUnknownMap = Map.of("k1", a, "k2", b);
+    assertEquals(both, Cel.compile("3 in v").evaluate(Map.of("v", List.of(a, b))));
+    assertEquals(
+        both, Cel.compile("v == w").evaluate(Map.of("v", twoUnknownMap, "w", twoUnknownMap)));
+    assertEquals(
+        both, Cel.compile("sets.contains(v, [3, 4])").evaluate(Map.of("v", List.of(a, b))));
+    assertEquals(
+        both, Cel.compile("sets.intersects(v, [3, 4])").evaluate(Map.of("v", List.of(a, b))));
+    assertEquals(a, Cel.compile("sets.equivalent([1], v)").evaluate(Map.of("v", List.of(1L, a))));
+  }
+
+  @Test
   public void extensionCallsInsideLocalsAndInvalidUncheckedDispatch() {
     assertEquals(List.of(1L), Cel.compile("[-1].map(x, math.abs(x))").evaluate());
     // Compilation rejects the undeclared function before evaluation.
