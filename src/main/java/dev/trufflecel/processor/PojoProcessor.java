@@ -94,6 +94,12 @@ public final class PojoProcessor extends AbstractProcessor {
           && componentFields.contains(member.getSimpleName().toString())) continue;
       var configuration = annotation(member, FIELD);
       if (Boolean.TRUE.equals(configuration.get("ignore"))) continue;
+      // Records expose exactly their components unless a member explicitly carries @CelField;
+      // unannotated bean-style getters (derived or inherited) are skipped so a record's CEL schema
+      // is not silently widened and a getter whose derived name collides with a component cannot
+      // abort compilation. Annotated component accessors are already handled above via
+      // fieldAnnotation merging, so this loop only adds annotated non-component members.
+      if (type.getKind() == ElementKind.RECORD && configuration.isEmpty()) continue;
       if (!member.getModifiers().contains(Modifier.PUBLIC)
           || member.getModifiers().contains(Modifier.STATIC)) {
         if (!configuration.isEmpty())
