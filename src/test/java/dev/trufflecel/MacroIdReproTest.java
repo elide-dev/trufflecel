@@ -223,8 +223,11 @@ public final class MacroIdReproTest {
     Ast.Node maxId =
         new Ast.Node(Long.MAX_VALUE - 1, Ast.Kind.IDENT, "x", null, List.of(), false, -1);
     Ast.Node maxMacro = new Ast.Node(0, Ast.Kind.CALL, "m", false, List.of(), false, -1);
+    // The root keeps an explicit id so the main-tree assignment succeeds; only the metadata
+    // assignment reaches the exhausted counter.
     Ast.Node root =
-        new Ast.Node(0, Ast.Kind.CALL, "f", false, List.of(maxId), false, -1, false, maxMacro);
-    assertThrows(IllegalArgumentException.class, () -> Ast.of(root));
+        new Ast.Node(1, Ast.Kind.CALL, "f", false, List.of(maxId), false, -1, false, maxMacro);
+    var thrown = assertThrows(IllegalArgumentException.class, () -> Ast.of(root));
+    assertEquals("expression id overflow", thrown.getMessage());
   }
 }

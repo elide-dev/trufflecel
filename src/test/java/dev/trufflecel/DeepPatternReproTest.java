@@ -486,4 +486,20 @@ public class DeepPatternReproTest {
     var thrown = assertThrows(CelException.class, () -> program.evaluate(bindings, options));
     assertEquals(CelException.Code.NO_SUCH_KEY, thrown.code());
   }
+
+  /**
+   * A failed presence test on a computed container has no attribute path, so it stays a definitive
+   * {@code false} under partial evaluation: no declared pattern can name a value the caller cannot
+   * resolve.
+   */
+  @Test
+  public void hasOnComputedContainerStaysDefinitiveUnderPartialEvaluation() {
+    var activation = PartialActivation.of(Map.of("data", Map.of(), "other", Map.of()), SECRET_DEEP);
+    // The literal is built from a variable disjoint from the pattern, so it holds no Unknown.
+    var result = Cel.compile("has({'a': other}.secret)").partialEvaluate(activation);
+    assertNull(result.error());
+    assertEquals(false, result.value());
+    assertTrue(result.isComplete());
+    assertEquals(Set.of(), result.unknownAttributes());
+  }
 }
