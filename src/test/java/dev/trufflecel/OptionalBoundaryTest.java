@@ -20,6 +20,7 @@ public class OptionalBoundaryTest {
   @Test
   public void presentOptionalOfNullExposesJavaNullNotCelNull() {
     Object result = Cel.compile("optional.of(null)").evaluate();
+    assertNotNull(result);
     assertTrue(result instanceof OptionalValue);
     var optional = (OptionalValue) result;
     assertTrue(optional.present());
@@ -34,6 +35,7 @@ public class OptionalBoundaryTest {
             .evaluateWithDetails(Map.of(), EvaluationOptions.newBuilder().build());
     assertNull(result.error());
     Object value = result.value();
+    assertNotNull(value);
     assertTrue(value instanceof OptionalValue);
     assertNull(((OptionalValue) value).value());
   }
@@ -43,6 +45,7 @@ public class OptionalBoundaryTest {
   @Test
   public void presentOptionalOfBytesExposesByteArrayNotBytesObject() {
     Object result = Cel.compile("optional.of(b'abc')").evaluate();
+    assertNotNull(result);
     var optional = (OptionalValue) result;
     assertTrue(optional.present());
     Object payload = optional.value();
@@ -56,6 +59,7 @@ public class OptionalBoundaryTest {
   @Test
   public void presentOptionalOfListOfNullExposesPlainListWithJavaNull() {
     Object result = Cel.compile("optional.of([null])").evaluate();
+    assertNotNull(result);
     var optional = (OptionalValue) result;
     assertTrue(optional.present());
     Object payload = optional.value();
@@ -70,6 +74,7 @@ public class OptionalBoundaryTest {
   @Test
   public void optionalPayloadListIsUnmodifiable() {
     Object result = Cel.compile("optional.of([1, 2])").evaluate();
+    assertNotNull(result);
     @SuppressWarnings("unchecked")
     var payload = (List<Object>) ((OptionalValue) result).value();
     assertThrows(UnsupportedOperationException.class, () -> payload.add(3L));
@@ -80,6 +85,7 @@ public class OptionalBoundaryTest {
   @Test
   public void presentOptionalOfMapWithNullExposesPlainMapWithJavaNull() {
     Object result = Cel.compile("optional.of({'k': null})").evaluate();
+    assertNotNull(result);
     var optional = (OptionalValue) result;
     assertTrue(optional.present());
     Object payload = optional.value();
@@ -92,6 +98,7 @@ public class OptionalBoundaryTest {
   @Test
   public void optionalPayloadMapIsUnmodifiable() {
     Object result = Cel.compile("optional.of({'k': 1})").evaluate();
+    assertNotNull(result);
     @SuppressWarnings("unchecked")
     var payload = (Map<Object, Object>) ((OptionalValue) result).value();
     assertThrows(UnsupportedOperationException.class, () -> payload.put("x", 2L));
@@ -102,6 +109,7 @@ public class OptionalBoundaryTest {
   @Test
   public void presentOptionalOfScalarPassesThroughPayload() {
     Object result = Cel.compile("optional.of(42)").evaluate();
+    assertNotNull(result);
     var optional = (OptionalValue) result;
     assertTrue(optional.present());
     assertEquals(42L, optional.value());
@@ -110,6 +118,7 @@ public class OptionalBoundaryTest {
   @Test
   public void absentOptionalNoneIsPresentFalse() {
     Object result = Cel.compile("optional.none()").evaluate();
+    assertNotNull(result);
     var optional = (OptionalValue) result;
     assertFalse(optional.present());
   }
@@ -117,6 +126,7 @@ public class OptionalBoundaryTest {
   @Test
   public void presentOptionalOfStringPassesThroughPayload() {
     Object result = Cel.compile("optional.of('hello')").evaluate();
+    assertNotNull(result);
     var optional = (OptionalValue) result;
     assertEquals("hello", optional.value());
   }
@@ -126,6 +136,7 @@ public class OptionalBoundaryTest {
   @Test
   public void nestedOptionalOfNullConvertsBothLevels() {
     Object result = Cel.compile("optional.of(optional.of(null))").evaluate();
+    assertNotNull(result);
     var outer = (OptionalValue) result;
     assertTrue(outer.present());
     assertTrue(outer.value() instanceof OptionalValue);
@@ -138,6 +149,7 @@ public class OptionalBoundaryTest {
   @Test
   public void nestedOptionalOfBytesConvertsInnerPayload() {
     Object result = Cel.compile("optional.of(optional.of(b'xy'))").evaluate();
+    assertNotNull(result);
     var outer = (OptionalValue) result;
     var inner = (OptionalValue) outer.value();
     assertTrue(inner.value() instanceof byte[]);
@@ -149,6 +161,7 @@ public class OptionalBoundaryTest {
   @Test
   public void listOfOptionalsConvertsEachElementPayload() {
     Object result = Cel.compile("[optional.of(null), optional.of(1)]").evaluate();
+    assertNotNull(result);
     assertTrue(result instanceof List);
     var list = (List<?>) result;
     var first = (OptionalValue) list.get(0);
@@ -160,9 +173,11 @@ public class OptionalBoundaryTest {
   @Test
   public void mapOfOptionalConvertsValuePayload() {
     Object result = Cel.compile("{'k': optional.of(null)}").evaluate();
+    assertNotNull(result);
     assertTrue(result instanceof Map);
     var map = (Map<?, ?>) result;
     var value = (OptionalValue) map.get("k");
+    assertNotNull(value);
     assertNull(value.value());
   }
 
@@ -212,6 +227,7 @@ public class OptionalBoundaryTest {
   @Test
   public void roundTripActivationSnapshotReCanonicalizesPayload() {
     Object result = Cel.compile("optional.of(null)").evaluate();
+    assertNotNull(result);
     assertNull(((OptionalValue) result).value());
     var activation = Activation.snapshot(Map.of("x", result));
     assertEquals(true, Cel.compile("x == optional.of(null)").evaluate(activation));
@@ -281,6 +297,8 @@ public class OptionalBoundaryTest {
   // ---- Existing constructor canonicalization is unchanged ----
 
   @Test
+  // NullAway: deliberately passes null to check that the constructor canonicalizes it.
+  @SuppressWarnings("NullAway")
   public void constructorStillCanonicalizesNullPayloadToCelNull() {
     assertEquals(CelNull.INSTANCE, OptionalValue.of(null).value());
     assertEquals(CelNull.INSTANCE, new OptionalValue(true, null).value());
@@ -310,6 +328,7 @@ public class OptionalBoundaryTest {
   public void traceEventValuesConvertOptionalPayloads() {
     var events = new ArrayList<TraceEvent>();
     Object result = Cel.compile("optional.of(null)").trace(events::add).evaluate();
+    assertNotNull(result);
     assertNull(((OptionalValue) result).value());
     boolean foundOptionalEvent = false;
     for (TraceEvent event : events) {
@@ -348,6 +367,7 @@ public class OptionalBoundaryTest {
   @Test
   public void topLevelListOfNullStillConvertsElements() {
     Object result = Cel.compile("[null]").evaluate();
+    assertNotNull(result);
     var list = (List<?>) result;
     assertNull(list.get(0));
   }
@@ -355,6 +375,7 @@ public class OptionalBoundaryTest {
   @Test
   public void topLevelMapWithNullStillConvertsValues() {
     Object result = Cel.compile("{'k': null}").evaluate();
+    assertNotNull(result);
     var map = (Map<?, ?>) result;
     assertNull(map.get("k"));
   }
