@@ -227,8 +227,9 @@ public final class PojoProcessor extends AbstractProcessor {
    * declared on the component header with those on its accessor method. JLS propagation goes only
    * header-to-members, so an annotation placed directly on an accessor body is invisible on the
    * component element; merging both keeps header placement working while honoring accessor-targeted
-   * {@code @CelField}. When both declare an annotation with differing values, the accessor
-   * declaration takes precedence as the more explicit placement.
+   * {@code @CelField}. When both declare an annotation, only attributes the accessor explicitly
+   * declares in source take precedence over the header; a bare accessor {@code @CelField} declares
+   * no attributes and so must never reset a header {@code ignore = true} or a header rename.
    */
   private Map<String, Object> fieldAnnotation(Element component, ExecutableElement accessor) {
     var componentAnnotation = annotation(component, FIELD);
@@ -236,8 +237,27 @@ public final class PojoProcessor extends AbstractProcessor {
     if (accessorAnnotation.isEmpty()) return componentAnnotation;
     if (componentAnnotation.isEmpty()) return accessorAnnotation;
     var merged = new HashMap<>(componentAnnotation);
-    merged.putAll(accessorAnnotation);
+    // Overlay only attributes the accessor annotation explicitly declares in source. The accessor
+    // map above is defaults-filled, so putAll would let a bare @CelField reset header attributes
+    // (e.g. overwrite ignore=true or a rename with their defaults). Source-declared values carry no
+    // defaults, so omitted accessor attributes leave the header declaration intact.
+    sourceValues(accessor, FIELD)
+        .forEach((key, value) -> merged.put(key.getSimpleName().toString(), value.getValue()));
     return merged;
+  }
+
+  /**
+   * The attributes the element's {@code name} annotation declares in source, without defaults.
+   * Empty when the annotation is absent, so a bare {@code @CelField} contributes no entries and
+   * cannot clobber another placement.
+   */
+  private static Map<? extends ExecutableElement, ? extends AnnotationValue> sourceValues(
+      Element element, String name) {
+    for (AnnotationMirror annotation : element.getAnnotationMirrors()) {
+      if (!annotation.getAnnotationType().toString().equals(name)) continue;
+      return annotation.getElementValues();
+    }
+    return Map.of();
   }
 
   private Conversion convert(TypeMirror mirror, String access, Element element) {
