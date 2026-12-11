@@ -241,23 +241,8 @@ public final class PojoProcessor extends AbstractProcessor {
     // map above is defaults-filled, so putAll would let a bare @CelField reset header attributes
     // (e.g. overwrite ignore=true or a rename with their defaults). Source-declared values carry no
     // defaults, so omitted accessor attributes leave the header declaration intact.
-    sourceValues(accessor, FIELD)
-        .forEach((key, value) -> merged.put(key.getSimpleName().toString(), value.getValue()));
+    annotation(accessor, FIELD, false).forEach(merged::put);
     return merged;
-  }
-
-  /**
-   * The attributes the element's {@code name} annotation declares in source, without defaults.
-   * Empty when the annotation is absent, so a bare {@code @CelField} contributes no entries and
-   * cannot clobber another placement.
-   */
-  private static Map<? extends ExecutableElement, ? extends AnnotationValue> sourceValues(
-      Element element, String name) {
-    for (AnnotationMirror annotation : element.getAnnotationMirrors()) {
-      if (!annotation.getAnnotationType().toString().equals(name)) continue;
-      return annotation.getElementValues();
-    }
-    return Map.of();
   }
 
   private Conversion convert(TypeMirror mirror, String access, Element element) {
@@ -349,13 +334,23 @@ public final class PojoProcessor extends AbstractProcessor {
    * absent. Both processed annotations declare {@code value}, so a present one is never empty.
    */
   private Map<String, Object> annotation(Element element, String name) {
+    return annotation(element, name, true);
+  }
+
+  /**
+   * As {@link #annotation(Element, String)}, but lets the caller skip defaults to overlay only
+   * source-declared attributes (a bare {@code @CelField} then contributes nothing and cannot
+   * clobber another placement).
+   */
+  private Map<String, Object> annotation(Element element, String name, boolean includeDefaults) {
     for (AnnotationMirror annotation : element.getAnnotationMirrors()) {
       if (!annotation.getAnnotationType().toString().equals(name)) continue;
+      var values =
+          includeDefaults
+              ? processingEnv.getElementUtils().getElementValuesWithDefaults(annotation)
+              : annotation.getElementValues();
       var result = new HashMap<String, Object>();
-      processingEnv
-          .getElementUtils()
-          .getElementValuesWithDefaults(annotation)
-          .forEach((key, value) -> result.put(key.getSimpleName().toString(), value.getValue()));
+      values.forEach((key, value) -> result.put(key.getSimpleName().toString(), value.getValue()));
       return result;
     }
     return Map.of();
