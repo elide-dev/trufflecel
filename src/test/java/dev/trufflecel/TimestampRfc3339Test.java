@@ -25,12 +25,13 @@ public final class TimestampRfc3339Test {
   }
 
   private static CelException literalRejects(String literal) {
-    return assertThrows(CelException.class, () -> env().compile("timestamp('" + literal + "')"));
+    Environment env = env();
+    return assertThrows(CelException.class, () -> env.compile("timestamp('" + literal + "')"));
   }
 
   private static CelException runtimeRejects(String value) {
-    return assertThrows(
-        CelException.class, () -> env().compile("timestamp(s)").evaluate(Map.of("s", value)));
+    Program program = env().compile("timestamp(s)");
+    return assertThrows(CelException.class, () -> program.evaluate(Map.of("s", value)));
   }
 
   // The three forms the bug report calls out, plus adjacent non-RFC-3339 forms, must now fail to
