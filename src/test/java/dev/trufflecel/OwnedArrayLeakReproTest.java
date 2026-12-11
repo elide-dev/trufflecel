@@ -220,7 +220,7 @@ public class OwnedArrayLeakReproTest {
     assertEquals(List.of(1L, 2L), GuestValue.unwrap(borrowed, 0));
     assertNotSame(borrowed, DataValues.from(borrowed));
     assertEquals(CelType.of("list"), Values.type(DataValues.from(borrowed)));
-    assertTrue(((List<?>) DataValues.from(borrowed)) instanceof List);
+    assertTrue(DataValues.from(borrowed) instanceof List);
   }
 
   @Test
