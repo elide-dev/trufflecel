@@ -221,7 +221,7 @@ public final class CelLanguage extends TruffleLanguage<CelLanguage.Scope> {
     void writeMember(String name, Object value) throws UnsupportedTypeException {
       try {
         values.put(name, GuestValue.unwrap(value, env));
-      } catch (InteropException | CelException e) {
+      } catch (InteropException | RuntimeException e) {
         throw UnsupportedTypeException.create(new Object[] {value}, e.getMessage());
       }
     }
