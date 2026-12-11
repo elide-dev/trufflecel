@@ -278,7 +278,7 @@ public class NumericKeyReadPathDoSRegressionTest {
 
   /**
    * {@link Values#numericCanonical} returns {@code null} for keys outside its {@code Long}/{@code
-   * UInt} scope — the index contract {@link #key} relies on. The {@code null} outcome is the branch
+   * UInt} scope — the index contract {@link Values#key} relies on. The {@code null} outcome is the branch
    * the index helper takes for any non-{@code Long}/non-{@code UInt} key (e.g. a {@code Double},
    * which {@link Values#key} excludes from the index path but still passes here).
    */
