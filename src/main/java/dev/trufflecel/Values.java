@@ -18,6 +18,13 @@ final class Values {
       return v;
     // Already-canonical owned containers were charged when built or ingested; pass them through.
     if (v instanceof Owned) return v;
+    if (v instanceof OptionalValue o) {
+      if (!o.present()) return o;
+      Object normalized = in(o.value());
+      @SuppressWarnings("ReferenceEquality") // in returns its argument when already canonical
+      boolean unchanged = normalized == o.value();
+      return unchanged ? o : OptionalValue.of(normalized);
+    }
     return in(v, 0, new int[] {1_000_000});
   }
 
@@ -74,6 +81,13 @@ final class Values {
 
   /** Already-canonical immutable container that needs no host-ingestion snapshotting. */
   interface Owned {}
+
+  /**
+   * Package-private marker wrapping a payload already converted to host form by {@link #out}; the
+   * {@link OptionalValue} canonical constructor unwraps it without re-canonicalizing, so the
+   * converted payload survives across the host boundary.
+   */
+  record Surface(@Nullable Object payload) {}
 
   /** Compact insertion-ordered snapshots, with bounded hash chains and a collision fallback. */
   private static final class OwnedMap extends AbstractMap<Object, Object> {
@@ -345,6 +359,14 @@ final class Values {
   static @Nullable Object out(Object v) {
     if (v == CelNull.INSTANCE) return null;
     if (v instanceof Bytes b) return b.toByteArray();
+    if (v instanceof OptionalValue o) {
+      if (!o.present()) return o;
+      Object payload = o.value();
+      Object converted = out(payload);
+      @SuppressWarnings("ReferenceEquality") // out returns its argument when no conversion occurs
+      boolean unchanged = converted == payload;
+      return unchanged ? o : new OptionalValue(true, new Surface(converted));
+    }
     if (v instanceof List<?> l) {
       var r = new ArrayList<Object>();
       l.forEach(value -> r.add(out(value)));

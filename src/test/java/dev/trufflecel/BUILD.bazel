@@ -726,6 +726,17 @@ java_test(
 )
 
 java_test(
+    name = "optionalBoundary",
+    srcs = ["OptionalBoundaryTest.java"],
+    test_class = "dev.trufflecel.OptionalBoundaryTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "foreignOrdinalBug",
     srcs = ["ForeignOrdinalBugTest.java"],
     test_class = "dev.trufflecel.ForeignOrdinalBugTest",
