@@ -121,7 +121,7 @@ final class Re2Regex {
       while (found) {
         context.tick();
         String value = matcher.group(group);
-        if (value != null) {
+        if (value != null && !(group == 1 && value.isEmpty())) {
           context.charge(value.length());
           if (!all) return OptionalValue.of(value);
           output.add(value);

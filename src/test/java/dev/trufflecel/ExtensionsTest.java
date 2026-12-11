@@ -50,6 +50,13 @@ public class ExtensionsTest {
     yes("regex.extractAll('bb', '(a)?b') == []");
     yes("regex.extractAll('ab', '') == ['', '', '']");
     yes("regex.extractAll('z', 'x') == []");
+    yes("!regex.extract('a', 'a(x*)').hasValue()");
+    yes("regex.extractAll('a', 'a(x*)') == []");
+    yes("regex.extractAll('a', '(a?)') == ['a']");
+    yes("!regex.extract('key=, key=, key=', 'key=([^,]*)').hasValue()");
+    yes("regex.extractAll('key=, key=, key=', 'key=([^,]*)') == []");
+    yes("regex.extract('val=a, val=, val=c', 'val=([^,]*)') == optional.of('a')");
+    yes("regex.extractAll('val=a, val=, val=c', 'val=([^,]*)') == ['a', 'c']");
     for (String expression :
         List.of(
             "regex.replace('x', '[', 'y')",
