@@ -865,3 +865,15 @@ java_test(
         "@maven//:junit_junit",
     ],
 )
+
+java_test(
+    name = "writeMemberLeakRepro",
+    srcs = ["WriteMemberLeakReproTest.java"],
+    test_class = "dev.trufflecel.WriteMemberLeakReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+        "@maven//:org_graalvm_polyglot_polyglot",
+    ],
+)
