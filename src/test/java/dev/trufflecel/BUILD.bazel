@@ -865,3 +865,16 @@ java_test(
         "@maven//:junit_junit",
     ],
 )
+
+java_test(
+    name = "maskedNanRepro",
+    srcs = ["MaskedNanReproTest.java"],
+    test_class = "dev.trufflecel.MaskedNanReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
