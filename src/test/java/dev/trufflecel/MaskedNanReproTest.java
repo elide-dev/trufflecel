@@ -256,6 +256,37 @@ public class MaskedNanReproTest {
     assertFalse(view.equal(px, pj));
   }
 
+  @Test
+  public void maskedEqualRejectsMapsOfDifferentSizes() throws Exception {
+    // Mismatched map sizes hit the size guard before any element comparison, so a single-entry
+    // mask leaf is unequal to a two-entry mask leaf even when both values carry IEEE NaN.
+    Descriptor inner = innerDescriptor();
+    Descriptor wrapper = wrapperDescriptor(inner);
+    Descriptor entry = wrapper.findFieldByName("targets").getMessageType();
+    ProtobufType type = new ProtobufType(wrapper);
+    var view = type.mask("Visible", FieldMask.newBuilder().addPaths("targets").build());
+    Object single = view.snapshot(wrapperWithTargets(wrapper, entry, inner, "k", Double.NaN));
+    Object pair = view.snapshot(wrapperWithTwoTargets(wrapper, entry, inner, "k", Double.NaN));
+    assertFalse(view.equal(single, pair));
+    assertFalse(view.equal(pair, single));
+  }
+
+  @Test
+  public void maskedEqualFallsThroughOnMismatchedLeafTypes() throws Exception {
+    // Dispatch assumes both operands come from the same field descriptor, so leaf kinds match.
+    // The asymmetric defenses nonetheless route through Values.equal when a caller supplies a
+    // mismatched pair: they never silently agree, so a NaN message cannot equal a scalar.
+    Descriptor inner = innerDescriptor();
+    Descriptor wrapper = wrapperDescriptor(inner);
+    ProtobufType type = new ProtobufType(wrapper);
+    var view = type.mask(FieldMask.newBuilder().addPaths("*").build());
+    ProtobufType.Value value = type.snapshot(wrapperWith(wrapper, inner, 1.0));
+    assertFalse(view.maskedEqual(value, ""));
+    assertFalse(view.maskedEqual("", value));
+    assertFalse(view.maskedEqual(List.of(value), ""));
+    assertFalse(view.maskedEqual(Map.of("k", value), ""));
+  }
+
   private static Environment typeEnv(ProtobufType type) {
     return type.register(Cel.newBuilder())
         .variable("a", CelType.of(type.name()))
@@ -299,6 +330,32 @@ public class MaskedNanReproTest {
             wrapper.findFieldByName("targets"),
             DynamicMessage.newBuilder(entry)
                 .setField(entry.findFieldByName("key"), k)
+                .setField(
+                    entry.findFieldByName("value"),
+                    DynamicMessage.newBuilder(inner)
+                        .setField(inner.findFieldByName("d"), d)
+                        .build())
+                .build())
+        .build();
+  }
+
+  private static Message wrapperWithTwoTargets(
+      Descriptor wrapper, Descriptor entry, Descriptor inner, String k, double d) {
+    return DynamicMessage.newBuilder(wrapper)
+        .addRepeatedField(
+            wrapper.findFieldByName("targets"),
+            DynamicMessage.newBuilder(entry)
+                .setField(entry.findFieldByName("key"), k)
+                .setField(
+                    entry.findFieldByName("value"),
+                    DynamicMessage.newBuilder(inner)
+                        .setField(inner.findFieldByName("d"), d)
+                        .build())
+                .build())
+        .addRepeatedField(
+            wrapper.findFieldByName("targets"),
+            DynamicMessage.newBuilder(entry)
+                .setField(entry.findFieldByName("key"), "j")
                 .setField(
                     entry.findFieldByName("value"),
                     DynamicMessage.newBuilder(inner)

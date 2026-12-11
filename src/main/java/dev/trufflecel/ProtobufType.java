@@ -528,7 +528,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     }
 
     @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
-    private boolean maskedEqual(Object x, Object y) {
+    boolean maskedEqual(Object x, Object y) {
       if (x instanceof List<?> xs && y instanceof List<?> ys) {
         if (xs.size() != ys.size()) return false;
         for (int i = 0; i < xs.size(); i++) if (!maskedEqual(xs.get(i), ys.get(i))) return false;
