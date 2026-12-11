@@ -372,54 +372,59 @@ final class Checker {
     var signatures = env.overloads.getOrDefault(n.name, List.of());
     n.customOverloads =
         !signatures.isEmpty() && (signatures.size() > 1 || signatures.get(0).receiver() != null);
+    // Custom-overload calls dispatch at runtime through FunctionOverloads.select, which refines
+    // every argument through the registered ObjectType adapters before matching — for every name,
+    // including standard builtins, get* names, and extension names. Build two argument-type lists
+    // so the checker mirrors that dispatch without breaking the builtin fallback:
+    //   • `types`         — the raw static argument types; used by the single-global host path
+    //                       below and by the name-specific builtin switch at the end.
+    //   • `refinedTypes`  — each constant/folded argument additionally refined through the
+    //                       adapters, mirroring `FunctionOverloads.select`; used only by the
+    //                       custom-signature matching loop. When `customOverloads` is false the
+    //                       runtime instead uses `Functions.applyHost` (Values.type only, no
+    //                       refinement), so the refined list is left empty and unused.
+    // The two-list split keeps the builtin fallback on the raw static types: a standard builtin
+    // with unmatched custom overloads must fall back to `FunctionOverloads.standard`, whose switch
+    // checks accept the raw scalar types the builtin operates on at runtime (string for size,
+    // double for the time getters, …); feeding it a refined adapter type (e.g. `wrapped`) would
+    // reject calls the runtime accepts. Only constants and folded values can be refined at check
+    // time: the checker runs before the Optimizer computes folds (and again, under STRICT, after),
+    // so parser constants are read via a CONSTANT node's value and folded subtrees via their Fold
+    // — the same two sources Optimizer.hostOverload reads. Earlier the refinement was gated off for
+    // standard/get*/extension names, which hid adapter-matching custom overloads on those names
+    // while the runtime still dispatched them.
     var types = new ArrayList<CelType>();
+    var refinedTypes = new ArrayList<CelType>();
     for (ExprNode child : n.children) {
       CelType type = check(child, locals);
-      // Plan-time matching mirrors the runtime dispatch: multi-signature or receiver bindings
-      // dispatch through FunctionOverloads.select, which refines each argument via adapters;
-      // single-global host bindings dispatch through Functions.applyHost, which matches only
-      // Values.type. Refine the same way here (gated on customOverloads, and with the same
-      // standard-name / get* / extension-function name gate as the single-global branch below and
-      // Optimizer.hostOverload) so a constant call the runtime dispatches via an adapter is bound
-      // at
-      // check time, and a call folded to NO_OVERLOAD by the optimizer is rejected at check time
-      // too. The name gate is required: a standard builtin with unmatched custom overloads falls
-      // back to the builtin (FunctionOverloads.standard), so refining its constant arguments would
-      // make the builtin-specific switch checks below reject types the runtime accepts; get* and
-      // extension names dispatch to their own builtins first too. Only constants and folded values
-      // can be refined at check time; the checker runs before the Optimizer computes folds (and
-      // again, under STRICT, after), so parser constants are read via a CONSTANT node's value and
-      // folded subtrees via their Fold — the same two sources Optimizer.hostOverload reads.
-      if (n.customOverloads
-          && !Optimizer.STANDARD.contains(n.name)
-          && !n.name.startsWith("get")
-          && (!ExtensionFunctions.supports(n.name)
-              || n.name.equals("first")
-              || n.name.equals("last"))) {
-        Object refined =
+      types.add(type);
+      if (n.customOverloads) {
+        Object raw =
             child.fold != null && child.fold.error() == null
                 ? child.fold.value()
                 : child.kind == ExprNode.Kind.CONSTANT && !(child.value instanceof Unknown)
                     ? child.value
                     : null;
-        if (refined != null)
+        CelType refined = type;
+        if (raw != null)
           for (ObjectType adapter : env.runtimeObjectTypes)
-            if (adapter.accepts(refined)) {
-              type = CelType.of(adapter.name());
+            if (adapter.accepts(raw)) {
+              refined = CelType.of(adapter.name());
               break;
             }
+        refinedTypes.add(refined);
       }
-      types.add(type);
     }
     if (n.customOverloads) {
       n.standardOverload = FunctionOverloads.standard(n.name);
       CelType result = null;
       var ids = new ArrayList<String>();
       for (var signature : signatures) {
-        if (!FunctionOverloads.matches(signature, Boolean.TRUE.equals(n.value), types)) continue;
+        if (!FunctionOverloads.matches(signature, Boolean.TRUE.equals(n.value), refinedTypes))
+          continue;
         var bindings = new HashMap<String, CelType>();
-        for (int i = 0; i < types.size(); i++)
-          bind(n, signature.binding().arguments().get(i), types.get(i), bindings);
+        for (int i = 0; i < refinedTypes.size(); i++)
+          bind(n, signature.binding().arguments().get(i), refinedTypes.get(i), bindings);
         CelType next = substitute(signature.binding().result(), bindings);
         result = result == null ? next : CelType.join(result, next);
         ids.add(signature.id());
