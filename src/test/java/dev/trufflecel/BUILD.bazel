@@ -843,6 +843,17 @@ java_test(
 )
 
 java_test(
+    name = "dottedDeclaration",
+    srcs = ["DottedDeclarationTest.java"],
+    test_class = "dev.trufflecel.DottedDeclarationTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "pojoPartialRepro",
     srcs = ["PojoPartialReproTest.java"],
     test_class = "dev.trufflecel.PojoPartialReproTest",
