@@ -406,12 +406,12 @@ public final class AstMacroTest {
     assertThrows(IllegalArgumentException.class, () -> aBMapBuilder.macro(aBMap));
 
     // Variadic qualified-global macros that overlap standard comprehension arities collide.
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Cel.newBuilder().macro(Macro.globalVarargs("foo.map", 2, noop)).build());
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Cel.newBuilder().macro(Macro.globalVarargs("foo.map", 3, noop)).build());
+    Macro fooMapVarargs2 = Macro.globalVarargs("foo.map", 2, noop);
+    Environment.Builder fooMapVarargs2Builder = Cel.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> fooMapVarargs2Builder.macro(fooMapVarargs2));
+    Macro fooMapVarargs3 = Macro.globalVarargs("foo.map", 3, noop);
+    Environment.Builder fooMapVarargs3Builder = Cel.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> fooMapVarargs3Builder.macro(fooMapVarargs3));
 
     // Collisions with the standard has macro (global style).
     Environment.Builder hasBuilder = Cel.newBuilder();
@@ -630,12 +630,12 @@ public final class AstMacroTest {
     Macro fooMap999 = Macro.global("foo.map", 2, returns999);
     Environment.Builder fooMap999Builder = Cel.newBuilder();
     assertThrows(IllegalArgumentException.class, () -> fooMap999Builder.macro(fooMap999));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Cel.newBuilder().macro(Macro.global("cel.map", 2, returns999)).build());
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Cel.newBuilder().macro(Macro.global("a.b.map", 2, returns999)).build());
+    Macro celMap999 = Macro.global("cel.map", 2, returns999);
+    Environment.Builder celMap999Builder = Cel.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> celMap999Builder.macro(celMap999));
+    Macro aBMap999 = Macro.global("a.b.map", 2, returns999);
+    Environment.Builder aBMap999Builder = Cel.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> aBMap999Builder.macro(aBMap999));
 
     // A non-overlapping qualified-global arity (map expands only count 2/3; arity 4 never matches
     // a call site the built-in macro expands) is still accepted and leaves the built-in
