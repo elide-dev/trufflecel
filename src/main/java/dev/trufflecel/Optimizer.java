@@ -148,6 +148,42 @@ final class Optimizer {
     }
   }
 
+  /**
+   * Determines a condition's constant boolean value before the full optimization pass. The analysis
+   * bits that {@link #constantBoolean} relies on are set by {@code analyze} during {@link
+   * #optimize}, which runs only after rule compilation. This method analyzes a clone so the
+   * original tree is left untouched for the later full pass, then delegates to {@link
+   * #constantBoolean}. Closed pure subtrees such as {@code 1 < 2} or {@code mode == "prod"} (where
+   * {@code mode} is an environment constant rewritten to a literal by the Checker) are recognized
+   * as statically true or false, mirroring the fold-aware analysis performed after optimization.
+   */
+  // NullAway: plan-time evaluation executes a closed subtree without a frame (no frame locals).
+  @SuppressWarnings("NullAway")
+  static @Nullable Boolean staticBoolean(ExprNode node, Environment env) {
+    if (node.kind == ExprNode.Kind.CONSTANT && node.value instanceof Boolean value) return value;
+    ExprNode clone = com.oracle.truffle.api.nodes.NodeUtil.cloneNode(node);
+    // Conditions reaching this point were already strict-checked by PolicyCompiler.expression
+    // (mirroring Environment.prepare's pass), so the non-strict re-check below never throws for a
+    // pre-validated clone; it merely resolves qualified names (e.g. environment constants) to
+    // CONSTANT nodes in place. foldable's closure check then determines static availability.
+    new Checker(env, env.variables, false).check(clone, Map.of());
+    var optimizer = new Optimizer(env, "");
+    ExprNode analyzed = optimizer.analyze(clone, 0, 0);
+    // The Checker resolves qualified names to CONSTANT nodes in place, leaving orphaned
+    // SELECT/IDENT children that constantBoolean's free-variable check would misreport. Use
+    // foldable, which relies on analyze's binding-depth tracking (skipping CONSTANT children).
+    if (!foldable(analyzed, 0)) return null;
+    var context = new EvalContext.Scoped(env, Map.of());
+    analyzed.resolveLocals(new ArrayList<>(), null);
+    analyzed.resolveLazyBindings(Map.of());
+    try {
+      Object value = analyzed.execute(null, context);
+      return value instanceof Boolean result ? result : null;
+    } catch (CelException error) {
+      return null;
+    }
+  }
+
   /** Replace annotated subtrees with their prebuilt results; used for uninstrumented targets. */
   static ExprNode rewrite(ExprNode node) {
     if (node.fold != null) return new Folded(node);

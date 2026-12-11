@@ -186,6 +186,8 @@ public final class PolicyCompiler {
                 : ExprNode.constant(true, -1);
         conditions.add(condition);
         boolean unconditional =
+            Boolean.TRUE.equals(Optimizer.staticBoolean(condition, environment));
+        boolean literalUnconditional =
             condition.kind == ExprNode.Kind.CONSTANT && Boolean.TRUE.equals(condition.value);
         if (entry.containsKey("explanation")) {
           ExprNode explanation = expression(entry.get("explanation"), scope);
@@ -207,7 +209,7 @@ public final class PolicyCompiler {
         }
         if (!aggregate && unconditional && complete) {
           exhaustive = true;
-          if (i != entries.size() - 1)
+          if (i != entries.size() - 1 && literalUnconditional)
             throw failure("unreachable choice after an unconditional outcome");
         }
         if (!aggregate && !unconditional && nested && !complete) conditionalAbsence = true;

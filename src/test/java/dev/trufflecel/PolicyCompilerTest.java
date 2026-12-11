@@ -510,6 +510,156 @@ public class PolicyCompilerTest {
   }
 
   @Test
+  public void foldedTrueConditionsFallThroughLikeLiteralTrue() {
+    Environment env = Cel.newBuilder().variable("x", CelType.INT).build();
+    // A nested non-exhaustive subrule under a condition the optimizer folds to true
+    // must fall through to later choices when the subrule yields none(), exactly as
+    // a literal-true condition (or a missing condition key) does.
+    var literal =
+        PolicyCompiler.compile(
+            env,
+            """
+            name: literal
+            rule:
+              match:
+                - condition: 'true'
+                  rule:
+                    match:
+                      - {condition: 'x > 10', output: "'big'"}
+                - {output: "'default'"}
+            """);
+    var foldedComparison =
+        PolicyCompiler.compile(
+            env,
+            """
+            name: folded-comparison
+            rule:
+              match:
+                - condition: '1 < 2'
+                  rule:
+                    match:
+                      - {condition: 'x > 10', output: "'big'"}
+                - {output: "'default'"}
+            """);
+    var foldedSize =
+        PolicyCompiler.compile(
+            env,
+            """
+            name: folded-size
+            rule:
+              match:
+                - condition: 'size([]) == 0'
+                  rule:
+                    match:
+                      - {condition: 'x > 10', output: "'big'"}
+                - {output: "'default'"}
+            """);
+    var foldedArithmetic =
+        PolicyCompiler.compile(
+            env,
+            """
+            name: folded-arithmetic
+            rule:
+              match:
+                - condition: '1 + 1 == 2'
+                  rule:
+                    match:
+                      - {condition: 'x > 10', output: "'big'"}
+                - {output: "'default'"}
+            """);
+    for (var program : List.of(literal, foldedComparison, foldedSize, foldedArithmetic)) {
+      assertEquals("big", program.evaluate(Map.of("x", 11)));
+      assertEquals("default", program.evaluate(Map.of("x", 1)));
+    }
+  }
+
+  @Test
+  public void foldedTrueConditionOverEnvironmentConstantFallsThrough() {
+    Environment env =
+        Cel.newBuilder().variable("x", CelType.INT).constant("repro.Const.VALUE", 1L).build();
+    var program =
+        PolicyCompiler.compile(
+            env,
+            """
+            name: env-constant
+            rule:
+              match:
+                - condition: 'repro.Const.VALUE == 1'
+                  rule:
+                    match:
+                      - {condition: 'x > 10', output: "'big'"}
+                - {output: "'default'"}
+            """);
+    assertEquals("big", program.evaluate(Map.of("x", 11)));
+    assertEquals("default", program.evaluate(Map.of("x", 1)));
+  }
+
+  @Test
+  public void foldedTrueConditionWithExhaustiveOutcomeStillRejectedAsUnreachable() {
+    Environment env = Cel.newBuilder().variable("x", CelType.INT).build();
+    // A folded-true condition with a plain output (always exhaustive) followed by
+    // another choice must be rejected, exactly as a literal-true condition would be.
+    var foldedOutput =
+        assertThrows(
+            CelException.class,
+            () ->
+                PolicyCompiler.compile(
+                    env,
+                    """
+                    name: folded-output
+                    rule:
+                      match:
+                        - {condition: '1 < 2', output: "'always'"}
+                        - {output: "'never'"}
+                    """));
+    assertTrue(Objects.requireNonNull(foldedOutput.getMessage()).contains("unreachable"));
+    // A folded-true condition wrapping a nested exhaustive subrule must also be rejected.
+    var foldedExhaustiveNested =
+        assertThrows(
+            CelException.class,
+            () ->
+                PolicyCompiler.compile(
+                    env,
+                    """
+                    name: folded-exhaustive-nested
+                    rule:
+                      match:
+                        - condition: '1 < 2'
+                          rule:
+                            match:
+                              - {output: "'always'"}
+                        - {output: "'never'"}
+                    """));
+    assertTrue(Objects.requireNonNull(foldedExhaustiveNested.getMessage()).contains("unreachable"));
+  }
+
+  @Test
+  public void conditionalNestedNonExhaustiveSubruleReturnsAbsenceWithoutFallthrough() {
+    Environment env = Cel.newBuilder().variable("x", CelType.INT).build();
+    // A genuinely conditional (non-folded) nested non-exhaustive subrule must still
+    // return absence when the condition matches but the subrule yields none(),
+    // rather than falling through to later choices.
+    var program =
+        PolicyCompiler.compile(
+            env,
+            """
+            name: conditional
+            rule:
+              match:
+                - condition: 'x > 0'
+                  rule:
+                    match:
+                      - {condition: 'x > 10', output: "'big'"}
+                - {output: "'default'"}
+            """);
+    assertEquals("big", program.evaluate(Map.of("x", 11)));
+    // x > 0 is true but the nested subrule yields none() (x is not > 10);
+    // the result is absence, not the fallback, because the choice is conditional.
+    assertEquals(OptionalValue.none(), program.evaluate(Map.of("x", 1)));
+    assertEquals("default", program.evaluate(Map.of("x", 0)));
+  }
+
+  @Test
   public void scopeRecoveryAndTypeConstraintsRejectInvalidPolicies() {
     var env = Cel.newBuilder().variable("x", CelType.INT).build();
     for (String rule :
