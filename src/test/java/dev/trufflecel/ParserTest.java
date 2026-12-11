@@ -155,6 +155,35 @@ public class ParserTest {
   }
 
   @Test
+  public void rawStringBackslashesAreOrdinaryContent() {
+    // A backslash in a raw string is plain content: it neither escapes the closing quote nor
+    // spans a newline, matching the CEL spec ABNF and the cel-go/cel-java reference lexers.
+    // A raw single/double-quoted literal whose content ends in a backslash is valid and the
+    // trailing backslash is the value's final character.
+    assertEquals("\\", Cel.compile("r\"\\\"").evaluate());
+    assertEquals("\\", Cel.compile("r'\\'").evaluate());
+    // A trailing lone quote after the closing delimiter is a syntax error, not extra content.
+    assertThrows(CelException.class, () -> Cel.compile("r\"\\\"\""));
+    assertThrows(CelException.class, () -> Cel.compile("r'\\''"));
+    // A backslash before a real newline must not let a single-quoted raw literal span lines.
+    CelException newline = assertThrows(CelException.class, () -> Cel.compile("r'a\\\nb'"));
+    String newlineMessage = newline.getMessage();
+    assertNotNull(newlineMessage);
+    assertTrue(newlineMessage, newlineMessage.contains("newline in string literal"));
+    // Triple-quoted raw literals terminate at the first delimiter run, so a trailing backslash
+    // preceding the terminator is content.
+    assertEquals("a\\", Cel.compile("r\"\"\"a\\\"\"\"").evaluate());
+    assertEquals("a\\", Cel.compile("r'''a\\'''").evaluate());
+    // Raw bytes literals: a trailing raw backslash is a single 0x5C byte.
+    assertArrayEquals(new byte[] {'\\'}, (byte[]) Cel.compile("br\"\\\"").evaluate());
+    assertArrayEquals(new byte[] {'\\'}, (byte[]) Cel.compile("br'\\'").evaluate());
+    // Sanity controls: ordinary raw content and mid-content backslashes are unaffected.
+    assertEquals("\\n", Cel.compile("r'\\n'").evaluate());
+    assertEquals("\\d+", Cel.compile("r'\\d+'").evaluate());
+    assertEquals("a\\nb", Cel.compile("r'a\\nb'").evaluate());
+  }
+
+  @Test
   public void longUnaryRunsUseParityWithoutConsumingAstDepth() {
     var shallow = Cel.newBuilder().variable("x", CelType.INT).maxDepth(1).maxAstNodes(1).build();
     assertEquals(
