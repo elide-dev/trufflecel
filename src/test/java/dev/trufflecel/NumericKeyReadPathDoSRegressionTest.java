@@ -102,9 +102,10 @@ public class NumericKeyReadPathDoSRegressionTest {
     var result =
         program.evaluateWithDetails(
             Map.of("m", longs, "n", (long) n), EvaluationOptions.newBuilder().build());
-    assertEquals(n, ((List<?>) result.value()).size());
-    assertEquals(0L, ((List<?>) result.value()).get(0));
-    assertEquals((long) (n - 1) * 2, ((List<?>) result.value()).get(n - 1));
+    List<?> list = (List<?>) Objects.requireNonNull(result.value());
+    assertEquals(n, list.size());
+    assertEquals(0L, list.get(0));
+    assertEquals((long) (n - 1) * 2, list.get(n - 1));
   }
 
   /**
@@ -119,11 +120,11 @@ public class NumericKeyReadPathDoSRegressionTest {
     for (int i = 0; i < n; i++) longs.put((long) i, "v" + i);
     var env = Cel.newBuilder().inferVariables(true).build();
     var program = env.compile("dyn(m)[uint(999999999)]");
+    Map<String, Object> args = Map.of("m", longs);
+    var options = EvaluationOptions.newBuilder().build();
     var start = System.currentTimeMillis();
     var ex =
-        assertThrows(
-            CelException.class,
-            () -> program.evaluate(Map.of("m", longs), EvaluationOptions.newBuilder().build()));
+        assertThrows(CelException.class, () -> program.evaluate(args, options));
     var elapsed = System.currentTimeMillis() - start;
     assertEquals(CelException.Code.NO_SUCH_KEY, ex.code());
     assertTrue("Expected sub-10ms missing-key lookup; was " + elapsed + "ms", elapsed < 1_000);
