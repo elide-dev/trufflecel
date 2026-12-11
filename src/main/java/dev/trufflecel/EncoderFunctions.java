@@ -136,7 +136,7 @@ final class EncoderFunctions {
         var list = new ArrayList<Object>();
         while (reader.hasNext()) list.add(read(reader, ctx, depth + 1));
         reader.endArray();
-        yield List.copyOf(list);
+        yield Values.listRange(list);
       }
       default -> {
         reader.beginObject();
@@ -147,7 +147,7 @@ final class EncoderFunctions {
           map.put(key, read(reader, ctx, depth + 1));
         }
         reader.endObject();
-        yield Collections.unmodifiableMap(map);
+        yield Values.ownedMapView(map);
       }
     };
   }
@@ -160,7 +160,7 @@ final class EncoderFunctions {
     if (value instanceof List<?> list) {
       var result = new ArrayList<Object>();
       for (Object item : list) result.add(yamlValue(item, ctx, depth + 1));
-      return List.copyOf(result);
+      return Values.listRange(result);
     }
     if (value instanceof Map<?, ?> map) {
       var result = new LinkedHashMap<Object, Object>();
@@ -172,7 +172,7 @@ final class EncoderFunctions {
         if (result.containsKey(name)) throw Stackless.illegalArgument("duplicate YAML key");
         result.put(name, yamlValue(entry.getValue(), ctx, depth + 1));
       }
-      return Collections.unmodifiableMap(result);
+      return Values.ownedMapView(result);
     }
     throw Stackless.illegalArgument("invalid YAML value");
   }
@@ -198,7 +198,7 @@ final class EncoderFunctions {
     if (type.name().equals("list") && value instanceof List<?> list) {
       var result = new ArrayList<Object>();
       for (Object item : list) result.add(convert(item, Checker.parameter(type, 0), ctx));
-      return List.copyOf(result);
+      return Values.listRange(result);
     }
     if (type.name().equals("map") && value instanceof Map<?, ?> map) {
       var result = new LinkedHashMap<Object, Object>();
@@ -206,7 +206,7 @@ final class EncoderFunctions {
         result.put(
             convert(item.getKey(), Checker.parameter(type, 0), ctx),
             convert(item.getValue(), Checker.parameter(type, 1), ctx));
-      return Collections.unmodifiableMap(result);
+      return Values.ownedMapView(result);
     }
     ObjectType objectType = ctx.environment.objectTypes.get(type.name());
     if (objectType != null && value instanceof Map<?, ?> map) {
