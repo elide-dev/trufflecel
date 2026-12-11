@@ -93,8 +93,8 @@ public record CelType(String name, List<CelType> parameters) {
       for (int i = 0; i < n; i++)
         args.add(
             join(
-                i < a.parameters.size() ? a.parameters.get(i) : UNBOUND,
-                i < b.parameters.size() ? b.parameters.get(i) : UNBOUND));
+                i < a.parameters.size() ? a.parameters.get(i) : DYN,
+                i < b.parameters.size() ? b.parameters.get(i) : DYN));
       return new CelType(a.name, args);
     }
     return DYN;
