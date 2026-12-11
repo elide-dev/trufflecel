@@ -364,7 +364,56 @@ public final class AstMacroTest {
         // expected
       }
 
-    // Collision with the standard has macro (global style).
+    // Collisions with comprehension standard macros: the namespace-qualified global form
+    // "<prefix>.<name>" that Parser.customMacro matches against receiver-style call sites for
+    // any prefix (e.g. cel.map(x, e), foo.map(x, e)), mirroring the dual-form check already done
+    // for cel.bind / proto.getExt. This is the form the receiver-only check above missed.
+    for (Macro conflicting :
+        List.of(
+            Macro.global("cel.map", 2, noop),
+            Macro.global("cel.map", 3, noop),
+            Macro.global("foo.map", 2, noop),
+            Macro.global("mylib.map", 3, noop),
+            Macro.global("cel.filter", 2, noop),
+            Macro.global("foo.filter", 2, noop),
+            Macro.global("cel.all", 2, noop),
+            Macro.global("foo.all", 3, noop),
+            Macro.global("cel.exists", 2, noop),
+            Macro.global("foo.exists", 3, noop),
+            Macro.global("cel.existsOne", 2, noop),
+            Macro.global("ns.existsOne", 3, noop),
+            Macro.global("cel.exists_one", 2, noop),
+            Macro.global("foo.optMap", 2, noop),
+            Macro.global("cel.optFlatMap", 2, noop),
+            Macro.global("foo.sortBy", 2, noop),
+            Macro.global("cel.transformList", 3, noop),
+            Macro.global("foo.transformList", 4, noop),
+            Macro.global("cel.transformMap", 3, noop),
+            Macro.global("foo.transformMap", 4, noop),
+            Macro.global("cel.transformMapEntry", 3, noop),
+            Macro.global("foo.transformMapEntry", 4, noop)))
+      try {
+        Cel.newBuilder().macro(conflicting).build();
+        fail("expected IllegalArgumentException for qualified global: " + conflicting.name());
+      } catch (IllegalArgumentException expected) {
+        // expected
+      }
+
+    // A multi-segment prefix "a.b.map" is matched too: Parser.customMacro builds
+    // prefix + "." + name from the receiver's qualifiedName (e.g. a.b.map(x, e)).
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> Cel.newBuilder().macro(Macro.global("a.b.map", 2, noop)).build());
+
+    // Variadic qualified-global macros that overlap standard comprehension arities collide.
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> Cel.newBuilder().macro(Macro.globalVarargs("foo.map", 2, noop)).build());
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> Cel.newBuilder().macro(Macro.globalVarargs("foo.map", 3, noop)).build());
+
+    // Collisions with the standard has macro (global style).
     Environment.Builder hasBuilder = Cel.newBuilder();
     Macro globalHas = Macro.global("has", 1, noop);
     assertThrows(IllegalArgumentException.class, () -> hasBuilder.macro(globalHas));
@@ -435,11 +484,32 @@ public final class AstMacroTest {
     // exists_one with arity 3 does not collide: standard exists_one only accepts arity 2.
     Cel.newBuilder().macro(Macro.receiver("exists_one", 3, noop)).build();
 
+    // A qualified-global comprehension macro with a non-overlapping arity does not collide:
+    // map/filter only expand receiver sites whose trailing-arg count is 2 (or 3 for map), so a
+    // higher arity never matches the same call site as the built-in expansion.
+    Cel.newBuilder().macro(Macro.global("cel.map", 4, noop)).build();
+    Cel.newBuilder().macro(Macro.global("foo.filter", 3, noop)).build();
+    // A variadic qualified-global whose minimum exceeds every standard arity does not collide.
+    Cel.newBuilder().macro(Macro.globalVarargs("foo.map", 4, noop)).build();
+    // A qualified-global that only shares a trailing segment with the global-only "has" macro
+    // does not collide: standard has never expands a receiver-style foo.has(...) call site.
+    Cel.newBuilder().macro(Macro.global("foo.has", 1, noop)).build();
+    // A leading-dot name does not collide: the parser never matches ".map" at a receiver site.
+    Cel.newBuilder().macro(Macro.global(".map", 2, noop)).build();
+
     // Disabling the conflicting standard macro allows the custom registration.
     Cel.newBuilder().standardMacros(Set.of("has")).macro(Macro.receiver("map", 2, noop)).build();
     Cel.newBuilder().standardMacros(Set.of()).macro(Macro.global("has", 1, noop)).build();
     Cel.newBuilder().standardMacros(Set.of("has")).macro(Macro.global("cel.bind", 3, noop)).build();
     Cel.newBuilder().standardMacros(Set.of("has")).macro(Macro.receiver("bind", 3, noop)).build();
+    // Disabling the conflicting comprehension macro allows the qualified-global registration
+    // for any prefix, so the guard is only as strict as the enabled standard set.
+    Cel.newBuilder().standardMacros(Set.of("has")).macro(Macro.global("cel.map", 2, noop)).build();
+    Cel.newBuilder().standardMacros(Set.of("has")).macro(Macro.global("foo.map", 2, noop)).build();
+    Cel.newBuilder()
+        .standardMacros(Set.of("map"))
+        .macro(Macro.global("foo.filter", 2, noop))
+        .build();
 
     // The error message identifies the conflicting macro.
     Environment.Builder mapBuilder = Cel.newBuilder();
@@ -449,6 +519,14 @@ public final class AstMacroTest {
             .getMessage();
     assertTrue(message.contains("map"));
     assertTrue(message.contains("standard"));
+    // The qualified-global form reports the full custom macro name (e.g. "cel.map").
+    String qualifiedMessage =
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Cel.newBuilder().macro(Macro.global("cel.map", 2, noop)))
+            .getMessage();
+    assertTrue(qualifiedMessage.contains("cel.map"));
+    assertTrue(qualifiedMessage.contains("standard"));
 
     // Custom macros that do not collide still expand correctly.
     Environment env =
@@ -479,6 +557,10 @@ public final class AstMacroTest {
     assertThrows(IllegalArgumentException.class, AstMacroTest::reEnableMapAfterDisabledStandard);
     assertThrows(IllegalArgumentException.class, AstMacroTest::reEnableCelBindAfterHas);
     assertThrows(IllegalArgumentException.class, AstMacroTest::reEnableHasAfterMap);
+    // Order-independence for the qualified-global comprehension form: re-enabling the
+    // standard macro after a "cel.map"/"foo.map" registration is rejected at build time.
+    assertThrows(IllegalArgumentException.class, AstMacroTest::reEnableCelMapAfterHas);
+    assertThrows(IllegalArgumentException.class, AstMacroTest::reEnableFooMapAfterHas);
 
     // Re-enabling a non-conflicting standard macro after a custom registration
     // succeeds: the guard is order-independent, not order-hostile.
@@ -508,6 +590,60 @@ public final class AstMacroTest {
     nonConflicting.toBuilder().standardMacros(Macro.STANDARD).build();
   }
 
+  @Test
+  public void qualifiedGlobalComprehensionMacrosCannotShadowBuiltInExpansion() {
+    // The built-in comprehension expansion at an arbitrary-prefix receiver site is unchanged
+    // when no custom macro is registered (no regression). A list-literal receiver yields a null
+    // prefix, so no namespace-qualified custom macro can ever match this call site.
+    Environment baseline = Cel.newBuilder().build();
+    assertEquals(List.of(2L, 3L), baseline.compile("[1, 2].map(x, x + 1)").evaluate());
+
+    // While the standard comprehension macro is disabled, a qualified-global macro named
+    // "<prefix>.map" genuinely matches the receiver-style call site "<prefix>.map(var, expr)"
+    // via Parser.customMacro's namespace branch (returning target=null), proving this registration
+    // would silently hijack the built-in expansion were the guard not now rejecting it.
+    Macro.Expander returns999 = (ctx, target, args) -> Ast.Node.literal(999L);
+    Environment fooNamespaced =
+        Cel.newBuilder()
+            .standardMacros(Set.of("has"))
+            .macro(Macro.global("foo.map", 2, returns999))
+            .build();
+    assertEquals(999L, fooNamespaced.compile("foo.map(x, x + 1)").evaluate());
+    Environment celNamespaced =
+        Cel.newBuilder()
+            .standardMacros(Set.of("has"))
+            .macro(Macro.global("cel.map", 2, returns999))
+            .build();
+    assertEquals(999L, celNamespaced.compile("cel.map(x, x + 1)").evaluate());
+    // A multi-segment prefix is matched the same way.
+    Environment multiNamespaced =
+        Cel.newBuilder()
+            .standardMacros(Set.of("has"))
+            .macro(Macro.global("a.b.map", 2, returns999))
+            .build();
+    assertEquals(999L, multiNamespaced.compile("a.b.map(x, x + 1)").evaluate());
+
+    // With the standard map macro enabled (the default), the same registrations are now
+    // rejected at build time, so the namespace call sites can no longer be silently hijacked and
+    // the built-in expansion is preserved.
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> Cel.newBuilder().macro(Macro.global("foo.map", 2, returns999)).build());
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> Cel.newBuilder().macro(Macro.global("cel.map", 2, returns999)).build());
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> Cel.newBuilder().macro(Macro.global("a.b.map", 2, returns999)).build());
+
+    // A non-overlapping qualified-global arity (map expands only count 2/3; arity 4 never matches
+    // a call site the built-in macro expands) is still accepted and leaves the built-in
+    // comprehension expansion intact for the overlapping arities.
+    Environment nonOverlapping =
+        Cel.newBuilder().macro(Macro.global("foo.map", 4, returns999)).build();
+    assertEquals(List.of(2L, 3L), nonOverlapping.compile("[1, 2].map(x, x + 1)").evaluate());
+  }
+
   private static void reEnableStandardAfterCustom(Set<String> initiallyEnabled, Macro custom) {
     Cel.newBuilder()
         .standardMacros(initiallyEnabled)
@@ -524,6 +660,16 @@ public final class AstMacroTest {
   private static void reEnableCelBindAfterHas() {
     reEnableStandardAfterCustom(
         Set.of("has"), Macro.global("cel.bind", 3, (ctx, target, args) -> Ast.Node.literal(0)));
+  }
+
+  private static void reEnableCelMapAfterHas() {
+    reEnableStandardAfterCustom(
+        Set.of("has"), Macro.global("cel.map", 2, (ctx, target, args) -> Ast.Node.literal(0)));
+  }
+
+  private static void reEnableFooMapAfterHas() {
+    reEnableStandardAfterCustom(
+        Set.of("has"), Macro.global("foo.map", 2, (ctx, target, args) -> Ast.Node.literal(0)));
   }
 
   private static void reEnableHasAfterMap() {
