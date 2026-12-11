@@ -865,3 +865,14 @@ java_test(
         "@maven//:junit_junit",
     ],
 )
+
+java_test(
+    name = "editorIdUniqueness",
+    srcs = ["EditorIdUniquenessTest.java"],
+    test_class = "dev.trufflecel.EditorIdUniquenessTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
