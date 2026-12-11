@@ -227,8 +227,9 @@ public final class PojoProcessor extends AbstractProcessor {
    * declared on the component header with those on its accessor method. JLS propagation goes only
    * header-to-members, so an annotation placed directly on an accessor body is invisible on the
    * component element; merging both keeps header placement working while honoring accessor-targeted
-   * {@code @CelField}. When both declare an annotation with differing values, the accessor
-   * declaration takes precedence as the more explicit placement.
+   * {@code @CelField}. When both declare an annotation, only attributes the accessor explicitly
+   * declares in source take precedence over the header; a bare accessor {@code @CelField} declares
+   * no attributes and so must never reset a header {@code ignore = true} or a header rename.
    */
   private Map<String, Object> fieldAnnotation(Element component, ExecutableElement accessor) {
     var componentAnnotation = annotation(component, FIELD);
@@ -236,7 +237,11 @@ public final class PojoProcessor extends AbstractProcessor {
     if (accessorAnnotation.isEmpty()) return componentAnnotation;
     if (componentAnnotation.isEmpty()) return accessorAnnotation;
     var merged = new HashMap<>(componentAnnotation);
-    merged.putAll(accessorAnnotation);
+    // Overlay only attributes the accessor annotation explicitly declares in source. The accessor
+    // map above is defaults-filled, so putAll would let a bare @CelField reset header attributes
+    // (e.g. overwrite ignore=true or a rename with their defaults). Source-declared values carry no
+    // defaults, so omitted accessor attributes leave the header declaration intact.
+    annotation(accessor, FIELD, false).forEach(merged::put);
     return merged;
   }
 
@@ -329,13 +334,23 @@ public final class PojoProcessor extends AbstractProcessor {
    * absent. Both processed annotations declare {@code value}, so a present one is never empty.
    */
   private Map<String, Object> annotation(Element element, String name) {
+    return annotation(element, name, true);
+  }
+
+  /**
+   * As {@link #annotation(Element, String)}, but lets the caller skip defaults to overlay only
+   * source-declared attributes (a bare {@code @CelField} then contributes nothing and cannot
+   * clobber another placement).
+   */
+  private Map<String, Object> annotation(Element element, String name, boolean includeDefaults) {
     for (AnnotationMirror annotation : element.getAnnotationMirrors()) {
       if (!annotation.getAnnotationType().toString().equals(name)) continue;
+      var values =
+          includeDefaults
+              ? processingEnv.getElementUtils().getElementValuesWithDefaults(annotation)
+              : annotation.getElementValues();
       var result = new HashMap<String, Object>();
-      processingEnv
-          .getElementUtils()
-          .getElementValuesWithDefaults(annotation)
-          .forEach((key, value) -> result.put(key.getSimpleName().toString(), value.getValue()));
+      values.forEach((key, value) -> result.put(key.getSimpleName().toString(), value.getValue()));
       return result;
     }
     return Map.of();
