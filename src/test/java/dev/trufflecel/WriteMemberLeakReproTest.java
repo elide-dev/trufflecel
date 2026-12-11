@@ -91,11 +91,8 @@ public class WriteMemberLeakReproTest {
     for (boolean allAccess : List.of(true, false)) {
       try (Context context = builder(allAccess).build()) {
         var bindings = context.getBindings("cel");
-        assertThrows(
-            IllegalArgumentException.class,
-            () ->
-                bindings.putMember(
-                    "x", mapWithThrowingIteration(new IllegalStateException("boom entrySet"))));
+        var badMap = mapWithThrowingIteration(new IllegalStateException("boom entrySet"));
+        assertThrows(IllegalArgumentException.class, () -> bindings.putMember("x", badMap));
         assertFalse(bindings.hasMember("x"));
         // The context remains usable after a rejected binding.
         bindings.putMember("ok", 1);
@@ -114,11 +111,8 @@ public class WriteMemberLeakReproTest {
     for (boolean allAccess : List.of(true, false)) {
       try (Context context = builder(allAccess).build()) {
         var bindings = context.getBindings("cel");
-        assertThrows(
-            IllegalArgumentException.class,
-            () ->
-                bindings.putMember(
-                    "x", iterableWithThrowingIterator(new IllegalStateException("boom iterable"))));
+        var badIterable = iterableWithThrowingIterator(new IllegalStateException("boom iterable"));
+        assertThrows(IllegalArgumentException.class, () -> bindings.putMember("x", badIterable));
         assertFalse(bindings.hasMember("x"));
         bindings.putMember("ok", new ArrayList<>(List.of("a", "b")));
         assertEquals(2, context.eval("cel", "size(ok)").asInt());
@@ -135,13 +129,9 @@ public class WriteMemberLeakReproTest {
   public void concurrentModificationDuringMapSnapshotIsRejected() {
     try (Context context = builder(false).build()) {
       var bindings = context.getBindings("cel");
-      assertThrows(
-          IllegalArgumentException.class,
-          () ->
-              bindings.putMember(
-                  "x",
-                  mapWithThrowingIteration(
-                      new java.util.ConcurrentModificationException("cme entrySet"))));
+      var cmeMap =
+          mapWithThrowingIteration(new java.util.ConcurrentModificationException("cme entrySet"));
+      assertThrows(IllegalArgumentException.class, () -> bindings.putMember("x", cmeMap));
       assertFalse(bindings.hasMember("x"));
       bindings.putMember("ok", 5);
       assertEquals(6, context.eval("cel", "ok+1").asInt());
@@ -192,9 +182,8 @@ public class WriteMemberLeakReproTest {
   public void unsupportedTypeControlStillRejected() {
     try (Context context = builder(false).build()) {
       var bindings = context.getBindings("cel");
-      assertThrows(
-          IllegalArgumentException.class,
-          () -> bindings.putMember("x", new java.math.BigDecimal("1.5")));
+      var unsupported = new java.math.BigDecimal("1.5");
+      assertThrows(IllegalArgumentException.class, () -> bindings.putMember("x", unsupported));
       assertFalse(bindings.hasMember("x"));
     }
   }
@@ -210,11 +199,8 @@ public class WriteMemberLeakReproTest {
   public void bindingRejectionIsNotAGuestInternalError() {
     try (Context context = builder(false).build()) {
       var bindings = context.getBindings("cel");
-      assertThrows(
-          IllegalArgumentException.class,
-          () ->
-              bindings.putMember(
-                  "x", mapWithThrowingIteration(new IllegalStateException("boom entrySet"))));
+      var badMap = mapWithThrowingIteration(new IllegalStateException("boom entrySet"));
+      assertThrows(IllegalArgumentException.class, () -> bindings.putMember("x", badMap));
       assertFalse(bindings.hasMember("x"));
       var divideByZero = assertThrows(PolyglotException.class, () -> context.eval("cel", "1/0"));
       assertTrue(divideByZero.isGuestException());
