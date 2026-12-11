@@ -92,8 +92,7 @@ public final class EditorIdUniquenessTest {
     Ast.Node b = new Ast.Node(9, Ast.Kind.IDENT, "b", null, List.of(), false, -1);
     Ast.Node replacement = Ast.Node.list(a, b);
     Ast.Editor editor = eq("x").editor();
-    var thrown =
-        assertThrows(IllegalArgumentException.class, () -> editor.replace(2, replacement));
+    var thrown = assertThrows(IllegalArgumentException.class, () -> editor.replace(2, replacement));
     String message = thrown.getMessage();
     assertNotNull(message);
     assertTrue(message.contains("duplicate expression id"));
