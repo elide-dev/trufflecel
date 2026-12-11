@@ -264,31 +264,6 @@ final class Functions {
     throw Values.overload(name);
   }
 
-  // Adapter-corrected equality shared by ==, !=, list `in` membership and `distinct`. A
-  // registered ObjectType may override host equality (e.g. protobuf-java treats NaN == NaN
-  // inside messages, but CEL preserves IEEE NaN != NaN). List and map operands recurse
-  // element-wise through this method so the adapter override also applies to messages nested
-  // inside collections, where Values.equal has no type-specific branch and would fall through
-  // to the host Object.equals (NaN-permissive for protobuf Values).
-  static boolean celEqual(Object a, Object b, Environment env) {
-    for (ObjectType type : env.runtimeObjectTypes)
-      if (type.accepts(a) && type.accepts(b)) return type.equal(a, b);
-    if (a instanceof List<?> x && b instanceof List<?> y) {
-      if (x.size() != y.size()) return false;
-      for (int i = 0; i < x.size(); i++) if (!celEqual(x.get(i), y.get(i), env)) return false;
-      return true;
-    }
-    if (a instanceof Map<?, ?> x && b instanceof Map<?, ?> y) {
-      if (x.size() != y.size()) return false;
-      for (var entry : x.entrySet()) {
-        Object key = Values.key(y, entry.getKey());
-        if (key == null || !celEqual(entry.getValue(), Values.present(y, key), env)) return false;
-      }
-      return true;
-    }
-    return Values.equal(a, b);
-  }
-
   private static Object binary(String name, Object a, Object b, Environment env) {
     switch (name) {
       case "==", "!=":
