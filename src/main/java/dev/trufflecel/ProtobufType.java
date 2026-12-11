@@ -522,9 +522,28 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     public boolean equal(Object a, Object b) {
       if (!accepts(a) || !accepts(b)) return false;
       for (String field : fields.keySet())
-        if (has(a, field) != has(b, field) || !Values.equal(get(a, field), get(b, field)))
+        if (has(a, field) != has(b, field) || !maskedEqual(get(a, field), get(b, field)))
           return false;
       return true;
+    }
+
+    @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
+    private boolean maskedEqual(Object x, Object y) {
+      if (x instanceof List<?> xs && y instanceof List<?> ys) {
+        if (xs.size() != ys.size()) return false;
+        for (int i = 0; i < xs.size(); i++) if (!maskedEqual(xs.get(i), ys.get(i))) return false;
+        return true;
+      }
+      if (x instanceof Map<?, ?> xm && y instanceof Map<?, ?> ym) {
+        if (xm.size() != ym.size()) return false;
+        for (var entry : xm.entrySet()) {
+          Object key = Values.key(ym, entry.getKey());
+          if (key == null || !maskedEqual(entry.getValue(), Values.present(ym, key))) return false;
+        }
+        return true;
+      }
+      if (x instanceof Value xv && y instanceof Value yv) return source.equal(xv, yv);
+      return Values.equal(x, y);
     }
   }
 
