@@ -6,7 +6,9 @@ import java.time.Instant;
 /** A CEL optional, distinct from null and unknown. */
 public record OptionalValue(boolean present, Object value) {
   public OptionalValue {
-    if (!present) {
+    if (value instanceof Values.Surface surface) {
+      value = surface.payload();
+    } else if (!present) {
       value = CelNull.INSTANCE;
     } else if (!(value instanceof Long
         || value instanceof Boolean
