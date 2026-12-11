@@ -403,7 +403,7 @@ public final class AstMacroTest {
     // prefix + "." + name from the receiver's qualifiedName (e.g. a.b.map(x, e)).
     Macro aBMap = Macro.global("a.b.map", 2, noop);
     Environment.Builder aBMapBuilder = Cel.newBuilder();
-    assertThrows(IllegalArgumentException.class, () -> aBMapBuilder.macro(aBMap).build());
+    assertThrows(IllegalArgumentException.class, () -> aBMapBuilder.macro(aBMap));
 
     // Variadic qualified-global macros that overlap standard comprehension arities collide.
     assertThrows(
@@ -629,7 +629,7 @@ public final class AstMacroTest {
     // the built-in expansion is preserved.
     Macro fooMap999 = Macro.global("foo.map", 2, returns999);
     Environment.Builder fooMap999Builder = Cel.newBuilder();
-    assertThrows(IllegalArgumentException.class, () -> fooMap999Builder.macro(fooMap999).build());
+    assertThrows(IllegalArgumentException.class, () -> fooMap999Builder.macro(fooMap999));
     assertThrows(
         IllegalArgumentException.class,
         () -> Cel.newBuilder().macro(Macro.global("cel.map", 2, returns999)).build());
