@@ -183,7 +183,7 @@ Supported library versions: `math`, `lists`, `optional` 0–2; `strings` 0–3; 
 `encoders`, `json`, `yaml`, `net`, `bindings`, `protos`, `comprehensions` 0. Unknown libraries
 and versions fail at registration. Math 0 exposes extrema, 1 adds the other numeric and
 bit functions, and 2 adds sqrt. Lists 0 exposes slice, 1 adds flatten, and 2 adds the
-remaining list helpers. Optional 1 adds optFlatMap and 2 adds first/last. String versions
+remaining list helpers. Optional 1 adds optFlatMap and 2 adds first/last/unwrap. String versions
 follow the [CEL extension function introduction versions](https://github.com/cel-expr/cel-go/blob/master/ext/strings.go):
 0 exposes the original character/search/case/replace/split/substring/trim helpers and join,
 1 adds format and strings.quote, and 3 adds string reverse. These versions
