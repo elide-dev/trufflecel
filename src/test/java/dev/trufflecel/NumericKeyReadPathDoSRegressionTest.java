@@ -123,8 +123,7 @@ public class NumericKeyReadPathDoSRegressionTest {
     Map<String, Object> args = Map.of("m", longs);
     var options = EvaluationOptions.newBuilder().build();
     var start = System.currentTimeMillis();
-    var ex =
-        assertThrows(CelException.class, () -> program.evaluate(args, options));
+    var ex = assertThrows(CelException.class, () -> program.evaluate(args, options));
     var elapsed = System.currentTimeMillis() - start;
     assertEquals(CelException.Code.NO_SUCH_KEY, ex.code());
     assertTrue("Expected sub-10ms missing-key lookup; was " + elapsed + "ms", elapsed < 1_000);
