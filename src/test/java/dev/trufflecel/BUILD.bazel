@@ -603,6 +603,17 @@ java_test(
 )
 
 java_test(
+    name = "conditionalStepUnknownRepro",
+    srcs = ["ConditionalStepUnknownReproTest.java"],
+    test_class = "dev.trufflecel.ConditionalStepUnknownReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "pojoProcessor",
     srcs = ["PojoProcessorTest.java"],
     test_class = "dev.trufflecel.PojoProcessorTest",
