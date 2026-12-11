@@ -30,10 +30,13 @@ public final class EditorIdUniquenessTest {
   public void replaceRejectsDuplicateIdAtEditTime() {
     Ast tree = eq("x");
     Ast.Node capturedIdent = ident(tree, 1);
+    Ast.Editor editor = tree.editor();
     var thrown =
-        assertThrows(IllegalArgumentException.class, () -> tree.editor().replace(2, capturedIdent));
-    assertTrue(thrown.getMessage().contains("duplicate expression id"));
-    assertTrue(thrown.getMessage().contains("1"));
+        assertThrows(IllegalArgumentException.class, () -> editor.replace(2, capturedIdent));
+    String message = thrown.getMessage();
+    assertNotNull(message);
+    assertTrue(message.contains("duplicate expression id"));
+    assertTrue(message.contains("1"));
   }
 
   @Test
@@ -58,7 +61,9 @@ public final class EditorIdUniquenessTest {
         assertThrows(
             IllegalArgumentException.class,
             () -> editor.transform(n -> n.id() == 2 ? capturedIdent : n));
-    assertTrue(thrown.getMessage().contains("duplicate expression id"));
+    String message = thrown.getMessage();
+    assertNotNull(message);
+    assertTrue(message.contains("duplicate expression id"));
     assertEquals("eq(x, 1)", editor.freeze().unparse());
   }
 
@@ -85,10 +90,13 @@ public final class EditorIdUniquenessTest {
   public void replaceRejectsDuplicateIdDeepInReplacementSubtree() {
     Ast.Node a = new Ast.Node(9, Ast.Kind.IDENT, "a", null, List.of(), false, -1);
     Ast.Node b = new Ast.Node(9, Ast.Kind.IDENT, "b", null, List.of(), false, -1);
+    Ast.Node replacement = Ast.Node.list(a, b);
+    Ast.Editor editor = eq("x").editor();
     var thrown =
-        assertThrows(
-            IllegalArgumentException.class, () -> eq("x").editor().replace(2, Ast.Node.list(a, b)));
-    assertTrue(thrown.getMessage().contains("duplicate expression id"));
-    assertTrue(thrown.getMessage().contains("9"));
+        assertThrows(IllegalArgumentException.class, () -> editor.replace(2, replacement));
+    String message = thrown.getMessage();
+    assertNotNull(message);
+    assertTrue(message.contains("duplicate expression id"));
+    assertTrue(message.contains("9"));
   }
 }
