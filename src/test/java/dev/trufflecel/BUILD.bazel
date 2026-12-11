@@ -704,6 +704,17 @@ java_test(
 )
 
 java_test(
+    name = "timestampRfc3339",
+    srcs = ["TimestampRfc3339Test.java"],
+    test_class = "dev.trufflecel.TimestampRfc3339Test",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "re2NestedPatternRepro",
     srcs = ["Re2NestedPatternReproTest.java"],
     test_class = "dev.trufflecel.Re2NestedPatternReproTest",

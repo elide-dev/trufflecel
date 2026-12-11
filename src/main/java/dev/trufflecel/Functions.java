@@ -5,12 +5,35 @@ import java.math.*;
 import java.nio.ByteBuffer;
 import java.nio.charset.*;
 import java.time.*;
+import java.time.chrono.IsoChronology;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.format.ResolverStyle;
+import java.time.temporal.ChronoField;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
 
 final class Functions {
   private Functions() {}
+
+  private static final DateTimeFormatter RFC3339 =
+      new DateTimeFormatterBuilder()
+          .parseCaseInsensitive()
+          .parseStrict()
+          .append(DateTimeFormatter.ISO_LOCAL_DATE)
+          .appendLiteral('T')
+          .appendValue(ChronoField.HOUR_OF_DAY, 2)
+          .appendLiteral(':')
+          .appendValue(ChronoField.MINUTE_OF_HOUR, 2)
+          .appendLiteral(':')
+          .appendValue(ChronoField.SECOND_OF_MINUTE, 2)
+          .optionalStart()
+          .appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true)
+          .optionalEnd()
+          .appendOffset("+HH:MM", "Z")
+          .toFormatter(Locale.ROOT)
+          .withResolverStyle(ResolverStyle.STRICT)
+          .withChronology(IsoChronology.INSTANCE);
 
   @TruffleBoundary
   static boolean stringPredicate(String name, @Nullable Object left, @Nullable Object right) {
@@ -250,7 +273,8 @@ final class Functions {
       case "timestamp":
         if (v instanceof Instant) return v;
         if (v instanceof Long l) return checkedTimestamp(Instant.ofEpochSecond(l));
-        if (v instanceof String s) return checkedTimestamp(OffsetDateTime.parse(s).toInstant());
+        if (v instanceof String s)
+          return checkedTimestamp(RFC3339.parse(s, OffsetDateTime::from).toInstant());
         break;
       case "duration":
         if (v instanceof Duration) return v;
