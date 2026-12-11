@@ -167,7 +167,9 @@ public class ParserTest {
     assertThrows(CelException.class, () -> Cel.compile("r'\\''"));
     // A backslash before a real newline must not let a single-quoted raw literal span lines.
     CelException newline = assertThrows(CelException.class, () -> Cel.compile("r'a\\\nb'"));
-    assertTrue(newline.getMessage(), newline.getMessage().contains("newline in string literal"));
+    String newlineMessage = newline.getMessage();
+    assertNotNull(newlineMessage);
+    assertTrue(newlineMessage, newlineMessage.contains("newline in string literal"));
     // Triple-quoted raw literals terminate at the first delimiter run, so a trailing backslash
     // preceding the terminator is content.
     assertEquals("a\\", Cel.compile("r\"\"\"a\\\"\"\"").evaluate());
