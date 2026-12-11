@@ -84,13 +84,24 @@ public record Macro(
   static boolean shadows(String standardMacro, Macro custom) {
     return switch (standardMacro) {
       case "has" -> conflicts(custom, "has", false, Set.of(1));
-      case "all", "exists", "existsOne" -> conflicts(custom, standardMacro, true, Set.of(2, 3));
-      case "exists_one" -> conflicts(custom, "exists_one", true, Set.of(2));
-      case "map" -> conflicts(custom, "map", true, Set.of(2, 3));
-      case "filter" -> conflicts(custom, "filter", true, Set.of(2));
+      case "all", "exists", "existsOne" ->
+          conflicts(custom, standardMacro, true, Set.of(2, 3))
+              || conflictsQualified(custom, standardMacro, Set.of(2, 3));
+      case "exists_one" ->
+          conflicts(custom, "exists_one", true, Set.of(2))
+              || conflictsQualified(custom, "exists_one", Set.of(2));
+      case "map" ->
+          conflicts(custom, "map", true, Set.of(2, 3))
+              || conflictsQualified(custom, "map", Set.of(2, 3));
+      case "filter" ->
+          conflicts(custom, "filter", true, Set.of(2))
+              || conflictsQualified(custom, "filter", Set.of(2));
       case "transformList", "transformMap", "transformMapEntry" ->
-          conflicts(custom, standardMacro, true, Set.of(3, 4));
-      case "optMap", "optFlatMap", "sortBy" -> conflicts(custom, standardMacro, true, Set.of(2));
+          conflicts(custom, standardMacro, true, Set.of(3, 4))
+              || conflictsQualified(custom, standardMacro, Set.of(3, 4));
+      case "optMap", "optFlatMap", "sortBy" ->
+          conflicts(custom, standardMacro, true, Set.of(2))
+              || conflictsQualified(custom, standardMacro, Set.of(2));
       case "cel.bind" ->
           conflicts(custom, "bind", true, Set.of(3))
               || conflicts(custom, "cel.bind", false, Set.of(3));
@@ -118,6 +129,22 @@ public record Macro(
     return custom.receiver() == receiver
         && custom.name().equals(name)
         && arityOverlaps(custom, arities);
+  }
+
+  /**
+   * Matches the namespace-qualified global form that {@code Parser.customMacro} applies to
+   * receiver-style call sites for any prefix: a non-receiver (global) custom macro whose name's
+   * last dot-segment equals {@code name} with a non-empty prefix (e.g. {@code "cel.map"}, {@code
+   * "foo.map"}), so a call {@code <prefix>.map(...)} expands the custom macro instead of the
+   * built-in comprehension. A bare {@code name} (no dot, e.g. {@code "map"}) or a leading-dot name
+   * (e.g. {@code ".map"}, which the parser never matches at a receiver site) does not qualify.
+   */
+  private static boolean conflictsQualified(Macro custom, String name, Set<Integer> arities) {
+    if (custom.receiver()) return false;
+    String macroName = custom.name();
+    if (!macroName.endsWith("." + name)) return false;
+    int dot = macroName.length() - name.length() - 1;
+    return dot > 0 && arityOverlaps(custom, arities);
   }
 
   private static boolean arityOverlaps(Macro custom, Set<Integer> arities) {
