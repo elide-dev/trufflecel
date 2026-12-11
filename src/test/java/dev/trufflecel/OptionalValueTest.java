@@ -57,6 +57,12 @@ public class OptionalValueTest {
     assertEquals(true, Cel.compile("o == optional.of(1)").evaluate(Map.of("o", raw)));
     assertEquals(
         true, Cel.compile("o == optional.of(1)").test(Activation.snapshot(Map.of("o", raw))));
+    // Values.equal's boolean OptionalValue branch: present/absent and value-wise recursion.
+    assertTrue(Values.equal(OptionalValue.of(1L), OptionalValue.of(1L)));
+    assertFalse(Values.equal(OptionalValue.of(1L), OptionalValue.of(2L)));
+    assertFalse(Values.equal(OptionalValue.of(1L), OptionalValue.none()));
+    assertFalse(Values.equal(OptionalValue.none(), OptionalValue.of(1L)));
+    assertTrue(Values.equal(OptionalValue.none(), OptionalValue.none()));
   }
 
   @Test

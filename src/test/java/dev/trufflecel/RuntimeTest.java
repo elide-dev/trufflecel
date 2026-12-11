@@ -1140,6 +1140,60 @@ public class RuntimeTest {
   }
 
   @Test
+  public void distinctPropagatesNestedUnknowns() {
+    var a = Unknown.of("a");
+    var b = Unknown.of("b");
+    var both = new Unknown(Set.of("a", "b"));
+    // Identical Unknown sentinels must not collapse via record equals: the pairwise comparison
+    // is indeterminate, so distinct() surfaces a merged Unknown instead of a definite list.
+    assertEquals(a, Cel.compile("myList.distinct()").evaluate(Map.of("myList", List.of(a, a, 1L))));
+    // Distinct sentinels merge across the pairwise comparisons that touched each.
+    assertEquals(
+        both, Cel.compile("myList.distinct()").evaluate(Map.of("myList", List.of(a, b, 1L))));
+    // The sentinel may nest inside a host-supplied list element (arbitrary depth).
+    assertEquals(
+        a,
+        Cel.compile("myList.distinct()")
+            .evaluate(Map.of("myList", List.of(List.of(a), List.of(a), 1L))));
+    // Consistent with == / in / sets.*: a list compared against its own distinct() is
+    // indeterminate, not a definite false from a size mismatch (the original bug).
+    assertEquals(a, Cel.compile("myList == myList").evaluate(Map.of("myList", List.of(a, a, 1L))));
+    assertEquals(
+        a,
+        Cel.compile("myList.distinct() == myList").evaluate(Map.of("myList", List.of(a, a, 1L))));
+    // A definite duplicate alongside an unknown still propagates the sentinel.
+    assertEquals(
+        a, Cel.compile("myList.distinct()").evaluate(Map.of("myList", List.of(1L, a, 1L))));
+    // distinct() agrees with sets.equivalent over the same nested-unknown list.
+    assertEquals(
+        a,
+        Cel.compile("sets.equivalent(myList.distinct(), myList)")
+            .evaluate(Map.of("myList", List.of(a, a, 1L))));
+    // Definite deduplication is unaffected when no sentinel is present.
+    assertEquals(
+        List.of(1L, 2L),
+        Cel.compile("myList.distinct()").evaluate(Map.of("myList", List.of(1L, 1L, 2L))));
+    assertTrue(
+        Cel.compile("myList.distinct() == [1, 2]").test(Map.of("myList", List.of(1L, 1L, 2L))));
+    assertFalse(
+        Cel.compile("myList.distinct() == [1]").test(Map.of("myList", List.of(1L, 1L, 2L))));
+    // A single sentinel element has no duplicate to compare, so the list is returned as-is;
+    // downstream equality still propagates the nested sentinel through equalDeep.
+    assertEquals(
+        List.of(a), Cel.compile("myList.distinct()").evaluate(Map.of("myList", List.of(a))));
+    assertEquals(
+        a, Cel.compile("myList.distinct() == myList").evaluate(Map.of("myList", List.of(a))));
+    // PartialResult contract: the merged Unknown surfaces the unresolved attribute, so the
+    // retry-with-resolved-unknowns loop is driven (not a silent definite value).
+    var activation = PartialActivation.of(Map.of("myList", List.of(a, a, 1L)));
+    var partial = Cel.compile("myList.distinct()").partialEvaluate(activation);
+    assertNull(partial.error());
+    assertEquals(a, partial.value());
+    assertFalse(partial.isComplete());
+    assertEquals(Set.of("a"), partial.unknownAttributes());
+  }
+
+  @Test
   public void extensionCallsInsideLocalsAndInvalidUncheckedDispatch() {
     assertEquals(List.of(1L), Cel.compile("[-1].map(x, math.abs(x))").evaluate());
     // Compilation rejects the undeclared function before evaluation.
