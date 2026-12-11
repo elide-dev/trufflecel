@@ -401,9 +401,9 @@ public final class AstMacroTest {
 
     // A multi-segment prefix "a.b.map" is matched too: Parser.customMacro builds
     // prefix + "." + name from the receiver's qualifiedName (e.g. a.b.map(x, e)).
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Cel.newBuilder().macro(Macro.global("a.b.map", 2, noop)).build());
+    Macro aBMap = Macro.global("a.b.map", 2, noop);
+    Environment.Builder aBMapBuilder = Cel.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> aBMapBuilder.macro(aBMap).build());
 
     // Variadic qualified-global macros that overlap standard comprehension arities collide.
     assertThrows(
@@ -525,6 +525,7 @@ public final class AstMacroTest {
                 IllegalArgumentException.class,
                 () -> Cel.newBuilder().macro(Macro.global("cel.map", 2, noop)))
             .getMessage();
+    assertNotNull(qualifiedMessage);
     assertTrue(qualifiedMessage.contains("cel.map"));
     assertTrue(qualifiedMessage.contains("standard"));
 
@@ -626,9 +627,9 @@ public final class AstMacroTest {
     // With the standard map macro enabled (the default), the same registrations are now
     // rejected at build time, so the namespace call sites can no longer be silently hijacked and
     // the built-in expansion is preserved.
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> Cel.newBuilder().macro(Macro.global("foo.map", 2, returns999)).build());
+    Macro fooMap999 = Macro.global("foo.map", 2, returns999);
+    Environment.Builder fooMap999Builder = Cel.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> fooMap999Builder.macro(fooMap999).build());
     assertThrows(
         IllegalArgumentException.class,
         () -> Cel.newBuilder().macro(Macro.global("cel.map", 2, returns999)).build());
