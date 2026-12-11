@@ -164,6 +164,12 @@ java_plugin(
     deps = ["@maven//:org_graalvm_truffle_truffle_dsl_processor"],
 )
 
+java_plugin(
+    name = "truffle_processor",
+    processor_class = "com.oracle.truffle.dsl.processor.TruffleProcessor",
+    deps = ["@maven//:org_graalvm_truffle_truffle_dsl_processor"],
+)
+
 java_test(
     name = "instrumentation",
     srcs = ["InstrumentationTest.java"],
@@ -828,6 +834,21 @@ java_test(
         ":test_support",
         "//:trufflecel",
         "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "ownedArrayLeakRepro",
+    srcs = ["OwnedArrayLeakReproTest.java"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    plugins = [":truffle_processor"],
+    test_class = "dev.trufflecel.OwnedArrayLeakReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:dev_elide_truffledata_core",
+        "@maven//:junit_junit",
+        "@maven//:org_graalvm_truffle_truffle_api",
     ],
 )
 
