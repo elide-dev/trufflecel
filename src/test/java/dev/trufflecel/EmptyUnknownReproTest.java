@@ -34,6 +34,11 @@ public class EmptyUnknownReproTest {
    * The host binding path that previously livelocked now fails fast: constructing an empty {@link
    * Unknown} throws before the partial-evaluation loop can observe an unattributable result.
    */
+  // The throwing expression is the binding-construction call itself: the Unknown constructor fires
+  // while building the map value, before PartialActivation.of can run, so nothing inside this
+  // assertThrows lambda can be hoisted out without throwing before the assertion. The rule's
+  // premise (incidental logic that can move outside the throwing statement) does not hold here.
+  @SuppressWarnings("AssertThrowsMinimizer")
   @Test
   public void emptyUnknownInBindingFailsFastAtConstruction() {
     assertThrows(
@@ -48,7 +53,7 @@ public class EmptyUnknownReproTest {
    * INVALID_ARGUMENT}) on the {@link PartialResult}, rather than an incomplete, unattributable
    * result that hangs the retry loop.
    *
-   * <p>{@link FunctionOverloads#invoke} and {@link Functions#applyHost} catch the {@link
+   * <p>{@link FunctionOverloads#invoke} and {@code Functions.applyHost} catch the {@link
    * IllegalArgumentException} thrown by the {@link Unknown} constructor and wrap it as a CEL
    * evaluation error, so the embedder sees a guest-visible error rather than a raw JDK exception.
    */
@@ -62,11 +67,14 @@ public class EmptyUnknownReproTest {
     var program = env.compile("produceUnknown()");
     var activation = PartialActivation.of(Map.of(), AttributePattern.of("x"));
     var partial = program.partialEvaluate(activation);
-    assertNotNull("empty-Unknown host function must surface an error", partial.error());
-    assertEquals(CelException.Code.INVALID_ARGUMENT, partial.error().code());
+    var error = partial.error();
+    assertNotNull("empty-Unknown host function must surface an error", error);
+    assertEquals(CelException.Code.INVALID_ARGUMENT, error.code());
+    var message = error.getMessage();
+    assertNotNull("error message must be present", message);
     assertTrue(
         "error must name the empty-attribute invariant",
-        partial.error().getMessage().contains("unknown requires at least one attribute"));
+        message.contains("unknown requires at least one attribute"));
     assertFalse("result is not complete", partial.isComplete());
     assertEquals(Set.of(), partial.unknownAttributes());
   }
