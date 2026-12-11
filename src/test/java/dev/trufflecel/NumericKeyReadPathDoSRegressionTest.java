@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import static org.junit.Assert.*;
+import java.math.BigInteger;
 import java.time.Duration;
 import java.util.*;
 import org.junit.Test;
@@ -273,5 +274,34 @@ public class NumericKeyReadPathDoSRegressionTest {
     assertEquals(
         env.compile("dyn({1: 'a'})[uint(1)]").evaluate(),
         CanonicalAst.program(env, CanonicalAst.parse(env, "dyn({1: 'a'})[uint(1)]")).evaluate());
+  }
+
+  /**
+   * {@link Values#numericCanonical} returns {@code null} for keys outside its {@code Long}/{@code
+   * UInt} scope — the index contract {@link #key} relies on. The {@code null} outcome is the branch
+   * the index helper takes for any non-{@code Long}/non-{@code UInt} key (e.g. a {@code Double},
+   * which {@link Values#key} excludes from the index path but still passes here).
+   */
+  @Test
+  public void numericCanonicalIsNullForNonNumericKeys() {
+    assertNull(Values.numericCanonical("not-numeric"));
+    assertNull(Values.numericCanonical(1.0));
+  }
+
+  /**
+   * The {@code equal(candidate, key)} guard in {@link Values#key} defends against an inconsistent
+   * carried index: if the index reported a candidate that is not actually equal to the lookup key,
+   * {@code key} must not return it and falls through to the authoritative {@code null} a {@link
+   * Values.Lookup} with a spanning index reports. A crafted index mapping {@code canonical(1)} to a
+   * stored {@code UInt(5)} (numerically unequal to a {@code Long(1)} lookup) exercises that guard.
+   */
+  @Test
+  public void inconsistentIndexCandidateIsRejectedByKey() {
+    var values = new LinkedHashMap<Object, Object>();
+    values.put(new UInt(5), "v");
+    var inconsistent = new LinkedHashMap<BigInteger, Object>();
+    inconsistent.put(BigInteger.valueOf(1L), new UInt(5));
+    Map<?, ?> view = Values.ownedMapView(values, inconsistent);
+    assertNull(Values.key(view, 1L));
   }
 }
