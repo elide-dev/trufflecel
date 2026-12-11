@@ -34,7 +34,10 @@ final class Values {
       // Host size is only a bounded allocation hint; traversal enforces the actual node budget.
       int size = Math.clamp(m.size(), 0, 1024);
       OwnedMap snapshot = new OwnedMap(m, size, depth, remaining);
-      return ownedMapView(snapshot.fallback != null ? snapshot.fallback : snapshot);
+      // Carry the cross-numeric read index whether the snapshot used its fast path or fell back;
+      // the fallback LinkedHashMap holds all entries, while the index spans every numeric key.
+      Map<Object, Object> storage = snapshot.fallback != null ? snapshot.fallback : snapshot;
+      return ownedMapView(storage, snapshot.numericKeys);
     }
     if (v instanceof List<?> values) {
       int size = values.size();
@@ -75,6 +78,20 @@ final class Values {
   /** Already-canonical immutable container that needs no host-ingestion snapshotting. */
   interface Owned {}
 
+  /**
+   * Read-side cross-numeric key index mirroring the construction-side {@code
+   * HostCollections.NumericKeyMap} index, carried by frozen map views so {@link #key} resolves
+   * cross-numeric (e.g. {@code Long} vs {@code UInt}) lookups in O(1) instead of linearly scanning
+   * {@link Map#keySet}. The index maps the canonical {@link BigInteger} form of a numeric key to
+   * the actual stored key object; it covers every {@code Long}/{@code UInt} key the map can hold,
+   * so it answers a missing canonical authoritatively without a scan.
+   */
+  interface Lookup {
+    boolean hasNumericIndex();
+
+    @Nullable Object numericKey(@Nullable BigInteger canonical);
+  }
+
   /** Compact insertion-ordered snapshots, with bounded hash chains and a collision fallback. */
   private static final class OwnedMap extends AbstractMap<Object, Object> {
     private final Object[] entries;
@@ -83,6 +100,11 @@ final class Values {
     private final int buckets;
     private int length;
     private @Nullable Map<Object, Object> fallback;
+    // Cross-numeric (Long/UInt) read index: canonical BigInteger -> actual stored key, so that
+    // Values.key resolves cross-type numeric lookups in O(1) instead of the prior linear keySet
+    // scan. Built alongside every put (fast and fallback paths); carried by the frozen
+    // OwnedMapView.
+    private @Nullable Map<BigInteger, Object> numericKeys;
 
     private OwnedMap(Map<?, ?> source, int size, int depth, int[] remaining) {
       buckets = Math.max(1, Integer.highestOneBit(Math.max(1, size) - 1) << 1);
@@ -98,6 +120,13 @@ final class Values {
     }
 
     private void putNormalized(Object key, Object value) {
+      // Record every Long/UInt key before any dedup/insert branch so the read index is complete
+      // across the fast path and the collision fallback. putIfAbsent keeps the first stored key
+      // for a canonical value, matching the scan's first-in-iteration-order resolution.
+      if (key instanceof Long || key instanceof UInt) {
+        if (numericKeys == null) numericKeys = new HashMap<>();
+        numericKeys.putIfAbsent(numericCanonical(key), key);
+      }
       if (fallback != null) {
         fallback.put(key, value);
         return;
@@ -219,6 +248,16 @@ final class Values {
     return new OwnedMapView(values);
   }
 
+  /**
+   * Variant carrying a pre-built cross-numeric read index (canonical {@link BigInteger} -> actual
+   * stored key) from a builder/snapshot, so {@link #key} resolves cross-type {@code Long}/{@code
+   * UInt} lookups in O(1) instead of scanning {@link Map#keySet}.
+   */
+  static Map<?, ?> ownedMapView(
+      Map<Object, Object> values, @Nullable Map<BigInteger, Object> numericKeys) {
+    return new OwnedMapView(values, numericKeys);
+  }
+
   /** Owned immutable array or an immutable, canonical protobuf scalar range. */
   static final class OwnedList extends AbstractList<Object> implements RandomAccess, Owned {
     // OwnedList is immutable; the rule counts every AbstractList subclass as a mutable collection.
@@ -259,17 +298,35 @@ final class Values {
   }
 
   /** Unmodifiable view of an already-canonical map snapshot; marked so wrappers pass it through. */
-  static final class OwnedMapView extends AbstractMap<Object, Object> implements Owned {
+  static final class OwnedMapView extends AbstractMap<Object, Object> implements Owned, Lookup {
     private final Map<Object, Object> delegate;
     // The unmodifiable JDK wrapper enforces mutation rejection (put/remove/clear) from JDK code,
     // avoiding runtime-compilation-blocklist stack walks in our own mutation overrides.
     private final Map<Object, Object> unmodifiable;
     private final Set<Entry<Object, Object>> entries;
+    // Cross-numeric read index carried from the builder/snapshot; null means no index is available
+    // (e.g. already-canonical protobuf maps), so Values.key keeps the prior scan for that view.
+    private final @Nullable Map<BigInteger, Object> numericKeys;
 
     OwnedMapView(Map<Object, Object> delegate) {
+      this(delegate, null);
+    }
+
+    OwnedMapView(Map<Object, Object> delegate, @Nullable Map<BigInteger, Object> numericKeys) {
       this.delegate = delegate;
       this.unmodifiable = Collections.unmodifiableMap(delegate);
       this.entries = this.unmodifiable.entrySet();
+      this.numericKeys = numericKeys;
+    }
+
+    @Override
+    public boolean hasNumericIndex() {
+      return numericKeys != null;
+    }
+
+    @Override
+    public @Nullable Object numericKey(@Nullable BigInteger canonical) {
+      return numericKeys == null ? null : numericKeys.get(canonical);
     }
 
     @Override
@@ -379,6 +436,16 @@ final class Values {
 
   static boolean numeric(Object v) {
     return v instanceof Long || v instanceof UInt || v instanceof Double;
+  }
+
+  /**
+   * Canonical {@link BigInteger} form of a {@code Long}/{@code UInt} key, or {@code null}
+   * otherwise.
+   */
+  static @Nullable BigInteger numericCanonical(Object key) {
+    return key instanceof Long l
+        ? BigInteger.valueOf(l)
+        : key instanceof UInt u ? u.toBigInteger() : null;
   }
 
   static BigDecimal decimal(Object v) {
@@ -504,8 +571,21 @@ final class Values {
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static @Nullable Object key(Map<?, ?> map, Object key) {
     if (map.containsKey(key)) return key;
-    if (numeric(key))
-      for (Object candidate : map.keySet()) if (equal(candidate, key)) return candidate;
+    if (!numeric(key)) return null;
+    // Cross-type numeric keys (e.g. Long vs UInt) miss the class-strict containsKey but may still
+    // match a stored key of the other numeric type. Resolve via the BigInteger cross-numeric index
+    // carried by owned views (Values.Lookup) in O(1); when the index spans every Long/UInt key the
+    // map can hold, a miss is authoritative and no scan runs — closing the read-path DoS that
+    // Values.equal/indexing/`in` shared under one uncharged per-node tick. Views without a builder
+    // index (e.g. already-canonical protobuf maps) and bare Maps still take the prior keySet scan.
+    // Doubles are not valid map keys and have no cross-type counterpart at construction time, so
+    // they keep the prior scan semantics — matching NumericKeyMap's Long/UInt-only index scope.
+    if (map instanceof Lookup l && !(key instanceof Double)) {
+      Object candidate = l.numericKey(numericCanonical(key));
+      if (candidate != null && equal(candidate, key)) return candidate;
+      if (l.hasNumericIndex()) return null; // Authoritative: the index covers every Long/UInt key.
+    }
+    for (Object candidate : map.keySet()) if (equal(candidate, key)) return candidate;
     return null;
   }
 

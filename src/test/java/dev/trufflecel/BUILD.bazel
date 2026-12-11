@@ -821,6 +821,18 @@ java_test(
 )
 
 java_test(
+    name = "numericKeyReadPathDoSRegression",
+    srcs = ["NumericKeyReadPathDoSRegressionTest.java"],
+    test_class = "dev.trufflecel.NumericKeyReadPathDoSRegressionTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "primitiveArraySnapshot",
     srcs = ["PrimitiveArraySnapshotTest.java"],
     test_class = "dev.trufflecel.PrimitiveArraySnapshotTest",
