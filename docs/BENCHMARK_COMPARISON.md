@@ -45,7 +45,7 @@ provide all eight runtime/fixture/planner pairs.
 | [Allocation per evaluation](images/benchmark-0.17.0/evaluation-allocation-light.svg), B/op | How many heap bytes the evaluating thread allocates | Live retained heap, compiler/background allocation or native memory |
 | [Current process RSS](images/benchmark-0.17.0/evaluation-rss-light.svg), MiB | Resident pages for the entire process after the sampled work, with program and inputs live | A controlled post-GC heap size, standalone deployment size, or equal work from process launch |
 | [Lifetime peak RSS](images/benchmark-0.17.0/evaluation-peak-rss-light.svg), MiB | High-water resident memory including setup, calibration, warmup and compilation | The amount still resident after evaluation, or a sum of independent memory categories |
-| [Historical retained-heap experiment](benchmarks/retained-20261108/README.md) | Incremental live Java heap for cached programs, excluding a shared environment/runtime | Current 0.11.0 retained heap, native RSS or deployment footprint |
+| [Historical retained-heap experiment](benchmarks/retained-20261108/README.md) | Incremental live Java heap for cached programs, excluding a shared environment/runtime | Current release retained heap, native RSS or deployment footprint |
 
 Current and peak RSS already cover the whole process; adding them would double
 count memory. Both engines share the comparison artifact, with one engine active
