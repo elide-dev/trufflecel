@@ -113,6 +113,7 @@ public final class Program {
    */
   public @Nullable Object evaluate(Map<String, ?> variables) {
     // The Java entry has no guest AST call site. Keep frame tracking without an ambient lookup.
+    // Guest-built values are bounded by Values.out's depth guard before nesting can overflow.
     return Values.out(target.call(null, arguments(variables)));
   }
 

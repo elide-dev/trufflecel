@@ -11,6 +11,17 @@ import org.jspecify.annotations.Nullable;
 final class Values {
   private Values() {}
 
+  /**
+   * Maximum value nesting depth traversed by {@link #out}, {@link #equal} and {@link #equalDeep}
+   * before the evaluation reports {@link CelException.Code#RESOURCE_EXHAUSTED}. Guest-built values
+   * can nest arbitrarily deep (a comprehension whose loop step wraps the accumulator in list
+   * literals), and host stack overflow otherwise escapes the API as a raw {@link
+   * StackOverflowError}. Source-level literals and host-supplied data are bounded by the
+   * parser/import/ingestion depth limits, so this threshold stays well above the legitimate maximum
+   * (512) while comfortably below the default-thread-stack overflow depth.
+   */
+  static final int VALUES_DEPTH_LIMIT = 1000;
+
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static Object in(@Nullable Object v) {
     // Canonical scalar inputs have no nested data to count or snapshot.
@@ -343,16 +354,23 @@ final class Values {
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static @Nullable Object out(Object v) {
+    return out(v, 0);
+  }
+
+  @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
+  private static @Nullable Object out(Object v, int depth) {
+    if (depth > VALUES_DEPTH_LIMIT)
+      throw error(CelException.Code.RESOURCE_EXHAUSTED, "value nesting depth limit exceeded");
     if (v == CelNull.INSTANCE) return null;
     if (v instanceof Bytes b) return b.toByteArray();
     if (v instanceof List<?> l) {
       var r = new ArrayList<Object>();
-      l.forEach(value -> r.add(out(value)));
+      l.forEach(value -> r.add(out(value, depth + 1)));
       return Collections.unmodifiableList(r);
     }
     if (v instanceof Map<?, ?> m) {
       var r = new LinkedHashMap<Object, Object>();
-      m.forEach((k, value) -> r.put(out(k), out(value)));
+      m.forEach((k, value) -> r.put(out(k, depth + 1), out(value, depth + 1)));
       return Collections.unmodifiableMap(r);
     }
     return v;
@@ -389,8 +407,15 @@ final class Values {
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static boolean equal(Object a, Object b) {
+    return equal(a, b, 0);
+  }
+
+  @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
+  private static boolean equal(Object a, Object b, int depth) {
+    if (depth > VALUES_DEPTH_LIMIT)
+      throw error(CelException.Code.RESOURCE_EXHAUSTED, "value nesting depth limit exceeded");
     if (a instanceof OptionalValue x && b instanceof OptionalValue y)
-      return x.present() == y.present() && (!x.present() || equal(x.value(), y.value()));
+      return x.present() == y.present() && (!x.present() || equal(x.value(), y.value(), depth + 1));
     if (a instanceof Long x && b instanceof Long y) return x.longValue() == y.longValue();
     if (a instanceof UInt x && b instanceof UInt y) return x.bits() == y.bits();
     if (a instanceof Double x && b instanceof Double y) return x.doubleValue() == y.doubleValue();
@@ -406,14 +431,14 @@ final class Values {
     if (a instanceof CelType x && b instanceof CelType y) return x.name().equals(y.name());
     if (a instanceof List<?> x && b instanceof List<?> y) {
       if (x.size() != y.size()) return false;
-      for (int i = 0; i < x.size(); i++) if (!equal(x.get(i), y.get(i))) return false;
+      for (int i = 0; i < x.size(); i++) if (!equal(x.get(i), y.get(i), depth + 1)) return false;
       return true;
     }
     if (a instanceof Map<?, ?> x && b instanceof Map<?, ?> y) {
       if (x.size() != y.size()) return false;
       for (var entry : x.entrySet()) {
         Object key = key(y, entry.getKey());
-        if (key == null || !equal(entry.getValue(), present(y, key))) return false;
+        if (key == null || !equal(entry.getValue(), present(y, key), depth + 1)) return false;
       }
       return true;
     }
@@ -423,7 +448,7 @@ final class Values {
       var yf = y.fields();
       if (xf.size() != yf.size()) return false;
       for (var entry : xf.entrySet())
-        if (!yf.containsKey(entry.getKey()) || !equal(entry.getValue(), yf.get(entry.getKey())))
+        if (!yf.containsKey(entry.getKey()) || !equal(entry.getValue(), yf.get(entry.getKey()), 0))
           return false;
       return true;
     }
@@ -452,19 +477,26 @@ final class Values {
    */
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static Object equalDeep(Object a, Object b, ObjectType @Nullable [] types) {
+    return equalDeep(a, b, types, 0);
+  }
+
+  @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
+  private static Object equalDeep(Object a, Object b, ObjectType @Nullable [] types, int depth) {
+    if (depth > VALUES_DEPTH_LIMIT)
+      throw error(CelException.Code.RESOURCE_EXHAUSTED, "value nesting depth limit exceeded");
     if (types != null)
       for (ObjectType type : types) if (type.accepts(a) && type.accepts(b)) return type.equal(a, b);
     if (a instanceof Unknown u) return b instanceof Unknown v ? u.merge(v) : u;
     if (b instanceof Unknown u) return u;
     if (a instanceof OptionalValue x && b instanceof OptionalValue y) {
       if (x.present() != y.present()) return Boolean.FALSE;
-      return x.present() ? equalDeep(x.value(), y.value(), types) : Boolean.TRUE;
+      return x.present() ? equalDeep(x.value(), y.value(), types, depth + 1) : Boolean.TRUE;
     }
     if (a instanceof List<?> x && b instanceof List<?> y) {
       if (x.size() != y.size()) return Boolean.FALSE;
       Unknown unknown = null;
       for (int i = 0; i < x.size(); i++) {
-        Object r = equalDeep(x.get(i), y.get(i), types);
+        Object r = equalDeep(x.get(i), y.get(i), types, depth + 1);
         if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
         else if (Boolean.FALSE.equals(r)) return Boolean.FALSE;
       }
@@ -476,7 +508,7 @@ final class Values {
       for (var entry : x.entrySet()) {
         Object key = key(y, entry.getKey());
         if (key == null) return Boolean.FALSE;
-        Object r = equalDeep(entry.getValue(), present(y, key), types);
+        Object r = equalDeep(entry.getValue(), present(y, key), types, depth + 1);
         if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
         else if (Boolean.FALSE.equals(r)) return Boolean.FALSE;
       }
