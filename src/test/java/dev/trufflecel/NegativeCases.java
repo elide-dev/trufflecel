@@ -837,14 +837,12 @@ public final class NegativeCases {
         .bind("dynv", Unknown.of("dynv"))
         .bind("y", Unknown.of("y"))
         .unknown("dynv", "y");
+    // A failing constant index operand cannot be reported as certain when the other operand may
+    // be Unknown at runtime, since Unknown wins over the captured error in INDEX evaluation.
     c("unknown-index-beats-key-error", "dynv[1/0]")
         .bind("dynv", Unknown.of("dynv"))
-        .strict(CelException.Code.DIVIDE_BY_ZERO)
         .unknown("dynv");
-    c("unknown-index-beats-receiver-error", "dyn(1/0)[y]")
-        .bind("y", Unknown.of("y"))
-        .strict(CelException.Code.DIVIDE_BY_ZERO)
-        .unknown("y");
+    c("unknown-index-beats-receiver-error", "dyn(1/0)[y]").bind("y", Unknown.of("y")).unknown("y");
     c("unknown-range", "xs.all(i, i > 0)").bind("xs", Unknown.of("xs")).unknown("xs");
     c("unknown-in-all", "[1, 2].all(i, i > x)").bind("x", x).unknown("x");
     c("unknown-exists-short-circuit", "[1, 2].exists(i, i == x || i == 2)")
