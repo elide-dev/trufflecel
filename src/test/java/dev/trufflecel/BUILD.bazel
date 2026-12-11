@@ -761,6 +761,17 @@ java_test(
 )
 
 java_test(
+    name = "emptyUnknownRepro",
+    srcs = ["EmptyUnknownReproTest.java"],
+    test_class = "dev.trufflecel.EmptyUnknownReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "hostDivideByZeroRepro",
     srcs = ["HostDivideByZeroReproTest.java"],
     test_class = "dev.trufflecel.HostDivideByZeroReproTest",
