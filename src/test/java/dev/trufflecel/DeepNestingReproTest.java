@@ -22,7 +22,7 @@ import org.junit.Test;
  * caused a raw {@link StackOverflowError} to escape {@link Program#evaluate} and {@link
  * Program#evaluateWithDetails} (bypassing every {@code catch (CelException)} in the API and in
  * downstream callers such as {@code tools/conformance/ConformanceServer}). The plan-time constant
- * folder ({@link Optimizer#weight}) also overflowed for a fully pure comprehension. The expected
+ * folder ({@code Optimizer.weight}) also overflowed for a fully pure comprehension. The expected
  * behavior matches the project's own precedent for deep regex nesting: a stackless {@link
  * CelException} with {@link CelException.Code#RESOURCE_EXHAUSTED}.
  */
@@ -37,6 +37,8 @@ public class DeepNestingReproTest {
   // serializes to well under 200 KB.
   private static final int ITERATIONS = 4000;
 
+  // A JUnit test never runs in a native image, so this counter is not frozen into an image heap.
+  @SuppressWarnings("TruffleBuildTimeMutableStatic")
   private static final AtomicLong NEXT_ID = new AtomicLong(1000);
 
   private static Message expr(String kind, Message value) {
@@ -113,7 +115,8 @@ public class DeepNestingReproTest {
     Environment env = environment();
     Message parsed = parsed(rangeList(ITERATIONS), ident("cond"), ident("a"));
     var program = program(env, parsed);
-    var thrown = assertThrows(CelException.class, () -> program.evaluate(Map.of("cond", true)));
+    var activation = Map.of("cond", true);
+    var thrown = assertThrows(CelException.class, () -> program.evaluate(activation));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, thrown.code());
   }
 
@@ -142,7 +145,8 @@ public class DeepNestingReproTest {
     Message parsed =
         parsed(rangeList(ITERATIONS), ident("cond"), call("_==_", ident("a"), ident("a")));
     var program = program(env, parsed);
-    var thrown = assertThrows(CelException.class, () -> program.evaluate(Map.of("cond", true)));
+    var activation = Map.of("cond", true);
+    var thrown = assertThrows(CelException.class, () -> program.evaluate(activation));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, thrown.code());
   }
 
@@ -159,11 +163,10 @@ public class DeepNestingReproTest {
       var future = program.evalAsync(Map.of("cond", true), executor);
       try {
         var thrown = assertThrows(ExecutionException.class, () -> future.get(60, TimeUnit.SECONDS));
-        assertTrue(
-            "expected CelException, got " + thrown.getCause(),
-            thrown.getCause() instanceof CelException);
-        assertEquals(
-            CelException.Code.RESOURCE_EXHAUSTED, ((CelException) thrown.getCause()).code());
+        Throwable cause = thrown.getCause();
+        assertNotNull(cause);
+        assertTrue("expected CelException, got " + cause, cause instanceof CelException);
+        assertEquals(CelException.Code.RESOURCE_EXHAUSTED, ((CelException) cause).code());
       } finally {
         assertTrue("async future must complete on deep nesting", future.isDone());
       }
@@ -171,7 +174,7 @@ public class DeepNestingReproTest {
   }
 
   /**
-   * A fully pure comprehension is constant-folded at plan time; previously {@link Optimizer#weight}
+   * A fully pure comprehension is constant-folded at plan time; previously {@code Optimizer.weight}
    * overflowed and a raw StackOverflowError escaped {@link CanonicalAst#program}. Folding now skips
    * the over-deep value, and the resulting program is constructed without error.
    */
