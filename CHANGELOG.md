@@ -8,6 +8,7 @@
 * assign unique IDs to macro-call metadata subtrees when freezing Ast ([#265](https://github.com/elide-dev/trufflecel/issues/265)) ([5fff380](https://github.com/elide-dev/trufflecel/commit/5fff380d627c99c675a6867f0b8cb24cd62fd653))
 * **bench:** initialize Gson's GenericArrayTypeImpl at build time for native images ([37de88c](https://github.com/elide-dev/trufflecel/commit/37de88cfb6a6a03e5728ed0d6f66f914de27e4e8))
 * canonicalize absolute names during variable inference ([#257](https://github.com/elide-dev/trufflecel/issues/257)) ([62de82b](https://github.com/elide-dev/trufflecel/commit/62de82b0aa340fd8dfcb1cbb64c7b87dc5dcd81b))
+* canonicalize leading-dot names in Environment.Builder.variable declarations ([62de82b](https://github.com/elide-dev/trufflecel/commit/62de82b0aa340fd8dfcb1cbb64c7b87dc5dcd81b))
 * charge budget and cap result size for strings split ([#243](https://github.com/elide-dev/trufflecel/issues/243)) ([b42cea6](https://github.com/elide-dev/trufflecel/commit/b42cea6e76df4231c83ad73d160d1f73d61039d8))
 * enable strings join at version 0 for cel-go parity ([#259](https://github.com/elide-dev/trufflecel/issues/259)) ([8a28a66](https://github.com/elide-dev/trufflecel/commit/8a28a66c703f3558d4e43efb2821a79f423d33a5))
 * isolate primitive java arrays in activation snapshots ([#246](https://github.com/elide-dev/trufflecel/issues/246)) ([d76dddb](https://github.com/elide-dev/trufflecel/commit/d76dddb4dc465266b09a03e8ddf0e8350312487a))

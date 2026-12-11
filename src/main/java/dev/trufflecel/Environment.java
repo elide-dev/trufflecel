@@ -431,7 +431,9 @@ public final class Environment {
     }
 
     public Builder variable(String name, CelType type) {
-      variables.put(Objects.requireNonNull(name), Objects.requireNonNull(type));
+      Objects.requireNonNull(name);
+      if (name.startsWith(".")) name = name.substring(1);
+      variables.put(name, Objects.requireNonNull(type));
       return this;
     }
 
