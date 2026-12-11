@@ -513,6 +513,14 @@ final class Optimizer {
       // reaching here are always typed scalars (parser literals) or standard fold values, never
       // dyn, Unknown (excluded above), or a folded CelException (errors return early), so only the
       // adapter refinement applies at plan time.
+      //
+      // hostOverload only folds non-standard names (the early return above bails for standard,
+      // get*, and extension names), so the refined `types` list is the complete picture here — a
+      // non-standard custom-overload call with no refined match has no builtin to fall back to and
+      // fails at runtime too. The standard- and extension-name case is handled in Checker.call,
+      // which keeps a separate refined list for custom-signature matching alongside the unrefined
+      // static types used for the builtin fallback; that split is unnecessary here because the
+      // gate above already excluded every name that has a builtin fallback.
       if (n.customOverloads) {
         for (ObjectType adapter : env.runtimeObjectTypes)
           if (adapter.accepts(argument)) {
