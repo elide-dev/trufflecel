@@ -161,16 +161,12 @@ final class Optimizer {
   @SuppressWarnings("NullAway")
   static @Nullable Boolean staticBoolean(ExprNode node, Environment env) {
     if (node.kind == ExprNode.Kind.CONSTANT && node.value instanceof Boolean value) return value;
-    if (node.fold != null && node.fold.value() instanceof Boolean value) return value;
     ExprNode clone = com.oracle.truffle.api.nodes.NodeUtil.cloneNode(node);
-    try {
-      // Resolve qualified names (e.g. environment constants) to CONSTANT nodes, mirroring the
-      // Checker pass that runs during Environment.prepare. Non-strict avoids throwing for
-      // policy-variable identifiers; foldable's closure check determines static availability.
-      new Checker(env, env.variables, false).check(clone, Map.of());
-    } catch (CelException error) {
-      return null;
-    }
+    // Conditions reaching this point were already strict-checked by PolicyCompiler.expression
+    // (mirroring Environment.prepare's pass), so the non-strict re-check below never throws for a
+    // pre-validated clone; it merely resolves qualified names (e.g. environment constants) to
+    // CONSTANT nodes in place. foldable's closure check then determines static availability.
+    new Checker(env, env.variables, false).check(clone, Map.of());
     var optimizer = new Optimizer(env, "");
     ExprNode analyzed = optimizer.analyze(clone, 0, 0);
     // The Checker resolves qualified names to CONSTANT nodes in place, leaving orphaned
@@ -178,7 +174,6 @@ final class Optimizer {
     // foldable, which relies on analyze's binding-depth tracking (skipping CONSTANT children).
     if (!foldable(analyzed, 0)) return null;
     var context = new EvalContext.Scoped(env, Map.of());
-    if (!context.canCharge(1)) return null;
     analyzed.resolveLocals(new ArrayList<>(), null);
     analyzed.resolveLazyBindings(Map.of());
     try {
