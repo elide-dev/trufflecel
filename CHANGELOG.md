@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.18.0](https://github.com/elide-dev/trufflecel/compare/v0.17.0...v0.18.0) (2026-12-17)
+
+
+### Features
+
+* add binding validation, integrate CEL fixes and upgrade GraalVM and TruffleData ([#333](https://github.com/elide-dev/trufflecel/issues/333)) ([7acd48e](https://github.com/elide-dev/trufflecel/commit/7acd48e056f9548cbc8afa304d1c607ef842eb00))
+
+
+### Bug Fixes
+
+* match unknown-attribute patterns against all container name candidates ([#256](https://github.com/elide-dev/trufflecel/issues/256)) ([4b6e116](https://github.com/elide-dev/trufflecel/commit/4b6e11674dcc210e4e279430666ee8c1acfe803f))
+* propagate Unknown sentinels in map keys through equality and membership ([#342](https://github.com/elide-dev/trufflecel/issues/342)) ([1cc00e7](https://github.com/elide-dev/trufflecel/commit/1cc00e7d0f30ccfb8c095ec2a0260ecd59ea057f))
+* reject dotted/bare duplicate variable declarations in EnvironmentYaml ([#340](https://github.com/elide-dev/trufflecel/issues/340)) ([f67eb5f](https://github.com/elide-dev/trufflecel/commit/f67eb5f7f0d8f4e4a0dd3ee9b67bb4dbee85e877))
+* resolve integer lookups against host Double map keys ([#341](https://github.com/elide-dev/trufflecel/issues/341)) ([78b87f2](https://github.com/elide-dev/trufflecel/commit/78b87f2393d1ead2e39678488ba690a562251993))
+* yield Unknown for proto.hasExt on unset extension under overlapping partial-eval pattern ([#339](https://github.com/elide-dev/trufflecel/issues/339)) ([c7f9edf](https://github.com/elide-dev/trufflecel/commit/c7f9edf9cfb71a77e9e6cd7d885b6f5000833092))
+
 ## [0.17.0](https://github.com/elide-dev/trufflecel/compare/v0.16.0...v0.17.0) (2026-12-10)
 
 
