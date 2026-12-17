@@ -81,10 +81,14 @@ final class ComprehensionNode extends ExprNode {
         if (!Boolean.TRUE.equals(condition)) throw Values.overload("comprehension condition");
         try {
           Object step = children[3].execute(frame, ctx);
-          // A _?_:_ step yields the bare predicate Unknown when its condition is Unknown,
-          // discarding the accumulator; carry it and keep the prior accumulator, mirroring
-          // ExprNode.macro's merge-and-continue. _&&_/_||_/_+_ fold acc into their result.
+          // A _?_:_ step may yield Unknown either from an undecided condition (the accumulator
+          // was not updated) or from a decided condition selecting a branch whose value is itself a
+          // declared-unknown Unknown (which IS the new accumulator). Assign the step in both cases
+          // so a branch-derived Unknown becomes the accumulator; carry-merge the per-iteration
+          // Unknown for the final report, mirroring ExprNode.macro's merge-and-continue.
           if (step instanceof Unknown u && children[3].kind == Kind.CONDITIONAL) {
+            accumulator = step;
+            accumulatorAttribute = ctx.attribute();
             unknown = unknown == null ? u : unknown.merge(u);
           } else {
             accumulator = step;
