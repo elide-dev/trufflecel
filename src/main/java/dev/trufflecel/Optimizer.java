@@ -404,13 +404,24 @@ final class Optimizer {
   }
 
   private static long weight(Object value) {
+    return weight(value, 0);
+  }
+
+  // A pure comprehension whose loop step wraps the accumulator in list literals can build values
+  // nested deeper than the host stack tolerates, so the plan-time fold's structural weight must
+  // stop descending before overflowing. Returning a value just above MAX_WEIGHT skips folding
+  // (and avoids Long overflow) rather than persisting an attacker-built value into the AST.
+  private static long weight(Object value, int depth) {
+    if (depth > Values.VALUES_DEPTH_LIMIT) return MAX_WEIGHT + 1L;
     if (value instanceof String s) return 1L + s.length() / 16;
     if (value instanceof Bytes b) return 1L + b.size() / 16;
-    if (value instanceof OptionalValue o) return 1 + (o.present() ? weight(o.value()) : 0);
+    if (value instanceof OptionalValue o)
+      return 1 + (o.present() ? weight(o.value(), depth + 1) : 0);
     long total = 1;
-    if (value instanceof List<?> list) for (Object item : list) total += weight(item);
+    if (value instanceof List<?> list) for (Object item : list) total += weight(item, depth + 1);
     if (value instanceof Map<?, ?> map)
-      for (var entry : map.entrySet()) total += weight(entry.getKey()) + weight(entry.getValue());
+      for (var entry : map.entrySet())
+        total += weight(entry.getKey(), depth + 1) + weight(entry.getValue(), depth + 1);
     return total;
   }
 
