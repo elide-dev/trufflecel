@@ -4,20 +4,7 @@ import static org.junit.Assert.*;
 import java.util.*;
 import org.junit.Test;
 
-/**
- * Regression tests for host-bound maps that store finite {@code Double} keys: the {@code
- * Long}/{@code UInt} numeric index carried by {@link Values.OwnedMapView} does not cover them, so
- * an integer-keyed lookup ({@code m[3]}, {@code 3 in m}, {@code ==}) must fall back to the keySet
- * scan and resolve the stored {@code Double} via mixed-numeric equality (e.g. {@code
- * Values.equal(3.0, 3L)} is true).
- *
- * <p>Guest-built maps validate keys via {@link Values#validKey} (which rejects {@code Double}) and
- * report {@link Values.Lookup#mayHoldDoubleKeys()} {@code == false}, preserving O(1)
- * authoritative-miss DoS protection; only the {@link Values#in} host-ingestion path stores finite
- * {@code Double}s verbatim (and normalizes {@code Float} to {@code Double}), so it reports {@code
- * mayHoldDoubleKeys() == true} and a stored {@code Double} key becomes reachable from an integer
- * lookup again — the pre-{@code 7acd48e} semantics restored by this change.
- */
+/** Regression coverage for indexed integer lookups in snapshots with host Double keys. */
 // jspecify is not yet a dependency (dev.trufflecel is not @NullMarked package-by-package;
 // see docs/TRUFFLECHECK_BASELINE.md), so this top-level test class is not @NullMarked.
 @SuppressWarnings("RequireExplicitNullMarking")
@@ -88,22 +75,32 @@ public class HostDoubleKeyIndexMissReproTest {
     assertTrue(Values.equal(view, ints));
   }
 
-  /**
-   * A host map keyed only by finite {@code Double}s (no {@code Long}/{@code UInt}) carries no
-   * numeric index but reports {@code mayHoldDoubleKeys() == true}; lookups still resolve via scan.
-   */
   @Test
-  public void hostMapWithOnlyDoubleKeysResolvesViaScan() {
+  public void hostMapWithOnlyDoubleKeysUsesIndex() {
     var m = new LinkedHashMap<Object, Object>();
     m.put(3.0d, "b");
     m.put(1.5d, "c");
     Map<?, ?> view = (Map<?, ?>) Values.in(m);
-    assertFalse(((Values.Lookup) view).hasNumericIndex());
+    assertTrue(((Values.Lookup) view).hasNumericIndex());
     assertTrue(((Values.Lookup) view).mayHoldDoubleKeys());
     assertEquals(3.0d, Values.key(view, 3L));
-    // 1.5 is not cross-equal to any integer, so the scan finds no match (and stays null).
     assertNull(Values.key(view, new UInt(1)));
     assertEquals("c", Values.index(view, 1.5d));
+  }
+
+  @Test
+  public void doubleIndexUsesCelRoundingAndSignedZero() {
+    var input = new LinkedHashMap<Object, Object>();
+    input.put(-0.0, "negative zero");
+    input.put(0.0, "positive zero");
+    input.put(0x1p53, "rounded");
+    input.put(0x1p64, "unsigned");
+    var view = (Map<?, ?>) Values.in(input);
+    assertEquals("negative zero", Values.index(view, 0L));
+    assertEquals("positive zero", Values.index(view, 0.0));
+    assertEquals("rounded", Values.index(view, (1L << 53) + 1));
+    assertEquals("unsigned", Values.index(view, new UInt(-1L)));
+    assertNull(Values.key(view, 5L));
   }
 
   /** Host {@code Float} keys are normalized to {@code Double} at ingestion and resolve the same. */

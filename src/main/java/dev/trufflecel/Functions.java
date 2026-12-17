@@ -421,10 +421,8 @@ final class Functions {
         return b instanceof Double y ? Double.compare(x, y) : (x > 0 ? 1 : -1);
       if (b instanceof Double y && y.isInfinite()) return y > 0 ? -1 : 1;
       if (a instanceof Double || b instanceof Double) {
-        double x =
-            a instanceof UInt u ? u.toBigInteger().doubleValue() : ((Number) a).doubleValue();
-        double y =
-            b instanceof UInt u ? u.toBigInteger().doubleValue() : ((Number) b).doubleValue();
+        double x = numericDouble(a);
+        double y = numericDouble(b);
         return x == y ? 0 : Double.compare(x, y);
       }
       return Values.decimal(a).compareTo(Values.decimal(b));
@@ -435,6 +433,12 @@ final class Functions {
     if (a instanceof Instant x && b instanceof Instant y) return x.compareTo(y);
     if (a instanceof Duration x && b instanceof Duration y) return x.compareTo(y);
     throw Values.overload("compare");
+  }
+
+  static double numericDouble(Object value) {
+    return value instanceof UInt u
+        ? u.toBigInteger().doubleValue()
+        : ((Number) value).doubleValue();
   }
 
   static int compareStrings(String a, String b) {
