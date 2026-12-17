@@ -68,10 +68,15 @@ final class HostCollections {
    * {@code cel.@mapInsert} build n-entry maps with ~n²/2 uncharged comparisons — bypassing the
    * evaluation budget's bounded-CPU guarantee. Defense in depth: each merged entry pays one {@link
    * EvalContext#tick()} so any remaining super-linear host work stays visible to the bound.
+   *
+   * <p>The index is carried into the frozen view by {@link #freeze()} (as a {@code BigInteger} ->
+   * stored-key map) so the read side ({@link Values#key}, reached by map indexing, {@code ==} and
+   * {@code in}) also resolves cross-type numeric lookups in O(1) — mirroring the construction fix
+   * on the read path that the prior {@code Set} index left open.
    */
   static final class NumericKeyMap {
     final Map<Object, Object> map = new LinkedHashMap<>();
-    private @Nullable Set<BigInteger> numerics;
+    private @Nullable Map<BigInteger, Object> numericKeys;
 
     /** Merge entries with strict cross-type duplicate detection; charges one tick per entry. */
     @TruffleBoundary
@@ -119,28 +124,27 @@ final class HostCollections {
 
     @TruffleBoundary
     Map<?, ?> freeze() {
-      return Values.ownedMapView(map);
+      // Carry the cross-numeric read index into the frozen view so Values.key resolves cross-type
+      // Long/UInt lookups in O(1); the builder is discarded after freeze, so the index is
+      // immutable.
+      return Values.ownedMapView(map, numericKeys);
     }
 
     private boolean has(Object key) {
       if (map.containsKey(key)) return true;
-      if (!indexable(key) || numerics == null) return false;
-      return numerics.contains(canonical(key));
+      if (!indexable(key) || numericKeys == null) return false;
+      return numericKeys.containsKey(Values.numericCanonical(key));
     }
 
     private void indexAdd(Object key) {
-      if (numerics == null) numerics = new HashSet<>();
-      numerics.add(canonical(key));
+      if (numericKeys == null) numericKeys = new HashMap<>();
+      numericKeys.put(Values.numericCanonical(key), key);
     }
 
     private static boolean indexable(Object key) {
       // Doubles are not valid map keys (Values.validKey rejects them) and have no cross-type
       // counterpart at construction time; restrict the index to Long/UInt for safe casts.
       return key instanceof Long || key instanceof UInt;
-    }
-
-    private static BigInteger canonical(Object key) {
-      return key instanceof Long l ? BigInteger.valueOf(l) : ((UInt) key).toBigInteger();
     }
   }
 }
