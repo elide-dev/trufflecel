@@ -31,6 +31,19 @@ import org.junit.Test;
 @SuppressWarnings("RequireExplicitNullMarking")
 public class DeepNestingReproTest {
 
+  @Test
+  public void optionalPayloadsShareTraversalLimits() {
+    Object value = 1L;
+    for (int i = 0; i <= Values.VALUES_DEPTH_LIMIT; i++) value = OptionalValue.of(value);
+    Object nested = value;
+    assertEquals(
+        CelException.Code.RESOURCE_EXHAUSTED,
+        assertThrows(CelException.class, () -> Values.out(nested)).code());
+    assertEquals(
+        CelException.Code.RESOURCE_EXHAUSTED,
+        assertThrows(CelException.class, () -> Values.in(List.of(nested))).code());
+  }
+
   // Each iteration wraps the accumulator in two list literals, so depth grows ~2 per iteration;
   // 4000 iterations produce a depth (~8000) that comfortably exceeds Values.VALUES_DEPTH_LIMIT and
   // the parser/importer/i-teration tick budget never approaches the 1M default. The whole message

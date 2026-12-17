@@ -29,13 +29,6 @@ final class Values {
       return v;
     // Already-canonical owned containers were charged when built or ingested; pass them through.
     if (v instanceof Owned) return v;
-    if (v instanceof OptionalValue o) {
-      if (!o.present()) return o;
-      Object normalized = in(o.value());
-      @SuppressWarnings("ReferenceEquality") // in returns its argument when already canonical
-      boolean unchanged = normalized == o.value();
-      return unchanged ? o : OptionalValue.of(normalized);
-    }
     return in(v, 0, new int[] {1_000_000});
   }
 
@@ -43,6 +36,13 @@ final class Values {
     if (v instanceof Owned) return v;
     if (depth > 100 || --remaining[0] < 0)
       throw error(CelException.Code.RESOURCE_EXHAUSTED, "host data limit exceeded");
+    if (v instanceof OptionalValue o) {
+      if (!o.present()) return o;
+      Object normalized = in(o.value(), depth + 1, remaining);
+      @SuppressWarnings("ReferenceEquality") // in returns its argument when already canonical
+      boolean unchanged = normalized == o.value();
+      return unchanged ? o : OptionalValue.of(normalized);
+    }
     if (v == null) return CelNull.INSTANCE;
     if (v instanceof Byte || v instanceof Short || v instanceof Integer)
       return ((Number) v).longValue();
@@ -437,7 +437,7 @@ final class Values {
     if (v instanceof OptionalValue o) {
       if (!o.present()) return o;
       Object payload = o.value();
-      Object converted = out(payload);
+      Object converted = out(payload, depth + 1);
       @SuppressWarnings("ReferenceEquality") // out returns its argument when no conversion occurs
       boolean unchanged = converted == payload;
       return unchanged ? o : new OptionalValue(true, new Surface(converted));

@@ -990,3 +990,52 @@ java_test(
         "@maven//:junit_junit",
     ],
 )
+
+java_test(
+    name = "deepNestingRepro",
+    srcs = ["DeepNestingReproTest.java"],
+    test_class = "dev.trufflecel.DeepNestingReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "editorIdUniqueness",
+    srcs = ["EditorIdUniquenessTest.java"],
+    test_class = "dev.trufflecel.EditorIdUniquenessTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "maskedNanRepro",
+    srcs = ["MaskedNanReproTest.java"],
+    test_class = "dev.trufflecel.MaskedNanReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "writeMemberLeakRepro",
+    srcs = ["WriteMemberLeakReproTest.java"],
+    test_class = "dev.trufflecel.WriteMemberLeakReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+        "@maven//:org_graalvm_polyglot_polyglot",
+    ],
+)
