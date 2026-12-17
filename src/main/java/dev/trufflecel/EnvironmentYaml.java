@@ -55,7 +55,8 @@ public final class EnvironmentYaml {
       keys(variable, "name", "description", "type", "type_name", "params", "is_type_param");
       if (variable.containsKey("description")) string(variable.get("description"));
       String name = string(variable.get("name"));
-      if (!names.add(name)) throw new IllegalArgumentException("duplicate variable: " + name);
+      String canonical = name.startsWith(".") ? name.substring(1) : name;
+      if (!names.add(canonical)) throw new IllegalArgumentException("duplicate variable: " + name);
       var declaredType = new LinkedHashMap<>(variable);
       declaredType.remove("name");
       declaredType.remove("description");
@@ -69,7 +70,8 @@ public final class EnvironmentYaml {
       adapter
           .fields()
           .forEach((name, fieldType) -> {
-            if (!names.add(name))
+            String canonical = name.startsWith(".") ? name.substring(1) : name;
+            if (!names.add(canonical))
               throw new IllegalArgumentException("duplicate context variable: " + name);
             builder.variable(name, fieldType);
           });

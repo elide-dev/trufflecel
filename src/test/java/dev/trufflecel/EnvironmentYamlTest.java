@@ -441,6 +441,76 @@ public class EnvironmentYamlTest {
   }
 
   @Test
+  public void dottedAndBareVariableNamesAreTreatedAsDuplicates() {
+    for (String yaml :
+        List.of(
+            "variables: [{name: '.foo', type: int}, {name: foo, type: string}]",
+            "variables: [{name: foo, type: int}, {name: '.foo', type: string}]",
+            "variables: [{name: '.foo', type: int}, {name: '.foo', type: string}]")) {
+      var error =
+          assertThrows(yaml, IllegalArgumentException.class, () -> EnvironmentYaml.read(yaml));
+      assertTrue(Objects.requireNonNull(error.getMessage()).contains("duplicate variable"));
+    }
+    var dottedHost = Cel.newBuilder().variable(".foo", CelType.INT);
+    var dottedHostError =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> EnvironmentYaml.read("variables: [{name: foo, type: string}]", dottedHost));
+    assertTrue(Objects.requireNonNull(dottedHostError.getMessage()).contains("duplicate variable"));
+    var bareHost = Cel.newBuilder().variable("foo", CelType.INT);
+    var bareHostError =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> EnvironmentYaml.read("variables: [{name: '.foo', type: string}]", bareHost));
+    assertTrue(Objects.requireNonNull(bareHostError.getMessage()).contains("duplicate variable"));
+    ObjectType record =
+        new ObjectType() {
+          @Override
+          public String name() {
+            return "example.Context";
+          }
+
+          @Override
+          public Map<String, CelType> fields() {
+            return Map.of("value", CelType.STRING);
+          }
+
+          @Override
+          public Object construct(Map<String, Object> fields) {
+            return fields;
+          }
+
+          @Override
+          public Object get(Object value, String field) {
+            return ((Map<?, ?>) value).get(field);
+          }
+
+          @Override
+          public boolean has(Object value, String field) {
+            return ((Map<?, ?>) value).containsKey(field);
+          }
+
+          @Override
+          public boolean accepts(Object value) {
+            return value instanceof Map<?, ?>;
+          }
+        };
+    var contextError =
+        assertThrows(
+            IllegalArgumentException.class,
+            () ->
+                EnvironmentYaml.read(
+                    "context_variable: {type_name: example.Context}\nvariables: [{name: '.value', type: int}]",
+                    Cel.newBuilder().objectType(record)));
+    assertTrue(
+        Objects.requireNonNull(contextError.getMessage()).contains("duplicate context variable"));
+    var env = EnvironmentYaml.read("variables: [{name: '.foo', type: int}]");
+    assertEquals(CelType.INT, env.variables.get("foo"));
+    assertFalse(env.variables.containsKey(".foo"));
+    assertEquals(3L, env.compile("foo + 1").evaluate(Map.of("foo", 2L)));
+  }
+
+  @Test
   public void invalidDataAndUnsupportedSettingsAreRejected() {
     for (String yaml :
         List.of(
