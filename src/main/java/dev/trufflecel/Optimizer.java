@@ -100,6 +100,7 @@ final class Optimizer {
   private String @Nullable [] scopeNames;
   private int @Nullable [] scopeDepths;
   private int scopeSize;
+  private int bindDepth;
   // Results of the most recent analyze call, read by the caller before analyzing a sibling.
   private int minDepth;
   private boolean pure;
@@ -211,6 +212,21 @@ final class Optimizer {
     return (n.analysis & 1) != 0 && (n.analysis >>> 1) - 2 > depth;
   }
 
+  // TruffleCEL imports cel.@lazyBind as a macro. Other producers encode a binding as
+  // a zero-iteration comprehension whose result sees the initialized accumulator.
+  private static boolean isBind(ExprNode n) {
+    if (n.kind == ExprNode.Kind.MACRO) return n.name.equals("bind");
+    if (n.kind != ExprNode.Kind.COMPREHENSION) return false;
+    String[] names = n.names();
+    return names[1].equals("#unused")
+        && n.children[0].kind == ExprNode.Kind.LIST
+        && n.children[0].children.length == 0
+        && n.children[2].kind == ExprNode.Kind.CONSTANT
+        && Boolean.FALSE.equals(n.children[2].value)
+        && n.children[3].kind == ExprNode.Kind.IDENT
+        && n.children[3].name.equals(names[0]);
+  }
+
   /**
    * Validators, analysis and constant-pattern precompilation in one post-order traversal. {@code
    * depth} counts the binders enclosing {@code n}; the result is left in {@link #minDepth} and
@@ -236,6 +252,12 @@ final class Optimizer {
       nesting++;
       if (env.comprehensionNesting > 0 && nesting > env.comprehensionNesting)
         issue(CelException.Code.RESOURCE_EXHAUSTED, "comprehension nesting limit exceeded", n);
+    }
+    boolean binding = env.bindNesting >= 0 && isBind(n);
+    if (binding) {
+      bindDepth++;
+      if (bindDepth > env.bindNesting)
+        issue(CelException.Code.RESOURCE_EXHAUSTED, "cel.bind nesting limit exceeded", n);
     }
     if (env.homogeneousLiterals) {
       if (n.kind == ExprNode.Kind.LIST) uniform(n.children, 0, 1, "list element");
@@ -320,6 +342,7 @@ final class Optimizer {
       }
     }
     if (clean && min > depth) candidates = true;
+    if (binding) bindDepth--;
     return record(n, min, clean);
   }
 

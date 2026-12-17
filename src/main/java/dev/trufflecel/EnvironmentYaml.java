@@ -194,6 +194,7 @@ public final class EnvironmentYaml {
         case "trufflecel.ast_nodes" -> builder.maxAstNodes(value);
         case "trufflecel.regex_program_size" -> builder.maxRegexProgramSize(value);
         case "trufflecel.regex_parser_tree_size" -> builder.truffleRegexOnly(value);
+        case "trufflecel.bind_nesting" -> builder.maxBindNesting(value);
         case "trufflecel.comprehension_nesting" -> builder.maxComprehensionNesting(value);
         default -> throw new IllegalArgumentException("unsupported environment limit: " + name);
       }
@@ -295,6 +296,8 @@ public final class EnvironmentYaml {
                 limit("trufflecel.evaluation_budget", environment.budget)));
     if (environment.comprehensionNesting > 0)
       limits.add(limit("trufflecel.comprehension_nesting", environment.comprehensionNesting));
+    if (environment.bindNesting >= 0)
+      limits.add(limit("trufflecel.bind_nesting", environment.bindNesting));
     data.put("limits", limits);
     if (environment.expectedResultType != null)
       data.put("result_type", typeData(environment.expectedResultType));

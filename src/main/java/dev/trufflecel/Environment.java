@@ -73,7 +73,7 @@ public final class Environment {
   final List<Macro> customMacros;
   final Set<String> standardMacros;
   final long budget;
-  final int maxSourceLength, maxDepth, comprehensionNesting;
+  final int maxSourceLength, maxDepth, comprehensionNesting, bindNesting;
   final Validation validation;
   final boolean homogeneousLiterals, commonSubexpressions;
   final List<Validator> validators;
@@ -109,6 +109,7 @@ public final class Environment {
     maxSourceLength = b.maxSourceLength;
     maxDepth = b.maxDepth;
     comprehensionNesting = b.comprehensionNesting;
+    bindNesting = b.bindNesting;
     validation = b.validation;
     homogeneousLiterals = b.homogeneousLiterals;
     commonSubexpressions = b.commonSubexpressions;
@@ -386,7 +387,7 @@ public final class Environment {
     private final List<Macro> customMacros = new ArrayList<>();
     private Set<String> standardMacros = Macro.STANDARD;
     private long budget = 1_000_000;
-    private int maxSourceLength = 100_000, maxDepth = 256, comprehensionNesting;
+    private int maxSourceLength = 100_000, maxDepth = 256, comprehensionNesting, bindNesting = -1;
     private Validation validation = Validation.DEFERRED;
     private boolean homogeneousLiterals, commonSubexpressions;
     private final List<Validator> validators = new ArrayList<>();
@@ -424,6 +425,7 @@ public final class Environment {
       maxSourceLength = environment.maxSourceLength;
       maxDepth = environment.maxDepth;
       comprehensionNesting = environment.comprehensionNesting;
+      bindNesting = environment.bindNesting;
       validation = environment.validation;
       homogeneousLiterals = environment.homogeneousLiterals;
       commonSubexpressions = environment.commonSubexpressions;
@@ -718,6 +720,16 @@ public final class Environment {
     public Builder maxComprehensionNesting(int depth) {
       if (depth <= 0) throw new IllegalArgumentException("depth must be positive");
       comprehensionNesting = depth;
+      return this;
+    }
+
+    /**
+     * Limit nested {@code cel.bind} expressions independently of other comprehensions. Zero rejects
+     * all bindings. The default imposes no separate binding limit.
+     */
+    public Builder maxBindNesting(int depth) {
+      if (depth < 0) throw new IllegalArgumentException("binding depth must be nonnegative");
+      bindNesting = depth;
       return this;
     }
 

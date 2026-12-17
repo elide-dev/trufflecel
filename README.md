@@ -165,8 +165,8 @@ are distinct from JVM/JIT throughput. See [methodology and historical reports](d
 
 All **2,771 cases in the pinned 32-file cel-conformance corpus** run without skips, through
 both a test fixture and the shipped protobuf adapter, and through frontend and
-canonical AST paths. An additional 443-case negative/edge table checks rejection
-phase and defined error categories; 376 cases also run against cel-java with both
+canonical AST paths. An additional 449-case negative/edge table checks rejection
+phase and defined error categories; 382 cases also run against cel-java with both
 parsers and optimizer settings, with documented divergences.
 
 This is evidence for the tested contracts, not exhaustive CEL specification

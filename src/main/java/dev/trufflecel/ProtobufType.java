@@ -840,8 +840,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     // extension decodes the same way on each side, whichever operand is on the left. NaN checks
     // then see every extension either adapter decodes, keeping CEL's NaN != NaN rule symmetric.
     ExtensionRegistry registry = comparisonRegistry(left.type, right.type);
-    Message message = Value.parseUnder(left, registry);
-    return message.equals(Value.parseUnder(right, registry)) && reflexive(message);
+    return messageEqual(Value.parseUnder(left, registry), Value.parseUnder(right, registry));
   }
 
   private static ExtensionRegistry registry(Collection<FieldDescriptor> extensions) {
@@ -875,16 +874,51 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
     return registry(byNumber.values());
   }
 
-  // protobuf-java considers NaNs equal; CEL preserves IEEE equality inside messages.
-  private static boolean reflexive(Object value) {
-    if (value instanceof Double d) return !d.isNaN();
-    if (value instanceof Float f) return !f.isNaN();
-    if (value instanceof Message m) {
-      for (Object field : m.getAllFields().values()) if (!reflexive(field)) return false;
-    } else if (value instanceof List<?> list) {
-      for (Object item : list) if (!reflexive(item)) return false;
+  // Java protobuf equality distinguishes signed zeros and equates NaNs. CEL requires IEEE
+  // comparisons even for fields nested in the same message instance.
+  private static boolean messageEqual(Message left, Message right) {
+    if (!left.getUnknownFields().equals(right.getUnknownFields())) return false;
+    var x = left.getAllFields();
+    var y = right.getAllFields();
+    if (!x.keySet().equals(y.keySet())) return false;
+    for (var entry : x.entrySet()) {
+      FieldDescriptor field = entry.getKey();
+      Object a = entry.getValue();
+      Object b = Values.present(y, field);
+      if (field.isMapField()) {
+        var first = mapEntries(field, a);
+        var second = mapEntries(field, b);
+        if (!first.keySet().equals(second.keySet())) return false;
+        for (var item : first.entrySet())
+          if (!fieldEqual(item.getValue(), Values.present(second, item.getKey()))) return false;
+      } else if (field.isRepeated()) {
+        List<?> first = (List<?>) a;
+        List<?> second = (List<?>) b;
+        if (first.size() != second.size()) return false;
+        for (int i = 0; i < first.size(); i++)
+          if (!fieldEqual(first.get(i), second.get(i))) return false;
+      } else if (!fieldEqual(a, b)) return false;
     }
     return true;
+  }
+
+  private static Map<Object, Object> mapEntries(FieldDescriptor field, Object entries) {
+    var key = field.getMessageType().findFieldByNumber(1);
+    var value = field.getMessageType().findFieldByNumber(2);
+    var result = new HashMap<Object, Object>();
+    for (Object element : (List<?>) entries) {
+      Message entry = (Message) element;
+      result.put(entry.getField(key), entry.getField(value));
+    }
+    return result;
+  }
+
+  // Both values originate from the same descriptor, including nested messages.
+  private static boolean fieldEqual(Object left, Object right) {
+    if (left instanceof Double d) return d.doubleValue() == (double) right;
+    if (left instanceof Float f) return f.floatValue() == (float) right;
+    if (left instanceof Message message) return messageEqual(message, (Message) right);
+    return left.equals(right);
   }
 
   private FieldDescriptor field(String name) {

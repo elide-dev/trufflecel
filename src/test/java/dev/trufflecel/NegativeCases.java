@@ -106,7 +106,29 @@ public final class NegativeCases {
       @Nullable String code,
       boolean folds,
       @Nullable String note,
-      @Nullable Upstream pratt) {
+      @Nullable Upstream pratt,
+      @Nullable Boolean defaultProtoResult) {
+    private Upstream(
+        Kind kind,
+        @Nullable Phase phase,
+        @Nullable String code,
+        boolean folds,
+        @Nullable String note,
+        @Nullable Upstream pratt) {
+      this(kind, phase, code, folds, note, pratt, null);
+    }
+
+    static Upstream protoEquality(boolean result) {
+      return new Upstream(
+          Kind.ACCEPTS,
+          null,
+          null,
+          false,
+          "cel-java defaults to Java protobuf equality",
+          null,
+          result);
+    }
+
     public enum Kind {
       REJECTS,
       ACCEPTS,
@@ -937,6 +959,9 @@ public final class NegativeCases {
 
   private static void collections() {
     current = Area.COLLECTIONS;
+    c("ieee-nan-in-list", "d in [d]").bind("d", Double.NaN).value(false);
+    c("ieee-nan-map", "{'k': d} == {'k': d}").bind("d", Double.NaN).value(false);
+    c("ieee-zero-list", "[d] == [0.0]").bind("d", -0.0).value(true);
     c("index-past-end", "xs[5]").error(CelException.Code.INDEX, "INDEX_OUT_OF_BOUNDS");
     c("index-negative", "xs[-1]").error(CelException.Code.INDEX, "INDEX_OUT_OF_BOUNDS");
     c("index-huge", "xs[9223372036854775807]")
@@ -1334,6 +1359,7 @@ public final class NegativeCases {
 
   private static void comprehensions() {
     current = Area.COMPREHENSIONS;
+    c("exists-one-standard-spelling", "xs.existsOne(x, x == 2)").value(true);
     c("map-division-by-zero", "[1, 2, 3].map(i, i / (i - 2))")
         .upstream(Upstream.folds("DIVIDE_BY_ZERO"))
         .strict(CelException.Code.DIVIDE_BY_ZERO)
@@ -1422,6 +1448,18 @@ public final class NegativeCases {
 
   private static void protobuf() {
     current = Area.PROTOBUF;
+    c("proto-signed-zero", PROTO2 + "{single_double: d} == " + PROTO2 + "{single_double: 0.0}")
+        .config(PROTO)
+        .bind("d", -0.0)
+        .upstream(Upstream.protoEquality(false))
+        .value(true);
+    c(
+            "proto-repeated-nan",
+            PROTO2 + "{repeated_double: [d]} == " + PROTO2 + "{repeated_double: [d]}")
+        .config(PROTO)
+        .bind("d", Double.NaN)
+        .upstream(Upstream.protoEquality(true))
+        .value(false);
     c("proto-missing-field", "msg.no_such").config(PROTO).type(CelException.Code.NO_SUCH_FIELD);
     c("proto-nested-missing-field", "msg.single_nested_message.no_such")
         .config(PROTO)

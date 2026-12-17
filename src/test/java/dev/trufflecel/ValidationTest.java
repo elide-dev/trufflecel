@@ -35,6 +35,22 @@ public final class ValidationTest {
   }
 
   @Test
+  public void bindingDepthIsIndependentOfComprehensions() {
+    assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().maxBindNesting(-1));
+    for (var mode : Environment.Validation.values()) {
+      var env = Cel.newBuilder().validation(mode).maxBindNesting(1).build().toBuilder().build();
+      assertEquals(3L, env.compile("cel.bind(a,1,a) + cel.bind(b,2,b)").evaluate());
+      assertEquals(true, env.compile("[1].all(i, cel.bind(v,i,v==1))").evaluate());
+      for (String source :
+          List.of("cel.bind(a,1,cel.bind(b,a,b))", "cel.bind(a,cel.bind(b,2,b),a)"))
+        assertEquals(CelException.Code.RESOURCE_EXHAUSTED, rejects(env, source).code());
+      assertEquals(
+          CelException.Code.RESOURCE_EXHAUSTED,
+          rejects(env.toBuilder().maxBindNesting(0).build(), "cel.bind(v,1,v)").code());
+    }
+  }
+
+  @Test
   public void strictReportsEveryIssueWithPositions() {
     Environment env = standard(Environment.Validation.STRICT);
     // A fold failure is located where its node occurs, across lines and columns. A non-constant
