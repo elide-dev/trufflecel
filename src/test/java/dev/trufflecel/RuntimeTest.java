@@ -1288,6 +1288,12 @@ public class RuntimeTest {
     assertFalse(equality.test(Map.of("x", left, "y", unknownKey)));
     assertFalse(equality.test(Map.of("y", left, "x", unknownKey)));
     assertFalse(Cel.compile("'missing' in x").test(Map.of("x", left)));
+
+    var unresolvedKey = Unknown.of("key");
+    var complete = Map.of("shared", 1L, "other", 2L);
+    var partial = Map.of("shared", 1L, unresolvedKey, 2L);
+    assertEquals(unresolvedKey, equality.evaluate(Map.of("x", complete, "y", partial)));
+    assertEquals(unresolvedKey, equality.evaluate(Map.of("x", partial, "y", complete)));
   }
 
   @Test
