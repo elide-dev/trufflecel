@@ -9,12 +9,14 @@ release_version(
     visibility = ["//visibility:public"],
 )
 
+GRAALVM_VERSION = "25.7.0-elide.7"
+
 DEPENDENCIES = {
     "processor": ["org.jspecify:jspecify:1.0.1"],
     "core": [
-        "org.graalvm.polyglot:polyglot:25.7.0-elide.7",
-        "org.graalvm.truffle:truffle-api:25.7.0-elide.7",
-        "org.graalvm.regex:regex:25.7.0-elide.7",
+        "org.graalvm.polyglot:polyglot:" + GRAALVM_VERSION,
+        "org.graalvm.truffle:truffle-api:" + GRAALVM_VERSION,
+        "org.graalvm.regex:regex:" + GRAALVM_VERSION,
         "dev.elide:truffledata-core:0.24.0",
         "com.google.re2j:re2j:1.9",
         "com.google.code.gson:gson:2.15.0",
@@ -23,7 +25,7 @@ DEPENDENCIES = {
     ],
     "protobuf": [
         "dev.elide:trufflecel-core:{version}",
-        "org.graalvm.truffle:truffle-api:25.7.0-elide.7",
+        "org.graalvm.truffle:truffle-api:" + GRAALVM_VERSION,
         "dev.elide:truffledata-core:0.24.0",
         "dev.elide:truffledata-protobuf:0.24.0",
         "dev.elide:truffledata-protobuf-runtime:0.24.0",
@@ -31,13 +33,14 @@ DEPENDENCIES = {
     ],
     "json": [
         "dev.elide:trufflecel-core:{version}",
-        "org.graalvm.shadowed:json:25.7.0-elide.7",
+        "org.graalvm.shadowed:json:" + GRAALVM_VERSION,
     ],
 }
 
 [maven_publication(
     name = module,
     dependencies = dependencies,
+    graalvm_version = GRAALVM_VERSION,
     optional_dependencies = ["com.google.re2j:re2j:1.9"] if module == "core" else [],
     library = "//:trufflecel" + ("" if module == "core" else "-" + module),
     javadoc = "//tools/docs:" + module,

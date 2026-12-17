@@ -18,6 +18,8 @@ class PublicationTest(unittest.TestCase):
         lock = json.loads(Path('maven_install.json').read_text())
         self.assertEqual('4', lock['version'])
         pins = dict(row[0].rsplit(':', 1) for row in lock['artifacts'])
+        graalvm_repo = 'https://maven.elide.dev/gvm-elide/' + pins['org.graalvm.polyglot:polyglot']
+        self.assertIn(graalvm_repo + '/', lock['repositories'])
         with tempfile.TemporaryDirectory() as temporary:
             repo = Path(temporary)
             stage(base, repo, version)
@@ -26,6 +28,11 @@ class PublicationTest(unittest.TestCase):
                 directory = repo / 'dev/elide' / artifact
                 prefix = directory / version / (artifact + '-' + version)
                 root = ET.parse(str(prefix) + '.pom').getroot()
+                repositories = {
+                    entry.findtext('m:id', namespaces=NAMESPACE): entry.findtext('m:url', namespaces=NAMESPACE)
+                    for entry in root.findall('m:repositories/m:repository', NAMESPACE)
+                }
+                self.assertEqual(graalvm_repo, repositories['elide-graalvm'])
                 licenses = root.findall('m:licenses/m:license', NAMESPACE)
                 self.assertEqual({entry.findtext('m:name', namespaces=NAMESPACE) for entry in licenses},
                                  {'MIT License', 'Apache License, Version 2.0'})
