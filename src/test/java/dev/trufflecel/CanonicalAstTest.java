@@ -10,6 +10,54 @@ import org.junit.Test;
 
 public final class CanonicalAstTest {
   @Test
+  public void bindLimitRecognizesImportedBindings() {
+    var env = Cel.newBuilder().maxBindNesting(0).build();
+    var lazy = CanonicalAst.parse(Cel.newBuilder().build(), "cel.bind(v, 2, v)");
+    var empty = expr("list_expr", message("cel.expr.Expr.CreateList"));
+    var acc = expr("ident_expr", message("cel.expr.Expr.Ident", "name", "a"));
+    var expanded = importedBinding(empty, lit(false), acc);
+    for (Message tree : List.of(lazy, expanded))
+      assertEquals(
+          CelException.Code.RESOURCE_EXHAUSTED,
+          assertThrows(CelException.class, () -> program(env, tree)).code());
+    var one = expr("list_expr", message("cel.expr.Expr.CreateList", "elements", List.of(lit(1L))));
+    var iter = expr("ident_expr", message("cel.expr.Expr.Ident", "name", "#unused"));
+    for (Message ordinary :
+        List.of(
+            ast(loop(empty, lit(false))),
+            importedBinding(one, lit(false), acc),
+            importedBinding(call("_+_", empty, one), lit(false), acc),
+            importedBinding(empty, lit(true), acc),
+            importedBinding(empty, call("_==_", lit(1L), lit(2L)), acc),
+            importedBinding(empty, lit(false), lit(1L)),
+            importedBinding(empty, lit(false), iter))) {
+      assertEquals(2L, program(env, ordinary).evaluate());
+    }
+  }
+
+  private static Message importedBinding(Message range, Message condition, Message step) {
+    return ast(
+        expr(
+            "comprehension_expr",
+            message(
+                "cel.expr.Expr.Comprehension",
+                "iter_var",
+                "#unused",
+                "accu_var",
+                "a",
+                "iter_range",
+                range,
+                "accu_init",
+                lit(1L),
+                "loop_condition",
+                condition,
+                "loop_step",
+                step,
+                "result",
+                lit(2L))));
+  }
+
+  @Test
   public void canonicalParseSharesCodePointSourceLimits() {
     Environment env = Cel.newBuilder().maxSourceLength(3).build();
     assertEquals("😀", program(env, CanonicalAst.parse(env, "'😀'")).evaluate());

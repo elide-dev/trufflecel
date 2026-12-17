@@ -74,6 +74,19 @@ public class LibraryPolicyTest {
             .build()
             .compile("[1].first()")
             .evaluate());
+    disabled(
+        Cel.newBuilder().libraries(Map.of("optional", 0)).build(),
+        "optional.unwrap([optional.of(1)])");
+    disabled(
+        Cel.newBuilder().libraries(Map.of("optional", 1)).build(),
+        "optional.unwrap([optional.of(1)])");
+    assertEquals(
+        List.of(1L),
+        Cel.newBuilder()
+            .libraries(Map.of("optional", 2))
+            .build()
+            .compile("optional.unwrap([optional.of(1)])")
+            .evaluate());
     disabled(Cel.newBuilder().libraries(Map.of()).build(), "regex.replace('a', 'a', 'b')");
     assertEquals(
         "b",

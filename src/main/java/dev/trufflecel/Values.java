@@ -11,6 +11,17 @@ import org.jspecify.annotations.Nullable;
 final class Values {
   private Values() {}
 
+  /**
+   * Maximum value nesting depth traversed by {@link #out}, {@link #equal} and {@link #equalDeep}
+   * before the evaluation reports {@link CelException.Code#RESOURCE_EXHAUSTED}. Guest-built values
+   * can nest arbitrarily deep (a comprehension whose loop step wraps the accumulator in list
+   * literals), and host stack overflow otherwise escapes the API as a raw {@link
+   * StackOverflowError}. Source-level literals and host-supplied data are bounded by the
+   * parser/import/ingestion depth limits, so this threshold stays well above the legitimate maximum
+   * (512) while comfortably below the default-thread-stack overflow depth.
+   */
+  static final int VALUES_DEPTH_LIMIT = 1000;
+
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static Object in(@Nullable Object v) {
     // Canonical scalar inputs have no nested data to count or snapshot.
@@ -25,6 +36,13 @@ final class Values {
     if (v instanceof Owned) return v;
     if (depth > 100 || --remaining[0] < 0)
       throw error(CelException.Code.RESOURCE_EXHAUSTED, "host data limit exceeded");
+    if (v instanceof OptionalValue o) {
+      if (!o.present()) return o;
+      Object normalized = in(o.value(), depth + 1, remaining);
+      @SuppressWarnings("ReferenceEquality") // in returns its argument when already canonical
+      boolean unchanged = normalized == o.value();
+      return unchanged ? o : OptionalValue.of(normalized);
+    }
     if (v == null) return CelNull.INSTANCE;
     if (v instanceof Byte || v instanceof Short || v instanceof Integer)
       return ((Number) v).longValue();
@@ -34,7 +52,10 @@ final class Values {
       // Host size is only a bounded allocation hint; traversal enforces the actual node budget.
       int size = Math.clamp(m.size(), 0, 1024);
       OwnedMap snapshot = new OwnedMap(m, size, depth, remaining);
-      return ownedMapView(snapshot.fallback != null ? snapshot.fallback : snapshot);
+      // Carry the cross-numeric read index whether the snapshot used its fast path or fell back;
+      // the fallback LinkedHashMap holds all entries, while the index spans every numeric key.
+      Map<Object, Object> storage = snapshot.fallback != null ? snapshot.fallback : snapshot;
+      return ownedMapView(storage, snapshot.numericKeys);
     }
     if (v instanceof List<?> values) {
       int size = values.size();
@@ -75,6 +96,27 @@ final class Values {
   /** Already-canonical immutable container that needs no host-ingestion snapshotting. */
   interface Owned {}
 
+  /**
+   * Package-private marker wrapping a payload already converted to host form by {@link #out}; the
+   * {@link OptionalValue} canonical constructor unwraps it without re-canonicalizing, so the
+   * converted payload survives across the host boundary.
+   */
+  record Surface(@Nullable Object payload) {}
+
+  /**
+   * Read-side cross-numeric key index mirroring the construction-side {@code
+   * HostCollections.NumericKeyMap} index, carried by frozen map views so {@link #key} resolves
+   * cross-numeric (e.g. {@code Long} vs {@code UInt}) lookups in O(1) instead of linearly scanning
+   * {@link Map#keySet}. The index maps the canonical {@link BigInteger} form of a numeric key to
+   * the actual stored key object; it covers every {@code Long}/{@code UInt} key the map can hold,
+   * so it answers a missing canonical authoritatively without a scan.
+   */
+  interface Lookup {
+    boolean hasNumericIndex();
+
+    @Nullable Object numericKey(@Nullable BigInteger canonical);
+  }
+
   /** Compact insertion-ordered snapshots, with bounded hash chains and a collision fallback. */
   private static final class OwnedMap extends AbstractMap<Object, Object> {
     private final Object[] entries;
@@ -83,6 +125,11 @@ final class Values {
     private final int buckets;
     private int length;
     private @Nullable Map<Object, Object> fallback;
+    // Cross-numeric (Long/UInt) read index: canonical BigInteger -> actual stored key, so that
+    // Values.key resolves cross-type numeric lookups in O(1) instead of the prior linear keySet
+    // scan. Built alongside every put (fast and fallback paths); carried by the frozen
+    // OwnedMapView.
+    private @Nullable Map<BigInteger, Object> numericKeys;
 
     private OwnedMap(Map<?, ?> source, int size, int depth, int[] remaining) {
       buckets = Math.max(1, Integer.highestOneBit(Math.max(1, size) - 1) << 1);
@@ -98,6 +145,13 @@ final class Values {
     }
 
     private void putNormalized(Object key, Object value) {
+      // Record every Long/UInt key before any dedup/insert branch so the read index is complete
+      // across the fast path and the collision fallback. putIfAbsent keeps the first stored key
+      // for a canonical value, matching the scan's first-in-iteration-order resolution.
+      if (key instanceof Long || key instanceof UInt) {
+        if (numericKeys == null) numericKeys = new HashMap<>();
+        numericKeys.putIfAbsent(numericCanonical(key), key);
+      }
       if (fallback != null) {
         fallback.put(key, value);
         return;
@@ -219,6 +273,16 @@ final class Values {
     return new OwnedMapView(values);
   }
 
+  /**
+   * Variant carrying a pre-built cross-numeric read index (canonical {@link BigInteger} -> actual
+   * stored key) from a builder/snapshot, so {@link #key} resolves cross-type {@code Long}/{@code
+   * UInt} lookups in O(1) instead of scanning {@link Map#keySet}.
+   */
+  static Map<?, ?> ownedMapView(
+      Map<Object, Object> values, @Nullable Map<BigInteger, Object> numericKeys) {
+    return new OwnedMapView(values, numericKeys);
+  }
+
   /** Owned immutable array or an immutable, canonical protobuf scalar range. */
   static final class OwnedList extends AbstractList<Object> implements RandomAccess, Owned {
     // OwnedList is immutable; the rule counts every AbstractList subclass as a mutable collection.
@@ -259,17 +323,35 @@ final class Values {
   }
 
   /** Unmodifiable view of an already-canonical map snapshot; marked so wrappers pass it through. */
-  static final class OwnedMapView extends AbstractMap<Object, Object> implements Owned {
+  static final class OwnedMapView extends AbstractMap<Object, Object> implements Owned, Lookup {
     private final Map<Object, Object> delegate;
     // The unmodifiable JDK wrapper enforces mutation rejection (put/remove/clear) from JDK code,
     // avoiding runtime-compilation-blocklist stack walks in our own mutation overrides.
     private final Map<Object, Object> unmodifiable;
     private final Set<Entry<Object, Object>> entries;
+    // Cross-numeric read index carried from the builder/snapshot; null means no index is available
+    // (e.g. already-canonical protobuf maps), so Values.key keeps the prior scan for that view.
+    private final @Nullable Map<BigInteger, Object> numericKeys;
 
     OwnedMapView(Map<Object, Object> delegate) {
+      this(delegate, null);
+    }
+
+    OwnedMapView(Map<Object, Object> delegate, @Nullable Map<BigInteger, Object> numericKeys) {
       this.delegate = delegate;
       this.unmodifiable = Collections.unmodifiableMap(delegate);
       this.entries = this.unmodifiable.entrySet();
+      this.numericKeys = numericKeys;
+    }
+
+    @Override
+    public boolean hasNumericIndex() {
+      return numericKeys != null;
+    }
+
+    @Override
+    public @Nullable Object numericKey(@Nullable BigInteger canonical) {
+      return numericKeys == null ? null : numericKeys.get(canonical);
     }
 
     @Override
@@ -343,16 +425,31 @@ final class Values {
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static @Nullable Object out(Object v) {
+    return out(v, 0);
+  }
+
+  @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
+  private static @Nullable Object out(Object v, int depth) {
+    if (depth > VALUES_DEPTH_LIMIT)
+      throw error(CelException.Code.RESOURCE_EXHAUSTED, "value nesting depth limit exceeded");
     if (v == CelNull.INSTANCE) return null;
     if (v instanceof Bytes b) return b.toByteArray();
+    if (v instanceof OptionalValue o) {
+      if (!o.present()) return o;
+      Object payload = o.value();
+      Object converted = out(payload, depth + 1);
+      @SuppressWarnings("ReferenceEquality") // out returns its argument when no conversion occurs
+      boolean unchanged = converted == payload;
+      return unchanged ? o : new OptionalValue(true, new Surface(converted));
+    }
     if (v instanceof List<?> l) {
       var r = new ArrayList<Object>();
-      l.forEach(value -> r.add(out(value)));
+      l.forEach(value -> r.add(out(value, depth + 1)));
       return Collections.unmodifiableList(r);
     }
     if (v instanceof Map<?, ?> m) {
       var r = new LinkedHashMap<Object, Object>();
-      m.forEach((k, value) -> r.put(out(k), out(value)));
+      m.forEach((k, value) -> r.put(out(k, depth + 1), out(value, depth + 1)));
       return Collections.unmodifiableMap(r);
     }
     return v;
@@ -381,6 +478,16 @@ final class Values {
     return v instanceof Long || v instanceof UInt || v instanceof Double;
   }
 
+  /**
+   * Canonical {@link BigInteger} form of a {@code Long}/{@code UInt} key, or {@code null}
+   * otherwise.
+   */
+  static @Nullable BigInteger numericCanonical(Object key) {
+    return key instanceof Long l
+        ? BigInteger.valueOf(l)
+        : key instanceof UInt u ? u.toBigInteger() : null;
+  }
+
   static BigDecimal decimal(Object v) {
     if (v instanceof Long l) return BigDecimal.valueOf(l);
     if (v instanceof UInt u) return new BigDecimal(u.toBigInteger());
@@ -389,8 +496,15 @@ final class Values {
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static boolean equal(Object a, Object b) {
+    return equal(a, b, 0);
+  }
+
+  @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
+  private static boolean equal(Object a, Object b, int depth) {
+    if (depth > VALUES_DEPTH_LIMIT)
+      throw error(CelException.Code.RESOURCE_EXHAUSTED, "value nesting depth limit exceeded");
     if (a instanceof OptionalValue x && b instanceof OptionalValue y)
-      return x.present() == y.present() && (!x.present() || equal(x.value(), y.value()));
+      return x.present() == y.present() && (!x.present() || equal(x.value(), y.value(), depth + 1));
     if (a instanceof Long x && b instanceof Long y) return x.longValue() == y.longValue();
     if (a instanceof UInt x && b instanceof UInt y) return x.bits() == y.bits();
     if (a instanceof Double x && b instanceof Double y) return x.doubleValue() == y.doubleValue();
@@ -406,14 +520,14 @@ final class Values {
     if (a instanceof CelType x && b instanceof CelType y) return x.name().equals(y.name());
     if (a instanceof List<?> x && b instanceof List<?> y) {
       if (x.size() != y.size()) return false;
-      for (int i = 0; i < x.size(); i++) if (!equal(x.get(i), y.get(i))) return false;
+      for (int i = 0; i < x.size(); i++) if (!equal(x.get(i), y.get(i), depth + 1)) return false;
       return true;
     }
     if (a instanceof Map<?, ?> x && b instanceof Map<?, ?> y) {
       if (x.size() != y.size()) return false;
       for (var entry : x.entrySet()) {
         Object key = key(y, entry.getKey());
-        if (key == null || !equal(entry.getValue(), present(y, key))) return false;
+        if (key == null || !equal(entry.getValue(), present(y, key), depth + 1)) return false;
       }
       return true;
     }
@@ -423,7 +537,7 @@ final class Values {
       var yf = y.fields();
       if (xf.size() != yf.size()) return false;
       for (var entry : xf.entrySet())
-        if (!yf.containsKey(entry.getKey()) || !equal(entry.getValue(), yf.get(entry.getKey())))
+        if (!yf.containsKey(entry.getKey()) || !equal(entry.getValue(), yf.get(entry.getKey()), 0))
           return false;
       return true;
     }
@@ -452,19 +566,26 @@ final class Values {
    */
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static Object equalDeep(Object a, Object b, ObjectType @Nullable [] types) {
+    return equalDeep(a, b, types, 0);
+  }
+
+  @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
+  private static Object equalDeep(Object a, Object b, ObjectType @Nullable [] types, int depth) {
+    if (depth > VALUES_DEPTH_LIMIT)
+      throw error(CelException.Code.RESOURCE_EXHAUSTED, "value nesting depth limit exceeded");
     if (types != null)
       for (ObjectType type : types) if (type.accepts(a) && type.accepts(b)) return type.equal(a, b);
     if (a instanceof Unknown u) return b instanceof Unknown v ? u.merge(v) : u;
     if (b instanceof Unknown u) return u;
     if (a instanceof OptionalValue x && b instanceof OptionalValue y) {
       if (x.present() != y.present()) return Boolean.FALSE;
-      return x.present() ? equalDeep(x.value(), y.value(), types) : Boolean.TRUE;
+      return x.present() ? equalDeep(x.value(), y.value(), types, depth + 1) : Boolean.TRUE;
     }
     if (a instanceof List<?> x && b instanceof List<?> y) {
       if (x.size() != y.size()) return Boolean.FALSE;
       Unknown unknown = null;
       for (int i = 0; i < x.size(); i++) {
-        Object r = equalDeep(x.get(i), y.get(i), types);
+        Object r = equalDeep(x.get(i), y.get(i), types, depth + 1);
         if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
         else if (Boolean.FALSE.equals(r)) return Boolean.FALSE;
       }
@@ -476,7 +597,7 @@ final class Values {
       for (var entry : x.entrySet()) {
         Object key = key(y, entry.getKey());
         if (key == null) return Boolean.FALSE;
-        Object r = equalDeep(entry.getValue(), present(y, key), types);
+        Object r = equalDeep(entry.getValue(), present(y, key), types, depth + 1);
         if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
         else if (Boolean.FALSE.equals(r)) return Boolean.FALSE;
       }
@@ -504,8 +625,21 @@ final class Values {
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static @Nullable Object key(Map<?, ?> map, Object key) {
     if (map.containsKey(key)) return key;
-    if (numeric(key))
-      for (Object candidate : map.keySet()) if (equal(candidate, key)) return candidate;
+    if (!numeric(key)) return null;
+    // Cross-type numeric keys (e.g. Long vs UInt) miss the class-strict containsKey but may still
+    // match a stored key of the other numeric type. Resolve via the BigInteger cross-numeric index
+    // carried by owned views (Values.Lookup) in O(1); when the index spans every Long/UInt key the
+    // map can hold, a miss is authoritative and no scan runs — closing the read-path DoS that
+    // Values.equal/indexing/`in` shared under one uncharged per-node tick. Views without a builder
+    // index (e.g. already-canonical protobuf maps) and bare Maps still take the prior keySet scan.
+    // Doubles are not valid map keys and have no cross-type counterpart at construction time, so
+    // they keep the prior scan semantics — matching NumericKeyMap's Long/UInt-only index scope.
+    if (map instanceof Lookup l && !(key instanceof Double)) {
+      Object candidate = l.numericKey(numericCanonical(key));
+      if (candidate != null && equal(candidate, key)) return candidate;
+      if (l.hasNumericIndex()) return null; // Authoritative: the index covers every Long/UInt key.
+    }
+    for (Object candidate : map.keySet()) if (equal(candidate, key)) return candidate;
     return null;
   }
 

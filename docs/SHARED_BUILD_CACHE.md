@@ -26,9 +26,12 @@ long-lived cache key is added to the action. Bazel retains its existing BuildBud
 API-key permissions, separate from the HTTP gateway's repository/ref isolation.
 The action does not install either client or change the pinned JDK/toolchains.
 
-The checked-in workflow routes fork PRs to hosted local execution without
-BuildBuddy secrets. A contributor can edit workflow YAML, so that condition alone
-is not an authorization boundary. Organization policy requires maintainer
+The required GitHub checks use GitHub-hosted runners for pull requests. Same-repository
+pull requests use hosted BuildBuddy remote execution and cache when a key is configured.
+Fork PRs use local execution on the hosted runner without BuildBuddy secrets.
+Main and manual runs can use the private GCP runner and shared cache. A contributor
+can edit workflow YAML, so that condition alone is not an authorization boundary.
+Organization policy requires maintainer
 approval for every outside contributor's workflow run. Before approving, review
 workflow changes and reject attempts to request private runners or privileged
 contexts; the private runner group does not itself restrict workflow files.

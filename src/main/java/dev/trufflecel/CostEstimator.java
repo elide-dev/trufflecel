@@ -178,20 +178,35 @@ public final class CostEstimator {
       return base;
     }
 
-    // Whether a binary '+' could feed the runtime's length-proportional String/Bytes charge. The
-    // charge fires only when both operands are String or both are Bytes, so reporting unbounded
-    // is required unless each operand is provably something else. A typed numeric/list/timestamp/
-    // duration operand keeps the existing flat charge; dyn and untyped operands are conservative.
-    // The checker requires every '+' CALL to have exactly two arguments, so node.children[0]/[1]
-    // are always present here.
+    // Whether a binary '+' could feed the runtime's length-proportional String/Bytes charge
+    // (Functions.apply). The charge fires only when both operands are String or both are Bytes, so
+    // reporting unbounded is required unless each operand is PROVABLY non-text at plan time. The
+    // runtime does not validate activation binding values against declared variable types, so a
+    // host
+    // can bind a String or Bytes under any declared type and the runtime '+' charges by runtime
+    // class; the checker-assigned static type is therefore not proof of the runtime type, and an
+    // identifier, select, index, call, macro or comprehension result may all carry such a value.
+    // Only a constant (literal or folded subtree, whose value is fixed at plan time) or a list/map
+    // literal (which always produces a collection) is provably non-text. A folded '+' itself never
+    // reaches here: cost() returns node.fold.cost() for it. The checker requires every '+' CALL to
+    // have exactly two arguments, so node.children[0]/[1] are always present here.
     private static boolean maybeTextConcat(ExprNode node) {
       return node.name.equals("+") && maybeText(node.children[0]) && maybeText(node.children[1]);
     }
 
     private static boolean maybeText(ExprNode operand) {
-      // The checker assigns every operand a type before costs are estimated.
-      CelType type = Objects.requireNonNull(operand.checkedType).unwrapped();
-      return type.isDyn() || type.equals(CelType.STRING) || type.equals(CelType.BYTES);
+      // A folded subtree's value is fixed at plan time, so inspect it directly.
+      if (operand.fold != null) {
+        Object value = operand.fold.value();
+        return value instanceof String || value instanceof Bytes;
+      }
+      return switch (operand.kind) {
+        // A constant literal's value is fixed at plan time; list/map literals always produce
+        // collections, never String/Bytes. All other operands may carry a type-confused binding.
+        case CONSTANT -> operand.value instanceof String || operand.value instanceof Bytes;
+        case LIST, MAP -> false;
+        default -> true;
+      };
     }
 
     private long macro(ExprNode node) {

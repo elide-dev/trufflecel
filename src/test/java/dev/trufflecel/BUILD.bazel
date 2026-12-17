@@ -164,6 +164,12 @@ java_plugin(
     deps = ["@maven//:org_graalvm_truffle_truffle_dsl_processor"],
 )
 
+java_plugin(
+    name = "truffle_processor",
+    processor_class = "com.oracle.truffle.dsl.processor.TruffleProcessor",
+    deps = ["@maven//:org_graalvm_truffle_truffle_dsl_processor"],
+)
+
 java_test(
     name = "instrumentation",
     srcs = ["InstrumentationTest.java"],
@@ -304,6 +310,17 @@ java_test(
 )
 
 java_test(
+    name = "containerBindingCacheBug",
+    srcs = ["ContainerBindingCacheBugTest.java"],
+    test_class = "dev.trufflecel.ContainerBindingCacheBugTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "validation",
     srcs = ["ValidationTest.java"],
     test_class = "dev.trufflecel.ValidationTest",
@@ -348,6 +365,19 @@ java_test(
     deps = [
         ":test_support",
         "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "standardNameMatchRepro",
+    srcs = ["StandardNameMatchReproTest.java"],
+    test_class = "dev.trufflecel.StandardNameMatchReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
         "@maven//:junit_junit",
     ],
 )
@@ -603,6 +633,17 @@ java_test(
 )
 
 java_test(
+    name = "conditionalStepUnknownRepro",
+    srcs = ["ConditionalStepUnknownReproTest.java"],
+    test_class = "dev.trufflecel.ConditionalStepUnknownReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "pojoProcessor",
     srcs = ["PojoProcessorTest.java"],
     test_class = "dev.trufflecel.PojoProcessorTest",
@@ -704,6 +745,17 @@ java_test(
 )
 
 java_test(
+    name = "timestampRfc3339",
+    srcs = ["TimestampRfc3339Test.java"],
+    test_class = "dev.trufflecel.TimestampRfc3339Test",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "re2NestedPatternRepro",
     srcs = ["Re2NestedPatternReproTest.java"],
     test_class = "dev.trufflecel.Re2NestedPatternReproTest",
@@ -718,6 +770,17 @@ java_test(
     name = "optionalValue",
     srcs = ["OptionalValueTest.java"],
     test_class = "dev.trufflecel.OptionalValueTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "optionalBoundary",
+    srcs = ["OptionalBoundaryTest.java"],
+    test_class = "dev.trufflecel.OptionalBoundaryTest",
     deps = [
         ":test_support",
         "//:trufflecel",
@@ -753,6 +816,17 @@ java_test(
     name = "deepPatternRepro",
     srcs = ["DeepPatternReproTest.java"],
     test_class = "dev.trufflecel.DeepPatternReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "emptyUnknownRepro",
+    srcs = ["EmptyUnknownReproTest.java"],
+    test_class = "dev.trufflecel.EmptyUnknownReproTest",
     deps = [
         ":test_support",
         "//:trufflecel",
@@ -821,6 +895,18 @@ java_test(
 )
 
 java_test(
+    name = "numericKeyReadPathDoSRegression",
+    srcs = ["NumericKeyReadPathDoSRegressionTest.java"],
+    test_class = "dev.trufflecel.NumericKeyReadPathDoSRegressionTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "primitiveArraySnapshot",
     srcs = ["PrimitiveArraySnapshotTest.java"],
     test_class = "dev.trufflecel.PrimitiveArraySnapshotTest",
@@ -832,9 +918,35 @@ java_test(
 )
 
 java_test(
+    name = "ownedArrayLeakRepro",
+    srcs = ["OwnedArrayLeakReproTest.java"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    plugins = [":truffle_processor"],
+    test_class = "dev.trufflecel.OwnedArrayLeakReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:dev_elide_truffledata_core",
+        "@maven//:junit_junit",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+java_test(
     name = "dottedInference",
     srcs = ["DottedInferenceTest.java"],
     test_class = "dev.trufflecel.DottedInferenceTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "dottedDeclaration",
+    srcs = ["DottedDeclarationTest.java"],
+    test_class = "dev.trufflecel.DottedDeclarationTest",
     deps = [
         ":test_support",
         "//:trufflecel",
@@ -863,5 +975,67 @@ java_test(
         "//:trufflecel-protobuf",
         "@maven//:com_google_protobuf_protobuf_java",
         "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "protoHasPartialRepro",
+    srcs = ["ProtoHasPartialReproTest.java"],
+    test_class = "dev.trufflecel.ProtoHasPartialReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "deepNestingRepro",
+    srcs = ["DeepNestingReproTest.java"],
+    test_class = "dev.trufflecel.DeepNestingReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "editorIdUniqueness",
+    srcs = ["EditorIdUniquenessTest.java"],
+    test_class = "dev.trufflecel.EditorIdUniquenessTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "maskedNanRepro",
+    srcs = ["MaskedNanReproTest.java"],
+    test_class = "dev.trufflecel.MaskedNanReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "writeMemberLeakRepro",
+    srcs = ["WriteMemberLeakReproTest.java"],
+    test_class = "dev.trufflecel.WriteMemberLeakReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+        "@maven//:org_graalvm_polyglot_polyglot",
     ],
 )

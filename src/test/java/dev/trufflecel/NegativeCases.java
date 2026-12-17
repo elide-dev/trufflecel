@@ -92,7 +92,7 @@ public final class NegativeCases {
   }
 
   /**
-   * Recorded behavior of cel-java 0.15.0 for the checked source. {@code folds} marks an intentional
+   * Recorded behavior of cel-java 0.16.0 for the checked source. {@code folds} marks an intentional
    * constant-evaluation failure: cel-java's optimized configuration rejects the expression at
    * optimization time, while its plain configurations fail at evaluation with {@code code}.
    * TruffleCEL's deferred policy raises the same failure at evaluation, and every folded case also
@@ -106,7 +106,29 @@ public final class NegativeCases {
       @Nullable String code,
       boolean folds,
       @Nullable String note,
-      @Nullable Upstream pratt) {
+      @Nullable Upstream pratt,
+      @Nullable Boolean defaultProtoResult) {
+    private Upstream(
+        Kind kind,
+        @Nullable Phase phase,
+        @Nullable String code,
+        boolean folds,
+        @Nullable String note,
+        @Nullable Upstream pratt) {
+      this(kind, phase, code, folds, note, pratt, null);
+    }
+
+    static Upstream protoEquality(boolean result) {
+      return new Upstream(
+          Kind.ACCEPTS,
+          null,
+          null,
+          false,
+          "cel-java defaults to Java protobuf equality",
+          null,
+          result);
+    }
+
     public enum Kind {
       REJECTS,
       ACCEPTS,
@@ -594,10 +616,6 @@ public final class NegativeCases {
   // by the adapter (NO_OVERLOAD for the fixture, INVALID_ARGUMENT for the shipped adapter).
   private static final Outcome ILL_TYPED_CONSTRUCTION = Outcome.error(Phase.EVALUATE, null);
   private static final Upstream LIMIT = Upstream.notApplicable("TruffleCEL resource limit");
-  private static final Upstream WKT_UNVALIDATED =
-      Upstream.diverges(
-          Upstream.accepts(),
-          "cel-java does not validate Duration and Timestamp ranges in message literals");
   private static final String TIME_RANGE =
       "cel-java reports timestamp and duration range failures as INTERNAL_ERROR";
   private static final String OPTIONAL_VALUE =
@@ -837,14 +855,12 @@ public final class NegativeCases {
         .bind("dynv", Unknown.of("dynv"))
         .bind("y", Unknown.of("y"))
         .unknown("dynv", "y");
+    // A failing constant index operand cannot be reported as certain when the other operand may
+    // be Unknown at runtime, since Unknown wins over the captured error in INDEX evaluation.
     c("unknown-index-beats-key-error", "dynv[1/0]")
         .bind("dynv", Unknown.of("dynv"))
-        .strict(CelException.Code.DIVIDE_BY_ZERO)
         .unknown("dynv");
-    c("unknown-index-beats-receiver-error", "dyn(1/0)[y]")
-        .bind("y", Unknown.of("y"))
-        .strict(CelException.Code.DIVIDE_BY_ZERO)
-        .unknown("y");
+    c("unknown-index-beats-receiver-error", "dyn(1/0)[y]").bind("y", Unknown.of("y")).unknown("y");
     c("unknown-range", "xs.all(i, i > 0)").bind("xs", Unknown.of("xs")).unknown("xs");
     c("unknown-in-all", "[1, 2].all(i, i > x)").bind("x", x).unknown("x");
     c("unknown-exists-short-circuit", "[1, 2].exists(i, i == x || i == 2)")
@@ -943,6 +959,9 @@ public final class NegativeCases {
 
   private static void collections() {
     current = Area.COLLECTIONS;
+    c("ieee-nan-in-list", "d in [d]").bind("d", Double.NaN).value(false);
+    c("ieee-nan-map", "{'k': d} == {'k': d}").bind("d", Double.NaN).value(false);
+    c("ieee-zero-list", "[d] == [0.0]").bind("d", -0.0).value(true);
     c("index-past-end", "xs[5]").error(CelException.Code.INDEX, "INDEX_OUT_OF_BOUNDS");
     c("index-negative", "xs[-1]").error(CelException.Code.INDEX, "INDEX_OUT_OF_BOUNDS");
     c("index-huge", "xs[9223372036854775807]")
@@ -1086,10 +1105,6 @@ public final class NegativeCases {
         .error(CelException.Code.OVERFLOW);
     c("timestamp-difference-spans-range", "t - timestamp('0001-01-01T00:00:00Z')")
         .bind("t", Instant.parse("9999-12-31T23:59:59Z"))
-        .upstream(
-            Upstream.diverges(
-                Upstream.rejects(Phase.EVALUATE),
-                "cel-java's duration arithmetic overflows below the protobuf Duration range"))
         .value(ANY);
     c("duration-plus-duration-overflow", "dur + dur")
         .bind("dur", Duration.ofSeconds(315576000000L))
@@ -1236,13 +1251,13 @@ public final class NegativeCases {
     c("uint32-wrapper-overflow", "google.protobuf.UInt32Value{value: 4294967296u}")
         .error(CelException.Code.OVERFLOW, "NUMERIC_OVERFLOW");
     c("duration-message-out-of-range", "google.protobuf.Duration{seconds: 999999999999}")
-        .upstream(WKT_UNVALIDATED)
+        .upstream(Upstream.diverges(Upstream.rejects("INTERNAL_ERROR"), TIME_RANGE))
         .error(CelException.Code.OVERFLOW);
     c("duration-message-sign-mismatch", "google.protobuf.Duration{seconds: 1, nanos: -1}")
-        .upstream(WKT_UNVALIDATED)
+        .upstream(Upstream.diverges(Upstream.rejects("INTERNAL_ERROR"), TIME_RANGE))
         .error(CelException.Code.OVERFLOW);
     c("timestamp-message-negative-nanos", "google.protobuf.Timestamp{nanos: -1}")
-        .upstream(WKT_UNVALIDATED)
+        .upstream(Upstream.diverges(Upstream.rejects("INTERNAL_ERROR"), TIME_RANGE))
         .error(CelException.Code.OVERFLOW);
     c("wrapper-unknown-field", "google.protobuf.Int32Value{no: 1}").staticType();
     c("wrapper-field-type", "google.protobuf.Int32Value{value: 'a'}")
@@ -1344,6 +1359,7 @@ public final class NegativeCases {
 
   private static void comprehensions() {
     current = Area.COMPREHENSIONS;
+    c("exists-one-standard-spelling", "xs.existsOne(x, x == 2)").value(true);
     c("map-division-by-zero", "[1, 2, 3].map(i, i / (i - 2))")
         .upstream(Upstream.folds("DIVIDE_BY_ZERO"))
         .strict(CelException.Code.DIVIDE_BY_ZERO)
@@ -1432,6 +1448,18 @@ public final class NegativeCases {
 
   private static void protobuf() {
     current = Area.PROTOBUF;
+    c("proto-signed-zero", PROTO2 + "{single_double: d} == " + PROTO2 + "{single_double: 0.0}")
+        .config(PROTO)
+        .bind("d", -0.0)
+        .upstream(Upstream.protoEquality(false))
+        .value(true);
+    c(
+            "proto-repeated-nan",
+            PROTO2 + "{repeated_double: [d]} == " + PROTO2 + "{repeated_double: [d]}")
+        .config(PROTO)
+        .bind("d", Double.NaN)
+        .upstream(Upstream.protoEquality(true))
+        .value(false);
     c("proto-missing-field", "msg.no_such").config(PROTO).type(CelException.Code.NO_SUCH_FIELD);
     c("proto-nested-missing-field", "msg.single_nested_message.no_such")
         .config(PROTO)
@@ -1451,11 +1479,7 @@ public final class NegativeCases {
         .error(CelException.Code.OVERFLOW, "NUMERIC_OVERFLOW");
     c("proto-literal-enum-overflow", PROTO3 + "{standalone_enum: 2147483648}")
         .config(PROTO)
-        .upstream(
-            Upstream.diverges(
-                Upstream.rejects("INTERNAL_ERROR"),
-                "cel-java reports enum range failures as INTERNAL_ERROR"))
-        .error(CelException.Code.OVERFLOW);
+        .error(CelException.Code.OVERFLOW, "NUMERIC_OVERFLOW");
     c("proto-literal-enum-string", PROTO3 + "{standalone_enum: 'FOO'}")
         .config(PROTO)
         .type(ILL_TYPED_CONSTRUCTION);

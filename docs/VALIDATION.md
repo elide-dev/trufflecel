@@ -14,7 +14,13 @@ of this while building a native image.
 | `validation(Validation.DEFERRED)` | yes | CEL evaluation semantics are unchanged. A constant subexpression that is certain to fail becomes a prebuilt error node that raises the same `CelException.Code` and message, at the same budget cost, when it is evaluated. |
 | `validation(Validation.STRICT)` | no | `compile`, `parse`, `prepare` and `CanonicalAst.check` reject every failure that occurs on every evaluation path, together with every validator finding. All findings are reported in one `CelException`. |
 | `homogeneousLiterals(true)` | no | Rejects list literals whose elements, and map literals whose keys or values, have different static types. Entries of type `dyn` are exempt. Reported under either policy. |
-| `maxComprehensionNesting(depth)` | unlimited | Rejects comprehension macros (`all`, `exists`, `exists_one`, `map`, `filter`, `transform*`, `sortBy`, `cel.bind`) and canonical comprehensions nested deeper than `depth`. Reported under either policy. |
+| `maxComprehensionNesting(depth)` | unlimited | Rejects comprehension macros (`all`, `exists`, `exists_one`, `existsOne`, `map`, `filter`, `transform*`, `sortBy`, `cel.bind`) and canonical comprehensions nested deeper than `depth`. Reported under either policy. |
+| `maxBindNesting(depth)` | unlimited | Counts only nested `cel.bind` expressions, including initializers and bodies. Zero disables bindings. YAML uses `trufflecel.bind_nesting`. |
+
+The binding limit applies before folding under both validation policies. Sibling bindings
+share a depth. Imported trees count both `cel.@lazyBind` and the equivalent empty-range
+comprehension with a `#unused` iterator, false condition and accumulator passthrough.
+The general comprehension limit still applies independently.
 
 ## Diagnostics
 
@@ -96,7 +102,7 @@ could yield an unknown that would win over the error:
 | other macros | the range; bodies may never run |
 | canonical comprehensions | range, accumulator initializer and result |
 | `cel.block` | the result; slots are lazy |
-| selection, indexing, list, map and message literals | all |
+| selection, indexing, list, map and message literals | a child whose every sibling is constant (an unknown sibling wins over an error) |
 
 Literal validators are positional: an invalid constant regular expression, `timestamp('...')`
 or `duration('...')` is reported wherever it appears, including under `&&`.

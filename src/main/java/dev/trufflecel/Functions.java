@@ -5,12 +5,35 @@ import java.math.*;
 import java.nio.ByteBuffer;
 import java.nio.charset.*;
 import java.time.*;
+import java.time.chrono.IsoChronology;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.format.ResolverStyle;
+import java.time.temporal.ChronoField;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
 
 final class Functions {
   private Functions() {}
+
+  private static final DateTimeFormatter RFC3339 =
+      new DateTimeFormatterBuilder()
+          .parseCaseInsensitive()
+          .parseStrict()
+          .append(DateTimeFormatter.ISO_LOCAL_DATE)
+          .appendLiteral('T')
+          .appendValue(ChronoField.HOUR_OF_DAY, 2)
+          .appendLiteral(':')
+          .appendValue(ChronoField.MINUTE_OF_HOUR, 2)
+          .appendLiteral(':')
+          .appendValue(ChronoField.SECOND_OF_MINUTE, 2)
+          .optionalStart()
+          .appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true)
+          .optionalEnd()
+          .appendOffset("+HH:MM", "Z")
+          .toFormatter(Locale.ROOT)
+          .withResolverStyle(ResolverStyle.STRICT)
+          .withChronology(IsoChronology.INSTANCE);
 
   @TruffleBoundary
   static boolean stringPredicate(String name, @Nullable Object left, @Nullable Object right) {
@@ -250,7 +273,8 @@ final class Functions {
       case "timestamp":
         if (v instanceof Instant) return v;
         if (v instanceof Long l) return checkedTimestamp(Instant.ofEpochSecond(l));
-        if (v instanceof String s) return checkedTimestamp(OffsetDateTime.parse(s).toInstant());
+        if (v instanceof String s)
+          return checkedTimestamp(RFC3339.parse(s, OffsetDateTime::from).toInstant());
         break;
       case "duration":
         if (v instanceof Duration) return v;
@@ -262,31 +286,6 @@ final class Functions {
         if (f != null) return Values.in(f.implementation().apply(List.of(v)));
     }
     throw Values.overload(name);
-  }
-
-  // Adapter-corrected equality shared by ==, !=, list `in` membership and `distinct`. A
-  // registered ObjectType may override host equality (e.g. protobuf-java treats NaN == NaN
-  // inside messages, but CEL preserves IEEE NaN != NaN). List and map operands recurse
-  // element-wise through this method so the adapter override also applies to messages nested
-  // inside collections, where Values.equal has no type-specific branch and would fall through
-  // to the host Object.equals (NaN-permissive for protobuf Values).
-  static boolean celEqual(Object a, Object b, Environment env) {
-    for (ObjectType type : env.runtimeObjectTypes)
-      if (type.accepts(a) && type.accepts(b)) return type.equal(a, b);
-    if (a instanceof List<?> x && b instanceof List<?> y) {
-      if (x.size() != y.size()) return false;
-      for (int i = 0; i < x.size(); i++) if (!celEqual(x.get(i), y.get(i), env)) return false;
-      return true;
-    }
-    if (a instanceof Map<?, ?> x && b instanceof Map<?, ?> y) {
-      if (x.size() != y.size()) return false;
-      for (var entry : x.entrySet()) {
-        Object key = Values.key(y, entry.getKey());
-        if (key == null || !celEqual(entry.getValue(), Values.present(y, key), env)) return false;
-      }
-      return true;
-    }
-    return Values.equal(a, b);
   }
 
   private static Object binary(String name, Object a, Object b, Environment env) {

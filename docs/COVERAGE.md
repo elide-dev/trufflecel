@@ -112,7 +112,7 @@ remain package-private; no public API, coverage exclusions or thresholds change.
 ## Negative and error-category matrix
 
 Corpus `eval_error` cases only establish that an error occurred. `NegativeCases` in the test
-support library adds 431 independently specified cases that record the rejection phase
+support library adds 449 independently specified cases that record the rejection phase
 (parse, check or evaluate) and, where the contract defines one, the stable
 `CelException.Code`; no assertion depends on diagnostic wording. Check-phase cases also record
 the outcome when the checker is bypassed, because dynamic integrations and canonical
@@ -122,25 +122,25 @@ the outcome when the checker is bypassed, because dynamic integrations and canon
 | --- | ---: | --- |
 | Malformed input | 71 | Unterminated literals and aggregates, invalid escapes and code points, literal overflow, reserved words, malformed macros and `has()` arguments, lone and trailing commas |
 | Declarations and types | 69 | Operator and function overload mismatches, undeclared references, unregistered types, host function arity and argument types, disabled macros, container resolution, binding/declaration mismatches |
-| Unknown propagation | 46 | Unknown-over-error precedence, short-circuit absorption, aggregates, comprehensions, optionals, host functions, protobuf fields, budget-over-unknown precedence |
-| Resource limits | 18 | Evaluation budgets (including non-absorption by `exists`, `||` and optional fallbacks), depth, nesting and source-length limits, deep parse trees, extension caps |
-| Collections | 35 | Index and key failures, key type equivalence, invalid map keys, duplicate keys, errors inside literals |
-| Arithmetic | 30 | Signed, unsigned, timestamp and duration overflow, division by zero, invalid regular expressions and time zones |
-| Conversions | 32 | Numeric, string, timestamp and duration conversion failures, well-known type constructor ranges |
+| Unknown propagation | 49 | Unknown-over-error precedence, short-circuit absorption, aggregates, comprehensions, optionals, host functions, protobuf fields, budget-over-unknown precedence |
+| Resource limits | 19 | Evaluation budgets (including non-absorption by `exists`, `||` and optional fallbacks), depth, nesting and source-length limits, deep parse trees, extension caps |
+| Collections | 38 | Index and key failures, key type equivalence, invalid map keys, duplicate keys, errors inside literals |
+| Arithmetic | 34 | Signed, unsigned, timestamp and duration overflow, division by zero, invalid regular expressions and time zones |
+| Conversions | 36 | Numeric, string, timestamp and duration conversion failures, well-known type constructor ranges |
 | Short-circuit | 38 | Error absorption by `&&`, `\|\|`, `?:`, `exists`, `all`, optional fallbacks, bindings and blocks |
-| Comprehensions | 18 | Errors inside transforms, filters and nested loops; macro shape errors |
+| Comprehensions | 19 | Errors inside transforms, filters and nested loops; macro shape errors |
 | Optionals | 18 | Absent `value()`, non-optional entries, type mismatches, lazy fallbacks |
-| Protobuf | 56 | Unknown fields, ill-typed and out-of-range construction, null assignment, wrappers, `Any`, `Value`, `Struct`, maps, enums, proto2 defaults, binding type mismatches |
+| Protobuf | 58 | Unknown fields, ill-typed and out-of-range construction, null assignment, wrappers, `Any`, `Value`, `Struct`, maps, enums, proto2 defaults, binding type mismatches |
 
 Every case executes through six paths in `//src/test/java/dev/trufflecel:negativeMatrix`:
 the direct checked frontend, strict compile-time validation, the direct unchecked frontend,
 canonical `ParsedExpr` import, canonical `CheckedExpr` import after a wire round trip, and a
-snapshot activation. The 60 protobuf cases run with both the test fixture adapter and the
-shipped `ProtobufType` adapter (2,946 executions). `//benchmarks:negative_compiled` evaluates every evaluation-phase case
-(404 executions) from forced last-tier guest-compiled code and requires the same phase and
-category as the interpreter. `//benchmarks/representative:negative_differential` runs the 368
-cases that cel-java 0.15.0 can express against its default and Pratt parsers, each with and
-without the constant-folding and subexpression optimizers (1,472 executions), asserting the
+snapshot activation. The 62 protobuf cases run with both the test fixture adapter and the
+shipped `ProtobufType` adapter (3,066 executions). `//benchmarks:negative_compiled` evaluates every evaluation-phase case
+(425 executions) from forced last-tier guest-compiled code and requires the same phase and
+category as the interpreter. `//benchmarks/representative:negative_differential` runs the 382
+cases that cel-java 0.16.0 can express against its default and Pratt parsers, each with and
+without the constant-folding and subexpression optimizers (1,528 executions), asserting the
 recorded upstream phase and `CelErrorCode`.
 
 Optimizer-time failures are encoded explicitly: 41 cases are marked as folded, meaning
@@ -148,21 +148,22 @@ cel-java's optimized configurations reject them with `CelOptimizationException` 
 evaluation while its plain configurations fail at evaluation. TruffleCEL's default policy
 raises the same failures at evaluation from prebuilt error nodes; every case also records its
 outcome under strict validation, which rejects all 41 folded cases at compile time with the
-evaluation category, plus seven more (an invalid constant pattern with a variable receiver, an
-invalid timestamp literal, a `cel.bind` initializer failure, constant duplicate and invalid map
-keys, and the range cap). The table requires a strict outcome for every folded case. See
-[compile-time validation](VALIDATION.md).
+evaluation category. Other strict checks include invalid constant patterns, duplicate
+map keys and the range cap. See [compile-time validation](VALIDATION.md).
 
-The table records 22 divergences, each with its reason; none is hidden by a weaker assertion:
+The table records the reasons for differences between the engines.
 
-- cel-java reports timestamp and duration range failures, enum range failures,
-  `optional.value()` on an absent optional, dynamic field selection on messages and iteration
-  over non-aggregates as `INTERNAL_ERROR`, and string parsing failures as `BAD_FORMAT`.
-- cel-java does not validate `Duration` and `Timestamp` ranges in message literals, rejects
-  double map key literals only at evaluation, accepts duplicate message literal fields,
-  evaluates `cel.bind` initializers lazily, collapses unlimited repeated unary operators, and its
-  duration arithmetic overflows below the protobuf range. Its Pratt parser rejects the lone
-  comma that the grammar (`"[" [ExprList] [","] "]"`) and its default parser accept.
+- cel-java reports timestamp and duration range failures, regex extension validation
+  failures, absent `optional.value()` calls, dynamic field selection on messages and
+  iteration over non-aggregates as `INTERNAL_ERROR`. TruffleCEL preserves its specific
+  error categories.
+- TruffleCEL rejects double map key literals during checking and duplicate message
+  fields during parsing. cel-java defers the first error to evaluation and accepts
+  the duplicate fields.
+- The default parser accepts a lone comma in an empty list, map or message literal.
+  TruffleCEL follows the CEL grammar here. The Pratt parser rejects these forms.
+- Two protobuf cases also compare the default planner with its optional differencer.
+  See [floating-point equality](COMPATIBILITY.md#comparison-with-cel-java-0160).
 
 The differential harness registers the well-known type descriptors with cel-java, so wrapper
 literal construction compares like for like: unknown wrapper fields and ill-typed wrapper

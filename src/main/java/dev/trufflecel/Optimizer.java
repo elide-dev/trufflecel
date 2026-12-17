@@ -100,6 +100,7 @@ final class Optimizer {
   private String @Nullable [] scopeNames;
   private int @Nullable [] scopeDepths;
   private int scopeSize;
+  private int bindDepth;
   // Results of the most recent analyze call, read by the caller before analyzing a sibling.
   private int minDepth;
   private boolean pure;
@@ -148,6 +149,42 @@ final class Optimizer {
     }
   }
 
+  /**
+   * Determines a condition's constant boolean value before the full optimization pass. The analysis
+   * bits that {@link #constantBoolean} relies on are set by {@code analyze} during {@link
+   * #optimize}, which runs only after rule compilation. This method analyzes a clone so the
+   * original tree is left untouched for the later full pass, then delegates to {@link
+   * #constantBoolean}. Closed pure subtrees such as {@code 1 < 2} or {@code mode == "prod"} (where
+   * {@code mode} is an environment constant rewritten to a literal by the Checker) are recognized
+   * as statically true or false, mirroring the fold-aware analysis performed after optimization.
+   */
+  // NullAway: plan-time evaluation executes a closed subtree without a frame (no frame locals).
+  @SuppressWarnings("NullAway")
+  static @Nullable Boolean staticBoolean(ExprNode node, Environment env) {
+    if (node.kind == ExprNode.Kind.CONSTANT && node.value instanceof Boolean value) return value;
+    ExprNode clone = com.oracle.truffle.api.nodes.NodeUtil.cloneNode(node);
+    // Conditions reaching this point were already strict-checked by PolicyCompiler.expression
+    // (mirroring Environment.prepare's pass), so the non-strict re-check below never throws for a
+    // pre-validated clone; it merely resolves qualified names (e.g. environment constants) to
+    // CONSTANT nodes in place. foldable's closure check then determines static availability.
+    new Checker(env, env.variables, false).check(clone, Map.of());
+    var optimizer = new Optimizer(env, "");
+    ExprNode analyzed = optimizer.analyze(clone, 0, 0);
+    // The Checker resolves qualified names to CONSTANT nodes in place, leaving orphaned
+    // SELECT/IDENT children that constantBoolean's free-variable check would misreport. Use
+    // foldable, which relies on analyze's binding-depth tracking (skipping CONSTANT children).
+    if (!foldable(analyzed, 0)) return null;
+    var context = new EvalContext.Scoped(env, Map.of());
+    analyzed.resolveLocals(new ArrayList<>(), null);
+    analyzed.resolveLazyBindings(Map.of());
+    try {
+      Object value = analyzed.execute(null, context);
+      return value instanceof Boolean result ? result : null;
+    } catch (CelException error) {
+      return null;
+    }
+  }
+
   /** Replace annotated subtrees with their prebuilt results; used for uninstrumented targets. */
   static ExprNode rewrite(ExprNode node) {
     if (node.fold != null) return new Folded(node);
@@ -175,6 +212,21 @@ final class Optimizer {
     return (n.analysis & 1) != 0 && (n.analysis >>> 1) - 2 > depth;
   }
 
+  // TruffleCEL imports cel.@lazyBind as a macro. Other producers encode a binding as
+  // a zero-iteration comprehension whose result sees the initialized accumulator.
+  private static boolean isBind(ExprNode n) {
+    if (n.kind == ExprNode.Kind.MACRO) return n.name.equals("bind");
+    if (n.kind != ExprNode.Kind.COMPREHENSION) return false;
+    String[] names = n.names();
+    return names[1].equals("#unused")
+        && n.children[0].kind == ExprNode.Kind.LIST
+        && n.children[0].children.length == 0
+        && n.children[2].kind == ExprNode.Kind.CONSTANT
+        && Boolean.FALSE.equals(n.children[2].value)
+        && n.children[3].kind == ExprNode.Kind.IDENT
+        && n.children[3].name.equals(names[0]);
+  }
+
   /**
    * Validators, analysis and constant-pattern precompilation in one post-order traversal. {@code
    * depth} counts the binders enclosing {@code n}; the result is left in {@link #minDepth} and
@@ -200,6 +252,12 @@ final class Optimizer {
       nesting++;
       if (env.comprehensionNesting > 0 && nesting > env.comprehensionNesting)
         issue(CelException.Code.RESOURCE_EXHAUSTED, "comprehension nesting limit exceeded", n);
+    }
+    boolean binding = env.bindNesting >= 0 && isBind(n);
+    if (binding) {
+      bindDepth++;
+      if (bindDepth > env.bindNesting)
+        issue(CelException.Code.RESOURCE_EXHAUSTED, "cel.bind nesting limit exceeded", n);
     }
     if (env.homogeneousLiterals) {
       if (n.kind == ExprNode.Kind.LIST) uniform(n.children, 0, 1, "list element");
@@ -284,6 +342,7 @@ final class Optimizer {
       }
     }
     if (clean && min > depth) candidates = true;
+    if (binding) bindDepth--;
     return record(n, min, clean);
   }
 
@@ -404,13 +463,24 @@ final class Optimizer {
   }
 
   private static long weight(Object value) {
+    return weight(value, 0);
+  }
+
+  // A pure comprehension whose loop step wraps the accumulator in list literals can build values
+  // nested deeper than the host stack tolerates, so the plan-time fold's structural weight must
+  // stop descending before overflowing. Returning a value just above MAX_WEIGHT skips folding
+  // (and avoids Long overflow) rather than persisting an attacker-built value into the AST.
+  private static long weight(Object value, int depth) {
+    if (depth > Values.VALUES_DEPTH_LIMIT) return MAX_WEIGHT + 1L;
     if (value instanceof String s) return 1L + s.length() / 16;
     if (value instanceof Bytes b) return 1L + b.size() / 16;
-    if (value instanceof OptionalValue o) return 1 + (o.present() ? weight(o.value()) : 0);
+    if (value instanceof OptionalValue o)
+      return 1 + (o.present() ? weight(o.value(), depth + 1) : 0);
     long total = 1;
-    if (value instanceof List<?> list) for (Object item : list) total += weight(item);
+    if (value instanceof List<?> list) for (Object item : list) total += weight(item, depth + 1);
     if (value instanceof Map<?, ?> map)
-      for (var entry : map.entrySet()) total += weight(entry.getKey()) + weight(entry.getValue());
+      for (var entry : map.entrySet())
+        total += weight(entry.getKey(), depth + 1) + weight(entry.getValue(), depth + 1);
     return total;
   }
 
@@ -472,11 +542,15 @@ final class Optimizer {
       case MACRO -> n.name.equals("bind") ? i == 1 : n.name.equals("has") || i == 0;
       case COMPREHENSION -> i != 2 && i != 3;
       case BLOCK -> i == n.children.length - 1;
+      // INDEX and aggregate literals defer a child's captured error and yield Unknown when any
+      // sibling is Unknown, so an error is certain only when every sibling is foldable.
+      case INDEX, LIST, MAP, OBJECT -> siblingsConstant(n, i, depth);
       default -> true;
     };
   }
 
-  // Call arguments are evaluated together and an unknown sibling wins over an error.
+  // Call arguments are evaluated together and an unknown sibling wins over an error; the same
+  // precedence holds for an index and the elements/entries of list, map and object literals.
   private static boolean siblingsConstant(ExprNode n, int i, int depth) {
     for (int j = 0; j < n.children.length; j++)
       if (j != i && !foldable(n.children[j], depth)) return false;
@@ -513,6 +587,14 @@ final class Optimizer {
       // reaching here are always typed scalars (parser literals) or standard fold values, never
       // dyn, Unknown (excluded above), or a folded CelException (errors return early), so only the
       // adapter refinement applies at plan time.
+      //
+      // hostOverload only folds non-standard names (the early return above bails for standard,
+      // get*, and extension names), so the refined `types` list is the complete picture here — a
+      // non-standard custom-overload call with no refined match has no builtin to fall back to and
+      // fails at runtime too. The standard- and extension-name case is handled in Checker.call,
+      // which keeps a separate refined list for custom-signature matching alongside the unrefined
+      // static types used for the builtin fallback; that split is unnecessary here because the
+      // gate above already excluded every name that has a builtin fallback.
       if (n.customOverloads) {
         for (ObjectType adapter : env.runtimeObjectTypes)
           if (adapter.accepts(argument)) {

@@ -91,6 +91,29 @@ occur, even when an administrator authorizes a documented bypass.
 | Add a decoder fuzz seed | Use a minimized, non-sensitive reproducer and run `//tools/fuzz:regression`; use the private security process for exploitable findings |
 | Improve chart accessibility | Keep complete data and text alternatives, validate every displayed value, and inspect the exported SVG/PNG |
 
+## Git hooks
+
+Install the repository's [hk](https://hk.jdx.dev/) hooks with the pinned version in
+`.mise.toml`. The hooks use Git and Python 3.
+
+```sh
+mise install
+mise exec -- hk install --force-local
+```
+
+The commit hook checks the Conventional Commits subject and a `Signed-off-by`
+trailer matching the Git author or committer. The push hook uses `git verify-commit`
+on outgoing commits, excluding history already reachable through a remote-tracking
+branch or the destination ref. Configure your signer and the public keys needed
+to verify signatures locally. Sign off and sign a commit with:
+
+```sh
+git commit --signoff --gpg-sign -m "fix: preserve optional value types"
+```
+
+Use `--signoff` when you can make the [Developer Certificate of Origin](https://developercertificate.org/)
+certification. GitHub's checks and independent review also apply.
+
 ## Contribution licensing
 
 By intentionally submitting a contribution for inclusion, you agree to license
@@ -98,9 +121,8 @@ it under **both MIT and Apache-2.0**, so recipients may choose either license,
 without additional terms. You retain your copyright. Only submit work you have
 the right to contribute, and retain third-party attribution and license notices.
 
-No separate contributor license agreement (CLA), copyright assignment, or
-Developer Certificate of Origin sign-off is required. Contributions must follow
-the [code of conduct](CODE_OF_CONDUCT.md).
+Contributions require no separate contributor license agreement (CLA) or copyright
+assignment and must follow the [code of conduct](CODE_OF_CONDUCT.md).
 The [contributor agreement](CONTRIBUTOR_AGREEMENT.md) spells out the inbound
 license grant, provenance and responsibilities for assisted contributions.
 The [third-party guide](THIRD_PARTY.md) describes exceptions to first-party licensing.

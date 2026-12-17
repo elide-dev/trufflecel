@@ -752,12 +752,6 @@ final class Parser {
                 yield (escape - '0') * 64 + digits(2, 8, start);
               }
             };
-      } else if (cp == '\\' && cursor < source.length()) {
-        // A raw backslash preserves (and protects) the next character, including a quote.
-        text.append('\\');
-        binary.write('\\');
-        cp = source.codePointAt(cursor);
-        cursor += Character.charCount(cp);
       }
       if (!Character.isValidCodePoint(cp) || (cp >= 0xd800 && cp <= 0xdfff))
         throw error("invalid Unicode scalar", start);

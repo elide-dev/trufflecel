@@ -91,10 +91,23 @@ public class BoundaryTest {
     assertTrue(CelType.INT.accepts(wrapped));
     assertFalse(CelType.STRING.accepts(wrapped));
     assertTrue(CelType.INT.accepts(CelType.parameter("T")));
+    // A bare list/map is a wildcard (mutually assignable with any parameterized list per accepts),
+    // so joining it with a parameterized side yields list(dyn): the least upper bound, not a
+    // refinement of the bare side to the concrete element type.
     assertEquals(
-        CelType.list(CelType.INT), CelType.join(CelType.of("list"), CelType.list(CelType.INT)));
+        CelType.list(CelType.DYN), CelType.join(CelType.of("list"), CelType.list(CelType.INT)));
     assertEquals(
-        CelType.list(CelType.INT), CelType.join(CelType.list(CelType.INT), CelType.of("list")));
+        CelType.list(CelType.DYN), CelType.join(CelType.list(CelType.INT), CelType.of("list")));
+    assertEquals(
+        CelType.map(CelType.DYN, CelType.DYN),
+        CelType.join(CelType.of("map"), CelType.map(CelType.STRING, CelType.INT)));
+    assertEquals(
+        CelType.map(CelType.DYN, CelType.DYN),
+        CelType.join(CelType.map(CelType.STRING, CelType.INT), CelType.of("map")));
+    var bareCustom = new CelType("pair", List.of());
+    assertEquals(
+        new CelType("pair", List.of(CelType.DYN)),
+        CelType.join(bareCustom, new CelType("pair", List.of(CelType.INT))));
     for (CelType type :
         List.of(
             CelType.list(CelType.INT),

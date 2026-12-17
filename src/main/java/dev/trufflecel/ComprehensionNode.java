@@ -81,14 +81,12 @@ final class ComprehensionNode extends ExprNode {
         if (!Boolean.TRUE.equals(condition)) throw Values.overload("comprehension condition");
         try {
           Object step = children[3].execute(frame, ctx);
-          // A _?_:_ step yields the bare predicate Unknown when its condition is Unknown,
-          // discarding the accumulator; carry it and keep the prior accumulator, mirroring
-          // ExprNode.macro's merge-and-continue. _&&_/_||_/_+_ fold acc into their result.
+          accumulator = step;
+          accumulatorAttribute = ctx.attribute();
+          // A conditional can select an unknown branch. Keep that result as the next
+          // accumulator and merge unknowns across iterations for the final report.
           if (step instanceof Unknown u && children[3].kind == Kind.CONDITIONAL) {
             unknown = unknown == null ? u : unknown.merge(u);
-          } else {
-            accumulator = step;
-            accumulatorAttribute = ctx.attribute();
           }
         } catch (CelException e) {
           if (e.code() == CelException.Code.RESOURCE_EXHAUSTED) throw e;

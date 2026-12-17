@@ -11,6 +11,31 @@ import org.junit.Test;
 
 public class ProtobufIntegrationTest {
   @Test
+  public void messageEqualityUsesCelNumbersAndProtobufFieldStructure() throws Exception {
+    var type = new ProtobufType(descriptor());
+    var left = type.construct(Map.of("items", List.of(1L, 2L), "labels", Map.of("a", 1L, "b", 2L)));
+    var otherOrder = new LinkedHashMap<String, Long>();
+    otherOrder.put("b", 2L);
+    otherOrder.put("a", 1L);
+    assertTrue(
+        type.equal(left, type.construct(Map.of("items", List.of(1L, 2L), "labels", otherOrder))));
+    for (var items : List.of(List.of(1L), List.of(2L, 1L))) {
+      assertFalse(type.equal(left, type.construct(Map.of("items", items, "labels", otherOrder))));
+    }
+    for (var labels : List.of(Map.of("a", 1L), Map.of("a", 1L, "b", 3L))) {
+      assertFalse(
+          type.equal(left, type.construct(Map.of("items", List.of(1L, 2L), "labels", labels))));
+    }
+    assertFalse(type.equal(left, type.construct(Map.of())));
+    var json = new ProtobufType(Struct.getDescriptor());
+    var zero = json.construct(Map.of("fields", Map.of("n", 0.0)));
+    var negative = json.construct(Map.of("fields", Map.of("n", -0.0)));
+    var nan = json.construct(Map.of("fields", Map.of("n", Double.NaN)));
+    assertTrue(json.equal(zero, negative));
+    assertFalse(json.equal(nan, nan));
+  }
+
+  @Test
   public void concurrentWireDecodesPreserveOwnedInputsAndIndependentExports() throws Exception {
     var descriptor = descriptor();
     var type = new ProtobufType(descriptor);

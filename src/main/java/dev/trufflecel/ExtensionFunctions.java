@@ -380,16 +380,21 @@ final class ExtensionFunctions {
         case "distinct":
           {
             var out = new ArrayList<Object>();
+            Unknown unknown = null;
             for (Object v : (List<?>) a) {
               boolean seen = false;
-              for (Object x : out)
-                if (equal(v, x, ctx)) {
+              for (Object x : out) {
+                ctx.tick();
+                Object r = Functions.apply("==", new Object[] {v, x}, ctx.environment);
+                if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
+                else if (Boolean.TRUE.equals(r)) {
                   seen = true;
                   break;
                 }
+              }
               if (!seen) out.add(v);
             }
-            return List.copyOf(out);
+            return unknown != null ? unknown : List.copyOf(out);
           }
         case "sort":
           return sortBy((List<?>) a, (List<?>) a, ctx);
@@ -431,11 +436,6 @@ final class ExtensionFunctions {
       // CEL errors are stackless values and deliberately keep no host cause.
       throw Values.error(CelException.Code.INVALID_ARGUMENT, "invalid extension argument: " + name);
     }
-  }
-
-  private static boolean equal(Object a, Object b, EvalContext ctx) {
-    ctx.tick();
-    return Functions.celEqual(a, b, ctx.environment);
   }
 
   private static int index(Object value) {

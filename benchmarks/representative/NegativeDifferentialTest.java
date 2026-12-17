@@ -85,7 +85,7 @@ public final class NegativeDifferentialTest {
   }
 
   @Test
-  public void upstreamOutcomeMatchesRecord() {
+  public void upstreamOutcomeMatchesRecord() throws CelEvaluationException {
     Upstream expected = testCase.upstream().forParser(engine.pratt());
     Toolchain tools = toolchain(testCase.config(), engine);
     CelAbstractSyntaxTree ast;
@@ -117,7 +117,15 @@ public final class NegativeDifferentialTest {
       return;
     }
     assertStage(Stage.VALUE, null);
-    if (expected.kind() == Upstream.Kind.ACCEPTS
+    if (expected.defaultProtoResult() != null) {
+      assertEquals(testCase.source(), expected.defaultProtoResult(), value);
+      // Repeat with the optional differencer, keeping parser and optimizer settings fixed.
+      var differencer = build(testCase.config(), engine, true);
+      assertEquals(
+          testCase.source(),
+          testCase.checked().value(),
+          differencer.runtime.createProgram(ast).eval(bindings()));
+    } else if (expected.kind() == Upstream.Kind.ACCEPTS
         && !testCase.checked().isError()
         && testCase.checked().value() != NegativeCases.ANY)
       assertEquals(
@@ -201,16 +209,16 @@ public final class NegativeDifferentialTest {
 
   static synchronized Toolchain toolchain(Config config, Engine engine) {
     return TOOLCHAINS.computeIfAbsent(
-        config.name() + "|" + engine.name(), k -> build(config, engine));
+        config.name() + "|" + engine.name(), k -> build(config, engine, false));
   }
 
   // Preserve the pinned cel-java options contract in this comparison-only harness.
   @SuppressWarnings("deprecation")
-  private static Toolchain build(Config config, Engine engine) {
+  private static Toolchain build(Config config, Engine engine, boolean differencer) {
     var options =
         CelOptions.current()
-            .enableHeterogeneousNumericComparisons(true)
             .enableOptionalSyntax(true)
+            .enableProtoDifferencerEquality(differencer)
             .enablePrattParser(engine.pratt())
             .build();
     var compiler =

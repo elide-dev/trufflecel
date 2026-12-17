@@ -271,6 +271,27 @@ public class CheckerTest {
   }
 
   @Test
+  public void bareListAndMapTypesStayGeneralWhenJoined() {
+    var env =
+        Cel.newBuilder()
+            .variable("cond", CelType.BOOL)
+            .variable("xs", CelType.of("list"))
+            .variable("m", CelType.of("map"))
+            .build();
+    // A bare list/map is a wildcard (mutually assignable with any parameterized list/map per
+    // accepts), so joining it with a parameterized side yields list(dyn)/map(dyn,dyn) rather than
+    // refining the bare branch's element type.
+    assertEquals(CelType.list(CelType.DYN), env.compile("(cond ? xs : ['a'])").resultType());
+    assertEquals(CelType.list(CelType.DYN), env.compile("(cond ? ['a'] : xs)").resultType());
+    assertEquals(
+        CelType.map(CelType.DYN, CelType.DYN), env.compile("(cond ? m : {'k': 1})").resultType());
+    assertEquals(CelType.list(CelType.DYN), env.compile("xs + ['a']").resultType());
+    // Indexing the joined list yields dyn, so equality with any type compiles and evaluates.
+    var program = env.compile("(cond ? xs : ['a'])[0] == 1");
+    assertEquals(true, program.evaluate(Map.of("cond", true, "xs", List.of(1, 2))));
+  }
+
+  @Test
   public void nullIsOnlyAssignableToNullableMessageFields() {
     var builder = Cel.newBuilder();
     TestObjects.register(builder);

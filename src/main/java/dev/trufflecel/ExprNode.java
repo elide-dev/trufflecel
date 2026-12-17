@@ -831,8 +831,12 @@ class ExprNode extends CelNode {
     // disjoint sibling restores the ancestor's failure. Only observed evaluation produces Missing.
     if (observe && operand instanceof PartialState.Missing missing)
       return carry(ctx, path, missing.error(), null, presence);
-    if (fieldRead != null && fieldRead.accepts(operand))
-      return presence ? fieldRead.has(operand) : fieldRead.read(operand);
+    if (fieldRead != null && fieldRead.accepts(operand)) {
+      if (!presence) return fieldRead.read(operand);
+      if (fieldRead.has(operand)) return true;
+      Object unknown = ctx.unknownPresence(path);
+      return unknown != null ? unknown : false;
+    }
     return selectValue(ctx, presence, operand, path);
   }
 
@@ -904,7 +908,11 @@ class ExprNode extends CelNode {
               path,
               located(Values.error(CelException.Code.NO_SUCH_FIELD, "no such field: " + name)),
               presence);
-        if (presence) return type.has(operand, name);
+        if (presence) {
+          if (type.has(operand, name)) return true;
+          Object unknown = ctx.unknownPresence(path);
+          return unknown != null ? unknown : false;
+        }
         if (lifted)
           return type.has(operand, name)
               ? OptionalValue.of(type.get(operand, name))

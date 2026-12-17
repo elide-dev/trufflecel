@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-version=1.75.2
-sha=349ac8fba6ff65d6247043f1750cdcb518ec5d500ef91463a10d37c0ccdf3702
+version=1.76.1
+sha=76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31
 root=$(mktemp -d "${RUNNER_TEMP:-/tmp}/trufflecel-rclone.XXXXXX")
 curl --fail --silent --show-error --location "https://downloads.rclone.org/v$version/rclone-v$version-linux-amd64.zip" -o "$root/rclone.zip"
 printf '%s  %s\n' "$sha" "$root/rclone.zip" | sha256sum --check --status

@@ -401,6 +401,101 @@ public final class PojoProcessorTest {
   }
 
   @Test
+  public void mergesPartialAccessorCelFieldWithoutResettingHeader() throws Exception {
+    // When @CelField is present on BOTH a record component header and its accessor body, a partial
+    // (default-filled) accessor annotation must not reset attributes the header explicitly sets.
+    // Before the fix, fieldAnnotation's putAll overwrote the header with the accessor's
+    // defaults, so a bare @CelField on the accessor re-exposed an ignored field (secret)
+    // and silently dropped a header rename. The merge must overlay only the attributes the
+    // accessor explicitly declares in source.
+
+    // Header ignore=true + bare accessor @CelField: the field stays excluded.
+    var ignored =
+        compile(
+            true,
+            "merge.Secret",
+            """
+            package merge;
+            import dev.trufflecel.*;
+            @CelPojo public record Secret(@CelField(ignore = true) String password) {
+              @CelField @Override public String password() { return password; }
+            }
+            """);
+    assertTrue(ignored.diagnostics, ignored.success);
+    String ignoredSource = ignored.generated.get("merge/SecretCel.java");
+    assertNotNull(ignoredSource);
+    assertFalse(
+        "ignored field must not appear in the generated schema or snapshot",
+        ignoredSource.contains("\"password\""));
+    assertFalse(ignoredSource, ignoredSource.contains("value.password()"));
+    // An empty component record yields Map.ofEntries() with no entries but still an adapter.
+    assertTrue(ignoredSource, ignoredSource.contains("SecretCel"));
+
+    // Header rename + bare accessor @CelField: the header rename is preserved.
+    var renamed =
+        compile(
+            true,
+            "merge.Named",
+            """
+            package merge;
+            import dev.trufflecel.*;
+            @CelPojo public record Named(@CelField("display_name") String name) {
+              @CelField @Override public String name() { return name; }
+            }
+            """);
+    assertTrue(renamed.diagnostics, renamed.success);
+    String renamedSource = renamed.generated.get("merge/NamedCel.java");
+    assertNotNull(renamedSource);
+    assertTrue(renamedSource, renamedSource.contains("\"display_name\""));
+    assertTrue(renamedSource, renamedSource.contains("value.name()"));
+    assertFalse(
+        "header rename must not be reset to the accessor default name",
+        renamedSource.contains("\"name\""));
+
+    // Explicit accessor declaration still takes precedence over the header: a header ignore=true is
+    // overridden by an accessor that explicitly declares ignore=false, re-including the field.
+    var override =
+        compile(
+            true,
+            "merge.Reinstated",
+            """
+            package merge;
+            import dev.trufflecel.*;
+            @CelPojo public record Reinstated(@CelField(ignore = true) String token) {
+              @CelField(ignore = false) @Override public String token() { return token; }
+            }
+            """);
+    assertTrue(override.diagnostics, override.success);
+    String overrideSource = override.generated.get("merge/ReinstatedCel.java");
+    assertNotNull(overrideSource);
+    assertTrue(
+        "explicit accessor ignore=false must take precedence over header ignore=true",
+        overrideSource.contains("\"token\""));
+    assertTrue(overrideSource, overrideSource.contains("value.token()"));
+
+    // Explicit accessor rename takes precedence over a header rename.
+    var overrideRename =
+        compile(
+            true,
+            "merge.Overridden",
+            """
+            package merge;
+            import dev.trufflecel.*;
+            @CelPojo public record Overridden(@CelField("header_name") String label) {
+              @CelField("accessor_name") @Override public String label() { return label; }
+            }
+            """);
+    assertTrue(overrideRename.diagnostics, overrideRename.success);
+    String overrideRenameSource = overrideRename.generated.get("merge/OverriddenCel.java");
+    assertNotNull(overrideRenameSource);
+    assertTrue(overrideRenameSource, overrideRenameSource.contains("\"accessor_name\""));
+    assertTrue(overrideRenameSource, overrideRenameSource.contains("value.label()"));
+    assertFalse(
+        "explicit accessor rename must supersede the header rename",
+        overrideRenameSource.contains("\"header_name\""));
+  }
+
+  @Test
   public void recordsDoNotExposeUnannotatedBeanGetters() throws Exception {
     // A record's unannotated bean-style getter (derived or inherited) must not be promoted to a
     // CEL field: the record schema is exactly its components unless a member carries @CelField.

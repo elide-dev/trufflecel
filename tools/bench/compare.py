@@ -110,7 +110,7 @@ def render(data, path, metric="time"):
              f'<text x="32" y="42" class="heading">TruffleCEL vs cel-java · {title}</text>',
              f'<text x="32" y="68" class="label">Lower is better · {subtitle}</text>',
              '<rect x="32" y="84" width="14" height="14" fill="#ef8d40"/><text x="54" y="96" class="label">TruffleCEL</text>',
-             '<rect x="175" y="84" width="14" height="14" fill="#28618b"/><text x="197" y="96" class="label">cel-java 0.15.0 (planner)</text>']
+             f'<rect x="175" y="84" width="14" height="14" fill="#28618b"/><text x="197" y="96" class="label">cel-java {esc(data["versions"]["cel-java"])} (planner)</text>']
     colors = {"trufflecel": "#ef8d40", "cel-java": "#28618b"}
     for index, panel in enumerate(selected):
         x, y = 32 + (index % 2) * 584, 128 + (index // 2) * 258
@@ -183,7 +183,7 @@ def measure(args):
             "dirty": bool(run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip()),
             "sources_sha256": before, "host": {"system": platform.system(), "machine": platform.machine(),
             "cpu": cpu, "kernel": platform.release(), "logical_cpus": os.cpu_count()},
-            "versions": {"cel-java": "0.15.0", "graalvm": "25.6.0-elide.11"},
+            "versions": {"cel-java": "0.16.0", "graalvm": "25.7.0-elide.7"},
             "svm_binary_sha256": hashlib.sha256(paths["svm"].read_bytes()).hexdigest(),
             "memory_measurement": {"method": "GNU time %M", "unit": "KiB",
                                    "scope": "whole process lifetime", "native_image_layout": "shared two-engine harness",

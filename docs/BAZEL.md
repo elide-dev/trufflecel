@@ -1,5 +1,13 @@
 # Bazel, Gazelle, and BuildBuddy
 
+## Bazelisk
+
+Run `bazel` through Bazelisk. `.bazelversion` pins Bazel 9.3.3 and `.bazeliskrc`
+selects the [Banda Preview 4](https://github.com/elide-dev/banda/releases/tag/v9.3.3-trufflestar.4)
+native launcher with TruffleStar. Check for `bazel 9.3.3-trufflestar.4` in
+`bazel --version`. GitHub Actions installs Bazelisk for both command names.
+BuildBuddy Workflows use Bazelisk through `bazel_use_cli: false`.
+
 ## Execution profiles
 
 The default is `--config=remote`: Linux amd64 actions on BuildBuddy's hosted Firecracker
@@ -25,7 +33,8 @@ Available configurations:
 * `remote`: authenticated RBE plus cache and build-event service (default).
 * `buildbuddy`: cache/BES settings underlying `remote`.
 * `local`: entirely host-side execution, with no uploads to the shared action cache.
-* `ci` / `workflows`: CI metadata and minimal test downloads.
+* `ci`: CI metadata and minimal test downloads.
+* `workflows`: CI metadata, minimal test downloads, and endpoints supplied by the BuildBuddy workflow runner.
 * `untrusted`: a separate action-cache namespace for BuildBuddy pull-request workflows.
 * `shared_cache`: nearby GCP execution for trusted CI; see [Shared GCP build cache](SHARED_BUILD_CACHE.md).
 
@@ -74,7 +83,8 @@ as described in [Publishing](PUBLISHING.md). See [CI setup](CI.md) for activatio
 
 `buildbuddy.yaml` provides the equivalent native BuildBuddy workflows. Enabling these
 requires installing/configuring the BuildBuddy GitHub app for the repository; adding
-this file alone does not install the app. Pull-request workflows use the isolated cache
+this file alone does not install the app. The runner supplies matching credentials and endpoints
+for execution, cache, downloads, and build events. Pull-request workflows use the isolated cache
 namespace, and main builds use the trusted namespace. No GitHub settings or secrets are
 changed by this repository's setup.
 

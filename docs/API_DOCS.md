@@ -54,20 +54,14 @@ See [CI](CI.md#api-reference-on-github-pages) for its trigger, permissions and m
 
 | Tool | Pin | Verification |
 | --- | --- | --- |
-| `dev.elide:elide-doclet` 0.7.0 | `http_file` `@elide_doclet`, SHA-256 `4427993424cb80956065d0fb9521d0804206794df6457d194d0f455698893cc1` | See below |
+| `dev.elide:elide-doclet` 0.8.0 | `http_file` `@elide_doclet`, SHA-256 `50baadd85ac173c265f625f8289bb7920ff9a4a99b3f9ec1f7a1a2fa21430908` | See below |
 | Node.js 26.15.0 LTS | `http_archive` `@nodejs_linux_amd64` / `@nodejs_macos_aarch64` (`.tar.xz`) | SHA-256 from the release's `SHASUMS256.txt`, whose signature verified against the [nodejs/release-keys](https://github.com/nodejs/release-keys) keyring (signer Antoine du Hamel, `5BE8A3F6C8A5C01D106C0AD820B1A390B168D356`); both archives matched |
 | GraalVM 25 `javadoc` | Existing `graalvm_*` toolchains in `MODULE.bazel` | Unchanged |
 
-On 2026-12-10 the doclet JAR attached to the
-[v0.7.0 release](https://github.com/elide-dev/doclet/releases/tag/v0.7.0) and the copy at
-`https://maven.elide.dev/dev/elide/elide-doclet/0.7.0/` were byte-identical, matching the digest
-GitHub records for the release asset. **No build-provenance attestation exists for it**:
-`gh attestation verify elide-doclet-0.7.0.jar --repo elide-dev/doclet` finds none (nor for the
-previously pinned 0.3.0), and the
-doclet's release workflow does not sign its assets. The release is not marked immutable, and its
-workflow uploads assets with `--clobber`. The SHA-256 pin is therefore the integrity control: it
-detects a replaced asset but does not prove how the JAR was built. Verify attestations when
-upgrading to a release that has them, and record the result here.
+On 2026-12-16 the [v0.8.0 release JAR](https://github.com/elide-dev/doclet/releases/tag/v0.8.0)
+and the Maven copy were byte-identical and matched GitHub's asset digest.
+GitHub returned HTTP 404 for the provenance attestation lookup. The SHA-256
+pin verifies artifact integrity. Build provenance remains unverified.
 
 To upgrade, update the URLs and digest in `MODULE.bazel`, rebuild `//tools/docs:site` and the
 publications, and inspect the rendered output. The doclet's renderer and model are in its JAR, so

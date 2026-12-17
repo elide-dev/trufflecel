@@ -153,27 +153,43 @@ public final class EncoderTest {
   @Test
   public void jsonDeepNestingIsResourceExhaustedNotNone() {
     var env = Cel.newBuilder().maxDepth(512).inferVariables(true).build();
-    for (int depth : List.of(256, 300)) {
+    // Depths within maxDepth(512) — including the 101..maxDepth range that previously failed
+    // with "host data limit exceeded" — must parse successfully.
+    for (int depth : List.of(50, 100, 101, 256, 300, 511, 512)) {
       for (String format : List.of("json", "yaml")) {
-        var program = env.compile(format + ".parse(s)");
+        var program = env.compile(format + ".parse(s).hasValue()");
         var input = "[".repeat(depth) + "1" + "]".repeat(depth);
-        assertEquals(
-            "depth " + depth + ", " + format,
-            CelException.Code.RESOURCE_EXHAUSTED,
-            assertThrows(CelException.class, () -> program.evaluate(Map.of("s", input))).code());
+        assertEquals("depth " + depth + ", " + format, true, program.evaluate(Map.of("s", input)));
       }
     }
+    // Depths exceeding maxDepth raise RESOURCE_EXHAUSTED via the encoder's own depth check.
+    for (String format : List.of("json", "yaml")) {
+      var program = env.compile(format + ".parse(s)");
+      var input = "[".repeat(513) + "1" + "]".repeat(513);
+      assertEquals(
+          "over maxDepth(512), " + format,
+          CelException.Code.RESOURCE_EXHAUSTED,
+          assertThrows(CelException.class, () -> program.evaluate(Map.of("s", input))).code());
+    }
+    // Default maxDepth(256): depths in 101..256 parse (previously dead range);
+    // depth 300 exceeds the limit and raises RESOURCE_EXHAUSTED.
     var defaults = Cel.newBuilder().inferVariables(true).build();
+    for (int depth : List.of(100, 101, 256)) {
+      for (String format : List.of("json", "yaml")) {
+        var program = defaults.compile(format + ".parse(s).hasValue()");
+        var input = "[".repeat(depth) + "1" + "]".repeat(depth);
+        assertEquals(
+            "defaults depth " + depth + ", " + format, true, program.evaluate(Map.of("s", input)));
+      }
+    }
     for (String format : List.of("json", "yaml")) {
       var program = defaults.compile(format + ".parse(s)");
       var input = "[".repeat(300) + "1" + "]".repeat(300);
       assertEquals(
-          "defaults, " + format,
+          "defaults over, " + format,
           CelException.Code.RESOURCE_EXHAUSTED,
           assertThrows(CelException.class, () -> program.evaluate(Map.of("s", input))).code());
     }
-    var shallow = env.compile("json.parse(s).hasValue()");
-    assertEquals(true, shallow.evaluate(Map.of("s", "[".repeat(50) + "1" + "]".repeat(50))));
   }
 
   @Test

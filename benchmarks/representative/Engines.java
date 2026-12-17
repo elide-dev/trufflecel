@@ -94,11 +94,7 @@ final class Engines implements AutoCloseable {
     } else {
       context = null;
       environment = null;
-      var options =
-          CelOptions.current()
-              .enableHeterogeneousNumericComparisons(true)
-              .enablePrattParser(engine.contains("pratt"))
-              .build();
+      var options = CelOptions.current().enablePrattParser(engine.contains("pratt")).build();
       compiler =
           imagePrepared
               ? null

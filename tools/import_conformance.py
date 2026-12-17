@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Import the pinned cel-spec textproto corpus. Requires protoc and Python protobuf.
 
-Usage: python tools/import_conformance.py /path/to/cel-spec
+Usage: python tools/import_conformance.py /path/to/cel-spec /path/to/cel-conformance
 Generated JSON is test data only; the library has no JSON/protobuf dependency.
 """
 import importlib
@@ -15,22 +15,24 @@ from google.protobuf import json_format, text_format
 
 root = pathlib.Path(__file__).resolve().parents[1]
 spec = pathlib.Path(sys.argv[1]).resolve()
-revision = (root / 'third_party/cel-spec/REVISION').read_text().strip()
-actual = subprocess.check_output(['git', '-C', str(spec), 'rev-parse', 'HEAD'], text=True).strip()
-if actual != revision:
-    raise SystemExit(f'Expected cel-spec {revision}, got {actual}')
+conformance = pathlib.Path(sys.argv[2]).resolve()
+for checkout, pin in ((spec, 'REVISION'), (conformance, 'CONFORMANCE_REVISION')):
+    revision = (root / 'third_party/cel-spec' / pin).read_text().strip()
+    actual = subprocess.check_output(['git', '-C', str(checkout), 'rev-parse', 'HEAD'], text=True).strip()
+    if actual != revision:
+        raise SystemExit(f'Expected {checkout} at {revision}, got {actual}')
 for syntax in ('proto2', 'proto3'):
-    source = spec / 'proto/cel/expr/conformance' / syntax
+    source = conformance / 'proto/cel/expr/conformance' / syntax
     destination = root / 'third_party/cel-spec/proto/cel/expr/conformance' / syntax
     destination.mkdir(parents=True, exist_ok=True)
     for proto in source.glob('*.proto'):
         shutil.copyfile(proto, destination / proto.name)
 with tempfile.TemporaryDirectory() as generated:
     protos = list((spec / 'proto/cel/expr').glob('*.proto'))
-    protos += list((spec / 'proto/cel/expr/conformance/proto2').glob('*.proto'))
-    protos += list((spec / 'proto/cel/expr/conformance/proto3').glob('*.proto'))
-    protos += [spec / 'proto/cel/expr/conformance/test/simple.proto']
-    subprocess.run(['protoc', '-I', str(spec / 'proto'), f'--python_out={generated}', *map(str, protos)], check=True)
+    protos += list((conformance / 'proto/cel/expr/conformance/proto2').glob('*.proto'))
+    protos += list((conformance / 'proto/cel/expr/conformance/proto3').glob('*.proto'))
+    protos += [conformance / 'proto/cel/expr/conformance/test/simple.proto']
+    subprocess.run(['protoc', '-I', str(spec / 'proto'), '-I', str(conformance / 'proto'), f'--python_out={generated}', *map(str, protos)], check=True)
     sys.path.insert(0, generated)
     from cel.expr.conformance.test import simple_pb2
     from cel.expr.conformance.proto2 import test_all_types_pb2 as proto2
@@ -38,7 +40,7 @@ with tempfile.TemporaryDirectory() as generated:
     from cel.expr.conformance.proto3 import test_all_types_pb2 as proto3
     from google.protobuf import any_pb2, duration_pb2, timestamp_pb2, wrappers_pb2, struct_pb2
     corpus = []
-    for file in sorted((spec / 'tests/simple/testdata').glob('*.textproto')):
+    for file in sorted((conformance / 'tests/simple/testdata').glob('*.textproto')):
         tests = text_format.Parse(file.read_text(), simple_pb2.SimpleTestFile())
         data = json_format.MessageToDict(tests, preserving_proto_field_name=True, use_integers_for_enums=True)
         data['file'] = file.stem

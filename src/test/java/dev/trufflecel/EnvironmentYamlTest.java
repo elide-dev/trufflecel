@@ -174,6 +174,7 @@ public class EnvironmentYamlTest {
               - {name: trufflecel.ast_nodes, value: 1000}
               - {name: trufflecel.regex_program_size, value: 500}
               - {name: trufflecel.comprehension_nesting, value: 2}
+              - {name: trufflecel.bind_nesting, value: 0}
               - {name: trufflecel.evaluation_budget, value: 10000}
             """);
     for (Environment value : List.of(env, EnvironmentYaml.read(EnvironmentYaml.write(env)))) {
@@ -187,6 +188,7 @@ public class EnvironmentYamlTest {
       assertEquals(500, value.maxRegexProgramSize);
       assertEquals(64, value.maxDepth);
       assertEquals(2, value.comprehensionNesting);
+      assertEquals(0, value.bindNesting);
       assertEquals(10000, value.budget);
     }
     assertEquals("pkg", EnvironmentYaml.read("container: pkg").container);
