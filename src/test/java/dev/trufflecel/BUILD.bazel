@@ -1050,3 +1050,14 @@ java_test(
         "@maven//:org_graalvm_polyglot_polyglot",
     ],
 )
+
+java_test(
+    name = "hostDoubleKeyIndexMissRepro",
+    srcs = ["HostDoubleKeyIndexMissReproTest.java"],
+    test_class = "dev.trufflecel.HostDoubleKeyIndexMissReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
