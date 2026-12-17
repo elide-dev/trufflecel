@@ -55,7 +55,13 @@ final class Values {
       // Carry the cross-numeric read index whether the snapshot used its fast path or fell back;
       // the fallback LinkedHashMap holds all entries, while the index spans every numeric key.
       Map<Object, Object> storage = snapshot.fallback != null ? snapshot.fallback : snapshot;
-      return ownedMapView(storage, snapshot.numericKeys, snapshot.mayHoldDoubleKeys);
+      return new OwnedMapView(
+          storage,
+          snapshot.numericKeys,
+          snapshot.mayHoldDoubleKeys,
+          snapshot.unknownKeyAttributes == null
+              ? null
+              : new Unknown(snapshot.unknownKeyAttributes));
     }
     if (v instanceof List<?> values) {
       int size = values.size();
@@ -130,13 +136,14 @@ final class Values {
     private @Nullable Map<Object, Object> numericKeys;
     // The same index holds BigInteger keys for integers and Double keys for finite host doubles.
     private boolean mayHoldDoubleKeys;
+    private @Nullable Set<String> unknownKeyAttributes;
 
     private OwnedMap(Map<?, ?> source, int size, int depth, int[] remaining) {
       buckets = Math.max(1, Integer.highestOneBit(Math.max(1, size) - 1) << 1);
       entries = new Object[size * 2];
       index = new int[buckets + size];
       source.forEach((key, value) ->
-          putNormalized(in(key, depth + 1, remaining), in(value, depth + 1, remaining)));
+          putNormalized(in(key, depth + 1, remaining), in(value, depth + 1, remaining), remaining));
     }
 
     private int bucket(Object key) {
@@ -144,7 +151,14 @@ final class Values {
       return (hash ^ (hash >>> 16)) & (buckets - 1);
     }
 
-    private void putNormalized(Object key, Object value) {
+    private void putNormalized(Object key, Object value, int[] remaining) {
+      if (key instanceof Unknown unknown) {
+        if (unknown.attributes().size() > remaining[0])
+          throw error(CelException.Code.RESOURCE_EXHAUSTED, "host data limit exceeded");
+        remaining[0] -= unknown.attributes().size();
+        if (unknownKeyAttributes == null) unknownKeyAttributes = new HashSet<>();
+        unknownKeyAttributes.addAll(unknown.attributes());
+      }
       // Record every Long/UInt key before any dedup/insert branch so the read index is complete
       // across the fast path and the collision fallback. putIfAbsent keeps the first stored key
       // for a canonical value, matching the scan's first-in-iteration-order resolution.
@@ -289,12 +303,6 @@ final class Values {
     return new OwnedMapView(values, numericKeys);
   }
 
-  /** Carry host snapshot metadata for both integer and finite floating-point keys. */
-  static Map<?, ?> ownedMapView(
-      Map<Object, Object> values, @Nullable Map<?, Object> numericKeys, boolean mayHoldDoubleKeys) {
-    return new OwnedMapView(values, numericKeys, mayHoldDoubleKeys);
-  }
-
   /** Owned immutable array or an immutable, canonical protobuf scalar range. */
   static final class OwnedList extends AbstractList<Object> implements RandomAccess, Owned {
     // OwnedList is immutable; the rule counts every AbstractList subclass as a mutable collection.
@@ -345,19 +353,22 @@ final class Values {
     // (e.g. already-canonical protobuf maps), so Values.key keeps the prior scan for that view.
     private final @Nullable Map<?, Object> numericKeys;
     private final boolean mayHoldDoubleKeys;
+    private final @Nullable Unknown unknownKeys;
 
     OwnedMapView(Map<Object, Object> delegate) {
       this(delegate, null);
     }
 
     OwnedMapView(Map<Object, Object> delegate, @Nullable Map<BigInteger, Object> numericKeys) {
-      this(delegate, numericKeys, false);
+      this(delegate, numericKeys, false, null);
     }
 
-    OwnedMapView(
+    private OwnedMapView(
         Map<Object, Object> delegate,
         @Nullable Map<?, Object> numericKeys,
-        boolean mayHoldDoubleKeys) {
+        boolean mayHoldDoubleKeys,
+        @Nullable Unknown unknownKeys) {
+      this.unknownKeys = unknownKeys;
       this.delegate = delegate;
       this.unmodifiable = Collections.unmodifiableMap(delegate);
       this.entries = this.unmodifiable.entrySet();
@@ -625,13 +636,27 @@ final class Values {
     if (a instanceof Map<?, ?> x && b instanceof Map<?, ?> y) {
       if (x.size() != y.size()) return Boolean.FALSE;
       Unknown unknown = null;
+      Unknown leftKeys = unknownKeys(x);
+      Unknown rightKeys = unknownKeys(y);
+      if (leftKeys != null) unknown = leftKeys;
+      if (rightKeys != null)
+        unknown =
+            unknown == null || unknown.equals(rightKeys) ? rightKeys : unknown.merge(rightKeys);
       for (var entry : x.entrySet()) {
-        Object key = key(y, entry.getKey());
-        if (key == null) return Boolean.FALSE;
-        Object r = equalDeep(entry.getValue(), present(y, key), types, depth + 1);
+        Object key = entry.getKey();
+        if (key instanceof Unknown) continue;
+        Object matched = key(y, key);
+        if (matched == null) {
+          if (rightKeys != null) continue;
+          return Boolean.FALSE;
+        }
+        Object r = equalDeep(entry.getValue(), present(y, matched), types, depth + 1);
         if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
         else if (Boolean.FALSE.equals(r)) return Boolean.FALSE;
       }
+      if (rightKeys != null && leftKeys == null)
+        for (Object right : y.keySet())
+          if (!(right instanceof Unknown) && key(x, right) == null) return Boolean.FALSE;
       return unknown != null ? unknown : Boolean.TRUE;
     }
     if (a instanceof PojoType.Value x && b instanceof PojoType.Value y) {
@@ -641,6 +666,11 @@ final class Values {
       return equal(x, y);
     }
     return equal(a, b);
+  }
+
+  /** Unknown keys are supplied by embedders and summarized when their maps are ingested. */
+  static @Nullable Unknown unknownKeys(Map<?, ?> map) {
+    return map instanceof OwnedMapView owned ? owned.unknownKeys : null;
   }
 
   /**
