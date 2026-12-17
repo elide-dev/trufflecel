@@ -1052,6 +1052,17 @@ java_test(
 )
 
 java_test(
+    name = "hostDoubleKeyIndexMissRepro",
+    srcs = ["HostDoubleKeyIndexMissReproTest.java"],
+    test_class = "dev.trufflecel.HostDoubleKeyIndexMissReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "protoHasExtPartialRepro",
     srcs = ["ProtoHasExtPartialReproTest.java"],
     test_class = "dev.trufflecel.ProtoHasExtPartialReproTest",

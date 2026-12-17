@@ -180,6 +180,9 @@ public class NumericKeyReadPathDoSRegressionTest {
     map.put(1L, "a");
     map.put(2L, "b");
     Map<?, ?> view = Values.ownedMapView(map);
+    var lookup = (Values.Lookup) view;
+    assertFalse(lookup.hasNumericIndex());
+    assertNull(lookup.numericKey(BigInteger.ONE));
     assertEquals(1L, Values.key(view, new UInt(1)));
     assertEquals(2L, Values.key(view, new UInt(2)));
     assertNull(Values.key(view, new UInt(3)));

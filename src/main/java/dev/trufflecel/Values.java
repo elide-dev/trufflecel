@@ -58,6 +58,7 @@ final class Values {
       return new OwnedMapView(
           storage,
           snapshot.numericKeys,
+          snapshot.mayHoldDoubleKeys,
           snapshot.unknownKeyAttributes == null
               ? null
               : new Unknown(snapshot.unknownKeyAttributes));
@@ -108,18 +109,16 @@ final class Values {
    */
   record Surface(@Nullable Object payload) {}
 
-  /**
-   * Read-side cross-numeric key index mirroring the construction-side {@code
-   * HostCollections.NumericKeyMap} index, carried by frozen map views so {@link #key} resolves
-   * cross-numeric (e.g. {@code Long} vs {@code UInt}) lookups in O(1) instead of linearly scanning
-   * {@link Map#keySet}. The index maps the canonical {@link BigInteger} form of a numeric key to
-   * the actual stored key object; it covers every {@code Long}/{@code UInt} key the map can hold,
-   * so it answers a missing canonical authoritatively without a scan.
-   */
+  /** Cross-numeric lookup for owned maps with a complete index of their numeric keys. */
   interface Lookup {
     boolean hasNumericIndex();
 
     @Nullable Object numericKey(@Nullable BigInteger canonical);
+
+    /** True when the host snapshot has finite floating-point keys. */
+    boolean mayHoldDoubleKeys();
+
+    @Nullable Object doubleKey(double value);
   }
 
   /** Compact insertion-ordered snapshots, with bounded hash chains and a collision fallback. */
@@ -134,7 +133,9 @@ final class Values {
     // Values.key resolves cross-type numeric lookups in O(1) instead of the prior linear keySet
     // scan. Built alongside every put (fast and fallback paths); carried by the frozen
     // OwnedMapView.
-    private @Nullable Map<BigInteger, Object> numericKeys;
+    private @Nullable Map<Object, Object> numericKeys;
+    // The same index holds BigInteger keys for integers and Double keys for finite host doubles.
+    private boolean mayHoldDoubleKeys;
     private @Nullable Set<String> unknownKeyAttributes;
 
     private OwnedMap(Map<?, ?> source, int size, int depth, int[] remaining) {
@@ -164,6 +165,10 @@ final class Values {
       if (key instanceof Long || key instanceof UInt) {
         if (numericKeys == null) numericKeys = new HashMap<>();
         numericKeys.putIfAbsent(numericCanonical(key), key);
+      } else if (key instanceof Double d && Double.isFinite(d)) {
+        if (numericKeys == null) numericKeys = new HashMap<>();
+        numericKeys.putIfAbsent(canonicalDoubleKey(d), key);
+        mayHoldDoubleKeys = true;
       }
       if (fallback != null) {
         fallback.put(key, value);
@@ -289,7 +294,9 @@ final class Values {
   /**
    * Variant carrying a pre-built cross-numeric read index (canonical {@link BigInteger} -> actual
    * stored key) from a builder/snapshot, so {@link #key} resolves cross-type {@code Long}/{@code
-   * UInt} lookups in O(1) instead of scanning {@link Map#keySet}.
+   * UInt} lookups in O(1) instead of scanning {@link Map#keySet}. The caller guarantees the map
+   * holds no stored finite {@code Double} keys (e.g. guest-built maps, which validate keys via
+   * {@link #validKey}), so an index miss stays authoritative.
    */
   static Map<?, ?> ownedMapView(
       Map<Object, Object> values, @Nullable Map<BigInteger, Object> numericKeys) {
@@ -344,7 +351,8 @@ final class Values {
     private final Set<Entry<Object, Object>> entries;
     // Cross-numeric read index carried from the builder/snapshot; null means no index is available
     // (e.g. already-canonical protobuf maps), so Values.key keeps the prior scan for that view.
-    private final @Nullable Map<BigInteger, Object> numericKeys;
+    private final @Nullable Map<?, Object> numericKeys;
+    private final boolean mayHoldDoubleKeys;
     private final @Nullable Unknown unknownKeys;
 
     OwnedMapView(Map<Object, Object> delegate) {
@@ -352,18 +360,20 @@ final class Values {
     }
 
     OwnedMapView(Map<Object, Object> delegate, @Nullable Map<BigInteger, Object> numericKeys) {
-      this(delegate, numericKeys, null);
+      this(delegate, numericKeys, false, null);
     }
 
     private OwnedMapView(
         Map<Object, Object> delegate,
-        @Nullable Map<BigInteger, Object> numericKeys,
+        @Nullable Map<?, Object> numericKeys,
+        boolean mayHoldDoubleKeys,
         @Nullable Unknown unknownKeys) {
       this.unknownKeys = unknownKeys;
       this.delegate = delegate;
       this.unmodifiable = Collections.unmodifiableMap(delegate);
       this.entries = this.unmodifiable.entrySet();
       this.numericKeys = numericKeys;
+      this.mayHoldDoubleKeys = mayHoldDoubleKeys;
     }
 
     @Override
@@ -374,6 +384,16 @@ final class Values {
     @Override
     public @Nullable Object numericKey(@Nullable BigInteger canonical) {
       return numericKeys == null ? null : numericKeys.get(canonical);
+    }
+
+    @Override
+    public boolean mayHoldDoubleKeys() {
+      return mayHoldDoubleKeys;
+    }
+
+    @Override
+    public @Nullable Object doubleKey(double value) {
+      return Objects.requireNonNull(numericKeys).get(canonicalDoubleKey(value));
     }
 
     @Override
@@ -667,21 +687,19 @@ final class Values {
   static @Nullable Object key(Map<?, ?> map, Object key) {
     if (map.containsKey(key)) return key;
     if (!numeric(key)) return null;
-    // Cross-type numeric keys (e.g. Long vs UInt) miss the class-strict containsKey but may still
-    // match a stored key of the other numeric type. Resolve via the BigInteger cross-numeric index
-    // carried by owned views (Values.Lookup) in O(1); when the index spans every Long/UInt key the
-    // map can hold, a miss is authoritative and no scan runs — closing the read-path DoS that
-    // Values.equal/indexing/`in` shared under one uncharged per-node tick. Views without a builder
-    // index (e.g. already-canonical protobuf maps) and bare Maps still take the prior keySet scan.
-    // Doubles are not valid map keys and have no cross-type counterpart at construction time, so
-    // they keep the prior scan semantics — matching NumericKeyMap's Long/UInt-only index scope.
-    if (map instanceof Lookup l && !(key instanceof Double)) {
-      Object candidate = l.numericKey(numericCanonical(key));
+    // Preserve exact numeric integer matches ahead of the lossy double comparison.
+    if (map instanceof Lookup lookup && !(key instanceof Double) && lookup.hasNumericIndex()) {
+      Object candidate = lookup.numericKey(numericCanonical(key));
       if (candidate != null && equal(candidate, key)) return candidate;
-      if (l.hasNumericIndex()) return null; // Authoritative: the index covers every Long/UInt key.
+      return lookup.mayHoldDoubleKeys() ? lookup.doubleKey(Functions.numericDouble(key)) : null;
     }
+    // Double probes and maps without an index retain their existing search order.
     for (Object candidate : map.keySet()) if (equal(candidate, key)) return candidate;
     return null;
+  }
+
+  private static double canonicalDoubleKey(double value) {
+    return value == 0.0 ? 0.0 : value;
   }
 
   static boolean validKey(Object key) {
