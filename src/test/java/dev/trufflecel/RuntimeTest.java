@@ -1209,6 +1209,11 @@ public class RuntimeTest {
     // Distinct sentinel keys merge across both maps.
     assertEquals(
         both, Cel.compile("v == w").evaluate(Map.of("v", Map.of(a, 1L), "w", Map.of(b, 1L))));
+    // Multiple sentinel keys in the left (x) map all merge in the first equality loop.
+    assertEquals(
+        both,
+        Cel.compile("v == w")
+            .evaluate(Map.of("v", Map.of(a, 1L, b, 2L), "w", Map.of(a, 1L, b, 2L))));
     // Sentinel key vs literal key: indeterminate in both operand orders.
     assertEquals(a, Cel.compile("v == {'k': 1}").evaluate(Map.of("v", oneUnknownKey)));
     assertEquals(a, Cel.compile("{'k': 1} == v").evaluate(Map.of("v", oneUnknownKey)));
@@ -1221,6 +1226,8 @@ public class RuntimeTest {
     var mixedKeys = Map.of(a, 1L, "k", 2L);
     assertTrue(Cel.compile("'k' in v").test(Map.of("v", mixedKeys)));
     assertEquals(a, Cel.compile("'z' in v").evaluate(Map.of("v", mixedKeys)));
+    // A map carrying multiple sentinel keys merges every sentinel into `in`'s indeterminate result.
+    assertEquals(both, Cel.compile("'k' in v").evaluate(Map.of("v", Map.of(a, 1L, b, 2L))));
     // sets.* dispatch equality through equalDeep; sentinel-keyed maps are list elements here.
     var nestedMapList = List.of(oneUnknownKey);
     assertEquals(
