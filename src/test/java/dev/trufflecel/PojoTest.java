@@ -426,12 +426,16 @@ public final class PojoTest {
     var onlyN = type.construct(Map.of("n", 2.5));
     assertEquals(Boolean.FALSE, Values.equalDeep(onlyF, onlyN));
     assertEquals(Boolean.TRUE, Values.equalDeep(finiteA, finiteB));
-    // distinct() still routes element pairs through Functions.celEqual; after this PR rerouted
-    // ==/in to Values.equalDeep, pin celEqual's asymmetric-type branches that used to be reached
-    // via ==/in: an adapter that accepts one operand but not the other, plus list/map-vs-scalar.
-    assertFalse(Functions.celEqual(finiteA, 1L, environment));
-    assertFalse(Functions.celEqual(List.of(1), 2L, environment));
-    assertFalse(Functions.celEqual(Map.of("k", 1), 2L, environment));
+    // distinct() now routes element pairs through the same Unknown-aware == path as ==/in/sets.*,
+    // so adapter-corrected boolean equality of pojo/NaN pairs lives entirely in Values.equalDeep
+    // (which carries the originating environment's runtimeObjectTypes and recurses element-wise
+    // through list/map/optional fields). Pin the asymmetric adapter and type-mismatch branches:
+    // a registered adapter accepts one pojo operand but not the other, plus
+    // pojo-vs-scalar/list/map.
+    assertEquals(Boolean.FALSE, Values.equalDeep(finiteA, 1L, environment.runtimeObjectTypes));
+    assertEquals(Boolean.FALSE, Values.equalDeep(List.of(1), 2L, environment.runtimeObjectTypes));
+    assertEquals(
+        Boolean.FALSE, Values.equalDeep(Map.of("k", 1), 2L, environment.runtimeObjectTypes));
     // Distinct non-NaN snapshots compare unequal through the sets/optional paths too.
     assertFalse(environment.compile("a != b").test(Map.of("a", finiteA, "b", finiteB)));
     assertTrue(environment.compile("a != b").test(Map.of("a", finiteA, "b", different)));
