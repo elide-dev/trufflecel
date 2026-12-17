@@ -96,7 +96,7 @@ could yield an unknown that would win over the error:
 | other macros | the range; bodies may never run |
 | canonical comprehensions | range, accumulator initializer and result |
 | `cel.block` | the result; slots are lazy |
-| selection, indexing, list, map and message literals | all |
+| selection, indexing, list, map and message literals | a child whose every sibling is constant (an unknown sibling wins over an error) |
 
 Literal validators are positional: an invalid constant regular expression, `timestamp('...')`
 or `duration('...')` is reported wherever it appears, including under `&&`.

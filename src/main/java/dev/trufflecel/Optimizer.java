@@ -472,11 +472,15 @@ final class Optimizer {
       case MACRO -> n.name.equals("bind") ? i == 1 : n.name.equals("has") || i == 0;
       case COMPREHENSION -> i != 2 && i != 3;
       case BLOCK -> i == n.children.length - 1;
+      // INDEX and aggregate literals defer a child's captured error and yield Unknown when any
+      // sibling is Unknown, so an error is certain only when every sibling is foldable.
+      case INDEX, LIST, MAP, OBJECT -> siblingsConstant(n, i, depth);
       default -> true;
     };
   }
 
-  // Call arguments are evaluated together and an unknown sibling wins over an error.
+  // Call arguments are evaluated together and an unknown sibling wins over an error; the same
+  // precedence holds for an index and the elements/entries of list, map and object literals.
   private static boolean siblingsConstant(ExprNode n, int i, int depth) {
     for (int j = 0; j < n.children.length; j++)
       if (j != i && !foldable(n.children[j], depth)) return false;

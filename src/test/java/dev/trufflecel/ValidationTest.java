@@ -37,21 +37,27 @@ public final class ValidationTest {
   @Test
   public void strictReportsEveryIssueWithPositions() {
     Environment env = standard(Environment.Validation.STRICT);
-    CelException e = rejects(env, "[x,\n 1 / 0, 2 % 0]");
-    assertEquals(2, e.issues().size());
+    // A fold failure is located where its node occurs, across lines and columns. A non-constant
+    // sibling may evaluate to Unknown, which wins over a captured error at runtime, so the same
+    // failures inside a list/map/index with a variable sibling no longer reject at compile time.
+    CelException e = rejects(env, "\n 1 / 0");
+    assertEquals(1, e.issues().size());
     assertEquals(CelException.Code.DIVIDE_BY_ZERO, e.code());
-    assertEquals(7, e.offset());
+    assertEquals(4, e.offset());
     assertEquals(2, e.line());
     assertEquals(4, e.column());
-    CelException.Issue second = e.issues().get(1);
-    assertEquals(CelException.Code.DIVIDE_BY_ZERO, second.code());
-    assertEquals(14, second.offset());
-    assertEquals(2, second.line());
-    assertEquals(11, second.column());
-    assertEquals(
-        "division by zero at offset 7 (line 2, column 4); "
-            + "division by zero at offset 14 (line 2, column 11)",
-        e.getMessage());
+    assertEquals("division by zero at offset 4 (line 2, column 4)", e.getMessage());
+    // All-constant aggregates still fold and report their captured failure at the aggregate.
+    CelException list = rejects(env, "[1 / 0, 2 % 0]");
+    assertEquals(1, list.issues().size());
+    assertEquals(CelException.Code.DIVIDE_BY_ZERO, list.code());
+    assertEquals(0, list.offset());
+    // A variable sibling keeps a failing constant operand out of strict rejection, because that
+    // sibling may be Unknown and win over the error at runtime (the unknown-sibling guard now
+    // covers list, map, object and index literals, not just calls).
+    env.compile("[x, 1 / 0, 2 % 0]");
+    env.compile("xs[1 / 0]");
+    env.compile("{'a': 1 / 0, 'b': m}");
     // Parser and checker failures are located as well; the single-issue message is unchanged.
     CelException syntax = rejects(env, "1 +\n+ 2");
     assertEquals(CelException.Code.SYNTAX, syntax.code());
@@ -72,14 +78,10 @@ public final class ValidationTest {
         List.of(
             "1 / 0",
             "(1 / 0 == 0) ? x : 1",
-            "[[1, 2][5], x]",
-            "[{'a': 1}.b, x]",
-            "xs[1 / 0]",
             "cel.bind(v, x, 1 / 0)",
             "cel.block([x], 1 / 0)",
             "same(1 / 0)",
             "pair(1, 1 / 0)",
-            "xs.map(i, i)[1 / 0]",
             "has({'a': 1 / 0}.a) ? x : 1",
             "optional.none().orValue(1 / 0)",
             "(1 / 0 == 0).orValue(true)",
@@ -87,19 +89,32 @@ public final class ValidationTest {
             "b && 'abc'.matches('(')",
             "b && s.matches('(')",
             "b && timestamp('abc') < t",
-            "b || duration('1x') == duration('1s')",
-            "[{'a': 1, 'a': 2}, m]",
-            "[9223372036854775807 + 1, x]"))
+            "b || duration('1x') == duration('1s')"))
       assertEquals(
           source, CelException.Code.class, rejects(env, source).code().getDeclaringClass());
+    // All-constant aggregates still fold and reject: no non-constant sibling can be Unknown to win.
+    assertEquals(CelException.Code.INDEX, rejects(env, "[[1, 2][5]]").code());
+    assertEquals(CelException.Code.NO_SUCH_KEY, rejects(env, "[{'a': 1}.b]").code());
+    assertEquals(CelException.Code.DIVIDE_BY_ZERO, rejects(env, "[1 / 0]").code());
+    assertEquals(CelException.Code.OVERFLOW, rejects(env, "[9223372036854775807 + 1]").code());
+    assertEquals(CelException.Code.INVALID_ARGUMENT, rejects(env, "[{'a': 1, 'a': 2}]").code());
+    // A non-constant sibling may be Unknown, which wins over a captured error at runtime, so the
+    // same failures inside a list/map/object/index with a variable sibling compile under STRICT.
+    for (String source :
+        List.of(
+            "[[1, 2][5], x]",
+            "[{'a': 1}.b, x]",
+            "xs[1 / 0]",
+            "xs.map(i, i)[1 / 0]",
+            "[{'a': 1, 'a': 2}, m]",
+            "[9223372036854775807 + 1, x]",
+            "[1 / 0, x]")) env.compile(source);
     assertEquals(CelException.Code.INVALID_ARGUMENT, rejects(env, "b && s.matches('(')").code());
     assertEquals(CelException.Code.INVALID_ARGUMENT, rejects(env, "timestamp('abc')").code());
     assertEquals(
         CelException.Code.OVERFLOW,
         rejects(env, "b && duration('99999999999h') == duration('1s')").code());
     assertEquals(CelException.Code.NO_OVERLOAD, rejects(env, "same(dyn(1u))").code());
-    assertEquals(CelException.Code.INDEX, rejects(env, "[[1, 2][5], x]").code());
-    assertEquals(CelException.Code.OVERFLOW, rejects(env, "[9223372036854775807 + 1, x]").code());
     // An invalid constant pattern inside a constant call is reported once; a failing operand of
     // such a call is a separate finding.
     assertEquals(1, rejects(env, "'abc'.matches('(')").issues().size());
