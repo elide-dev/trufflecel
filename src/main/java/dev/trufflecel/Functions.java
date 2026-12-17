@@ -346,7 +346,12 @@ final class Functions {
       case "*", "/", "%":
         return arithmetic(name, a, b);
       case "in":
-        if (b instanceof Map<?, ?> m) return Values.key(m, a) != null;
+        if (b instanceof Map<?, ?> m) {
+          if (Values.key(m, a) != null) return true;
+          Unknown unknown = Values.unknownKeys(m);
+          if (unknown != null) return unknown;
+          return false;
+        }
         if (b instanceof List<?> l) {
           Unknown unknown = null;
           for (Object v : l) {

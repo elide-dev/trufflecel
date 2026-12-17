@@ -115,6 +115,20 @@ public class MapSnapshotTest {
   }
 
   @Test
+  public void unknownKeyAttributesCountTowardTheHostDataLimit() {
+    var key = new Unknown(Set.of("one", "two"));
+    var map = Map.of(key, 1L);
+    assertNull(Values.unknownKeys(map));
+    assertEquals(key, Values.unknownKeys((Map<?, ?>) Values.in(map)));
+
+    // The list, array, map, key and value leave one unit for the two key attributes.
+    var input = List.of(new boolean[999_994], map);
+    assertEquals(
+        CelException.Code.RESOURCE_EXHAUSTED,
+        assertThrows(CelException.class, () -> Values.in(input)).code());
+  }
+
+  @Test
   public void collidingHashesFallBackWithoutChangingOrderOrValues() {
     var keys = new ArrayList<String>();
     keys.add("");
