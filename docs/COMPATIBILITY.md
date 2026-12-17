@@ -1,8 +1,9 @@
 # Compatibility and scope
 
 The conformance suite runs **all 2,771 cases across the 32 files in the upstream CEL corpus**, with no
-suite exclusions or per-case skips, pinned to cel-spec revision
-[`21ec6f4`](https://github.com/cel-expr/cel-spec/tree/21ec6f4e52e8d694687ff9ed7408d3eccbb955d7).
+suite exclusions or per-case skips, using
+[cel-conformance v0.1.0](https://github.com/cel-expr/cel-conformance/tree/ba9e74137108323a01b04d977f781f9ee147b61b)
+and [cel-spec v0.27.0](https://github.com/cel-expr/cel-spec/tree/5d98b717892b04a55182003815cd43148c29b896).
 It checks values, errors, namespaces, declarations, macros and inferred types.
 [Corpus provenance](../third_party/cel-spec/README.md).
 
