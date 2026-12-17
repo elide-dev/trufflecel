@@ -208,7 +208,7 @@ public class ProtoHasExtPartialReproTest {
   /**
    * Plain (non-partial) evaluation is unchanged: {@code unknownPresence} declines outside partial
    * evaluation, so an unset extension returns a definitive {@code false} and a set extension a
-   * definitive {@code true} via {@code .test()`.
+   * definitive {@code true} via {@code .test()}.
    */
   @Test
   public void plainEvaluationIsUnchangedByPartialEvalGuard() throws Exception {
