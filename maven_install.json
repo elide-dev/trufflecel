@@ -21,7 +21,7 @@
 
     ["com.google.j2objc:j2objc-annotations:2.8","f02a95fa1a5e95edb3ed859fd0fb7df709d121a35290eff8b74dce2ab7f4d6ed",1675361452,{"requests":[{}]}],
 
-    ["com.google.protobuf:protobuf-java-util:4.36.2","b67a109066cf06f60bb447a6cbcc6709b94d1a5a41ced84330d68e8023e8e0c5",171700339],
+    ["com.google.protobuf:protobuf-java-util:4.37.0","927af8a41f4d9dca08d41dafaf2a361be5277cfc43b7579f4939f3bb7db48243",-1555302817],
 
     ["com.google.protobuf:protobuf-java:4.37.0","043e6078ef32c2d68f161e22740b6b5002800f4b850b6ed918381f241f49c781",-877344385,{"requests":[{"force_version":true}]}],
 
@@ -29,13 +29,13 @@
 
     ["com.h2database:h2:2.5.252","90b11dc413da82070ef15fc943282c1408e6ffd34fa68998335fea8603b5ff20",1104680792,{"requests":[{"force_version":true}]}],
 
-    ["dev.elide:truffledata-core:0.23.0","afae3e2b7a5500c527d34c2dc83030bb710ec0fbbfe2281e1b6504c2ec4de68d",1956516086,{"requests":[{"force_version":true}]}],
+    ["dev.elide:truffledata-core:0.24.0","d7b29a488dee3cdc1d2f4d007df5cd8a4972040fb553666db85699eabc6cb646",899703472,{"requests":[{"force_version":true}]}],
 
-    ["dev.elide:truffledata-jdbc:0.23.0","100bc1224b8fcace15a1aaca128b8edb983854573c40b8c821c4f6ebf5f38394",-566326920,{"requests":[{"force_version":true}]}],
+    ["dev.elide:truffledata-jdbc:0.24.0","3c4d0634be36025550c7aa3d628e0c130338880f02448c47abab5e600ac0abaf",457393980,{"requests":[{"force_version":true}]}],
 
-    ["dev.elide:truffledata-protobuf-runtime:0.23.0","6b9250607169ba3340298fc55dd8a94d37980563ec13c26425fc245312fe9b4a",-489383864,{"requests":[{"force_version":true}]}],
+    ["dev.elide:truffledata-protobuf-runtime:0.24.0","2dbc9fb26902d3fc26ef0d10945be91294c35c07881f169cfa5e8f841aca9a59",807129932,{"requests":[{"force_version":true}]}],
 
-    ["dev.elide:truffledata-protobuf:0.23.0","c923020d924acc0574be8cdc57cb020e31cc4b5e049c45218f614bf28af189f5",1838221865,{"requests":[{"force_version":true}]}],
+    ["dev.elide:truffledata-protobuf:0.24.0","5cacd4696ffcd4f7f989f66bbcdc97ed7a0da8edaad74269e559cbbf9e1cd226",1040848232,{"requests":[{"force_version":true}]}],
 
     ["io.grpc:grpc-api:1.86.0","3e048f3dc30deafb3e0439c6fdcedd52147aa410085d34284200a2f561938817",-526455619],
 
