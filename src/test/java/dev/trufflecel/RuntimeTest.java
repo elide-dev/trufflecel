@@ -1194,6 +1194,80 @@ public class RuntimeTest {
   }
 
   @Test
+  public void unknownMapKeysPropagateThroughEqualityMembershipAndSets() {
+    var a = Unknown.of("a");
+    var b = Unknown.of("b");
+    var both = new Unknown(Set.of("a", "b"));
+    // An Unknown sentinel in a host map's KEY position must surface as indeterminate through
+    // every operator routed through Values.equalDeep, and through `in` over a map, instead of
+    // collapsing to a definite boolean via record equals/hashCode. See Values.equalDeep.
+    var oneUnknownKey = Map.of(a, 1L);
+    // v == w with identical sentinel keys (values equal): indeterminate, not definite true.
+    assertEquals(a, Cel.compile("v == w").evaluate(Map.of("v", oneUnknownKey, "w", oneUnknownKey)));
+    // Operand order is irrelevant: equalDeep is symmetric for map keys.
+    assertEquals(a, Cel.compile("w == v").evaluate(Map.of("v", oneUnknownKey, "w", oneUnknownKey)));
+    // Distinct sentinel keys merge across both maps.
+    assertEquals(
+        both, Cel.compile("v == w").evaluate(Map.of("v", Map.of(a, 1L), "w", Map.of(b, 1L))));
+    // Sentinel key vs literal key: indeterminate in both operand orders.
+    assertEquals(a, Cel.compile("v == {'k': 1}").evaluate(Map.of("v", oneUnknownKey)));
+    assertEquals(a, Cel.compile("{'k': 1} == v").evaluate(Map.of("v", oneUnknownKey)));
+    // != is the boolean negation path; an indeterminate == stays indeterminate under !=.
+    assertEquals(a, Cel.compile("v != {'k': 1}").evaluate(Map.of("v", oneUnknownKey)));
+    // `in` over a map: a sentinel key makes membership indeterminate on a miss.
+    assertEquals(a, Cel.compile("'k' in v").evaluate(Map.of("v", oneUnknownKey)));
+    assertEquals(a, Cel.compile("x in v").evaluate(Map.of("v", oneUnknownKey, "x", "k")));
+    // A definite hit on a literal key present alongside a sentinel key is still true.
+    var mixedKeys = Map.of(a, 1L, "k", 2L);
+    assertTrue(Cel.compile("'k' in v").test(Map.of("v", mixedKeys)));
+    assertEquals(a, Cel.compile("'z' in v").evaluate(Map.of("v", mixedKeys)));
+    // sets.* dispatch equality through equalDeep; sentinel-keyed maps are list elements here.
+    var nestedMapList = List.of(oneUnknownKey);
+    assertEquals(
+        a, Cel.compile("sets.contains(v, [{'k': 1}])").evaluate(Map.of("v", nestedMapList)));
+    assertEquals(
+        a, Cel.compile("sets.equivalent(v, [{'k': 1}])").evaluate(Map.of("v", nestedMapList)));
+    assertEquals(
+        a, Cel.compile("sets.intersects(v, [{'k': 1}])").evaluate(Map.of("v", nestedMapList)));
+    // distinct() over a list whose elements are maps with sentinel keys is indeterminate.
+    assertEquals(
+        a,
+        Cel.compile("v.distinct()").evaluate(Map.of("v", List.of(Map.of("k", 1L), oneUnknownKey))));
+    // A definite value mismatch on a paired literal key still short-circuits to false even
+    // when another key position carries a sentinel (the unknown key is merged, not compared).
+    assertFalse(
+        Cel.compile("v == w")
+            .test(Map.of("v", Map.of(a, 1L, "k", 2L), "w", Map.of("k", 3L, "q", 4L))));
+    // Size mismatch is still a definite false, independent of any sentinel key.
+    assertFalse(Cel.compile("v == {'k': 1, 'z': 2}").test(Map.of("v", oneUnknownKey)));
+    // A sentinel key surfaces even when the value is also a sentinel; an unknown key cannot be
+    // paired with a counterpart, so its value surfaces on retry once the key resolves.
+    assertEquals(a, Cel.compile("v == {'k': 2}").evaluate(Map.of("v", Map.of(a, b))));
+    // Unknowns nest beyond the map level: a sentinel-keyed map inside a list still surfaces.
+    assertEquals(a, Cel.compile("v == [{'k': 1}]").evaluate(Map.of("v", nestedMapList)));
+    // Definite map equality is unaffected when no sentinel is present.
+    assertTrue(Cel.compile("{'k': 1} == {'k': 1}").test());
+    assertFalse(Cel.compile("{'k': 1} == {'k': 2}").test());
+    assertFalse(Cel.compile("{'k': 1} == {'q': 1}").test());
+    // PartialResult contract: the merged Unknown surfaces the unresolved attribute so the
+    // resolve-and-retry loop is driven (not a silent definite value). Mirrors the distinct()
+    // contract test above; same result-derived mechanism for sentinel keys.
+    var equalityPartial =
+        Cel.compile("v == {'k': 1}")
+            .partialEvaluate(PartialActivation.of(Map.of("v", oneUnknownKey)));
+    assertNull(equalityPartial.error());
+    assertEquals(a, equalityPartial.value());
+    assertFalse(equalityPartial.isComplete());
+    assertEquals(Set.of("a"), equalityPartial.unknownAttributes());
+    var inPartial =
+        Cel.compile("'k' in v").partialEvaluate(PartialActivation.of(Map.of("v", oneUnknownKey)));
+    assertNull(inPartial.error());
+    assertEquals(a, inPartial.value());
+    assertFalse(inPartial.isComplete());
+    assertEquals(Set.of("a"), inPartial.unknownAttributes());
+  }
+
+  @Test
   public void extensionCallsInsideLocalsAndInvalidUncheckedDispatch() {
     assertEquals(List.of(1L), Cel.compile("[-1].map(x, math.abs(x))").evaluate());
     // Compilation rejects the undeclared function before evaluation.

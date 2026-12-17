@@ -346,7 +346,16 @@ final class Functions {
       case "*", "/", "%":
         return arithmetic(name, a, b);
       case "in":
-        if (b instanceof Map<?, ?> m) return Values.key(m, a) != null;
+        if (b instanceof Map<?, ?> m) {
+          if (Values.key(m, a) != null) return true;
+          // A definite miss is indeterminate when the map carries unknown keys: a sentinel key
+          // could resolve to the lookup key. Values.key stays boolean for indexing callers.
+          Unknown unknown = null;
+          for (Object k : m.keySet())
+            if (k instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
+          if (unknown != null) return unknown;
+          return false;
+        }
         if (b instanceof List<?> l) {
           Unknown unknown = null;
           for (Object v : l) {

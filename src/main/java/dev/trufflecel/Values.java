@@ -594,10 +594,26 @@ final class Values {
     if (a instanceof Map<?, ?> x && b instanceof Map<?, ?> y) {
       if (x.size() != y.size()) return Boolean.FALSE;
       Unknown unknown = null;
+      // An Unknown sentinel in either map's key position makes whether the two maps are equal
+      // indeterminate: the key could resolve to match or mismatch its counterpart. Surface and
+      // merge such sentinels up front, mirroring the list-element and map-value handling; the
+      // boolean Values.key lookup below would otherwise collapse an unknown-vs-literal or
+      // unknown-vs-unknown key pair to a definite true/false via record equals/hashCode.
+      for (var entry : x.entrySet())
+        if (entry.getKey() instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
+      for (Object key : y.keySet())
+        if (key instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
       for (var entry : x.entrySet()) {
-        Object key = key(y, entry.getKey());
-        if (key == null) return Boolean.FALSE;
-        Object r = equalDeep(entry.getValue(), present(y, key), types, depth + 1);
+        Object key = entry.getKey();
+        if (key instanceof Unknown) continue; // already merged; an unknown key cannot be paired
+        Object matched = key(y, key);
+        if (matched == null) {
+          // A literal key absent from the other map is a definite mismatch, unless that map
+          // carries unknown keys (already merged above) that could still resolve to this key.
+          if (unknown != null) continue;
+          return Boolean.FALSE;
+        }
+        Object r = equalDeep(entry.getValue(), present(y, matched), types, depth + 1);
         if (r instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
         else if (Boolean.FALSE.equals(r)) return Boolean.FALSE;
       }
