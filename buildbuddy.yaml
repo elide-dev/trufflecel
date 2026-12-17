@@ -2,6 +2,7 @@
 # The workflow service injects authentication. PRs use an isolated action-cache namespace.
 actions:
   - name: JVM (main)
+    bazel_use_cli: false
     container_image: ubuntu-24.04
     resource_requests:
       cpu: 8
@@ -18,6 +19,7 @@ actions:
       - run: bazel run //tools:coverage --config=workflows
       - run: bazel build //:trufflecel //:trufflecel-protobuf //:trufflecel-json //tools/release:publications --config=workflows
   - name: JVM (pull request)
+    bazel_use_cli: false
     container_image: ubuntu-24.04
     resource_requests:
       cpu: 8

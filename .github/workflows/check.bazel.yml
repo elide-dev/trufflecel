@@ -13,7 +13,7 @@ permissions:
   id-token: write
 jobs:
   jvm:
-    runs-on: ${{ vars.BUILD_CACHE_ENABLED == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && vars.RUNNER_DEFAULT || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.BUILD_CACHE_ENABLED == 'true' && github.event_name != 'pull_request' && vars.RUNNER_DEFAULT || 'ubuntu-24.04' }}
     timeout-minutes: 60
     steps:
       - name: Harden runner
@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Connect shared build cache
-        if: ${{ vars.BUILD_CACHE_ENABLED == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
+        if: ${{ vars.BUILD_CACHE_ENABLED == 'true' && github.event_name != 'pull_request' }}
         uses: elide-tools/buildcache@9b3ee1dbb06dcbf21ba49a48bf2106f14a6a7a7e # reviewed immutable action
         with:
           endpoint: ${{ vars.BUILD_CACHE_ENDPOINT }}
@@ -114,7 +114,7 @@ jobs:
         if: always()
         run: rm -f user.bazelrc
   native-jit:
-    runs-on: ${{ vars.BUILD_CACHE_ENABLED == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && vars.RUNNER_DEFAULT || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.BUILD_CACHE_ENABLED == 'true' && github.event_name != 'pull_request' && vars.RUNNER_DEFAULT || 'ubuntu-24.04' }}
     timeout-minutes: 60
     steps:
       - name: Harden runner
@@ -128,7 +128,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet
       - name: Connect shared build cache
-        if: ${{ vars.BUILD_CACHE_ENABLED == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
+        if: ${{ vars.BUILD_CACHE_ENABLED == 'true' && github.event_name != 'pull_request' }}
         uses: elide-tools/buildcache@9b3ee1dbb06dcbf21ba49a48bf2106f14a6a7a7e # reviewed immutable action
         with:
           endpoint: ${{ vars.BUILD_CACHE_ENDPOINT }}

@@ -1,5 +1,13 @@
 # Bazel, Gazelle, and BuildBuddy
 
+## Bazelisk
+
+Run `bazel` through Bazelisk. `.bazelversion` pins Bazel 9.3.3 and `.bazeliskrc`
+selects the [Banda Preview 4](https://github.com/elide-dev/banda/releases/tag/v9.3.3-trufflestar.4)
+native launcher with TruffleStar. Check for `bazel 9.3.3-trufflestar.4` in
+`bazel --version`. GitHub Actions installs Bazelisk for both command names.
+BuildBuddy Workflows use Bazelisk through `bazel_use_cli: false`.
+
 ## Execution profiles
 
 The default is `--config=remote`: Linux amd64 actions on BuildBuddy's hosted Firecracker
