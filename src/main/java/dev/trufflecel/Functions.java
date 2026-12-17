@@ -348,11 +348,7 @@ final class Functions {
       case "in":
         if (b instanceof Map<?, ?> m) {
           if (Values.key(m, a) != null) return true;
-          // A definite miss is indeterminate when the map carries unknown keys: a sentinel key
-          // could resolve to the lookup key. Values.key stays boolean for indexing callers.
-          Unknown unknown = null;
-          for (Object k : m.keySet())
-            if (k instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
+          Unknown unknown = Values.unknownKeys(m);
           if (unknown != null) return unknown;
           return false;
         }

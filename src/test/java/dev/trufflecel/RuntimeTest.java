@@ -1209,7 +1209,7 @@ public class RuntimeTest {
     // Distinct sentinel keys merge across both maps.
     assertEquals(
         both, Cel.compile("v == w").evaluate(Map.of("v", Map.of(a, 1L), "w", Map.of(b, 1L))));
-    // Multiple sentinel keys in the left (x) map all merge in the first equality loop.
+    // Each map snapshots the union of its unknown key attributes.
     assertEquals(
         both,
         Cel.compile("v == w")
@@ -1272,6 +1272,22 @@ public class RuntimeTest {
     assertEquals(a, inPartial.value());
     assertFalse(inPartial.isComplete());
     assertEquals(Set.of("a"), inPartial.unknownAttributes());
+  }
+
+  @Test
+  public void knownMapKeyMismatchRemainsDefiniteBesideUnknowns() {
+    var equality = Cel.compile("x == y");
+    var unknown = Unknown.of("value");
+    var left = new LinkedHashMap<String, Object>();
+    left.put("paired", unknown);
+    left.put("onlyLeft", 1L);
+    var right = Map.of("paired", 2L, "onlyRight", 1L);
+    assertFalse(equality.test(Map.of("x", left, "y", right)));
+    assertFalse(equality.test(Map.of("y", left, "x", right)));
+    var unknownKey = Map.of(Unknown.of("key"), 2L, "onlyRight", 1L);
+    assertFalse(equality.test(Map.of("x", left, "y", unknownKey)));
+    assertFalse(equality.test(Map.of("y", left, "x", unknownKey)));
+    assertFalse(Cel.compile("'missing' in x").test(Map.of("x", left)));
   }
 
   @Test
