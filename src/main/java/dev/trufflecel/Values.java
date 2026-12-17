@@ -660,7 +660,7 @@ final class Values {
     // Preserve exact numeric integer matches ahead of the lossy double comparison.
     if (map instanceof Lookup lookup && !(key instanceof Double) && lookup.hasNumericIndex()) {
       Object candidate = lookup.numericKey(numericCanonical(key));
-      if (candidate != null) return candidate;
+      if (candidate != null && equal(candidate, key)) return candidate;
       return lookup.mayHoldDoubleKeys() ? lookup.doubleKey(Functions.numericDouble(key)) : null;
     }
     // Double probes and maps without an index retain their existing search order.
