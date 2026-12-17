@@ -20,10 +20,9 @@ running appropriate validation and resolving review findings. Describe material
 tool assistance or generated artifacts when it helps reviewers assess the change.
 Never invent authorship, approvals, test results or a human certification.
 
-TruffleCEL does not currently require DCO sign-offs. If you voluntarily add a
-`Signed-off-by` trailer, it must reflect your own actual certification; do not
-copy another contributor's trailer. Sign-offs and cryptographic Git signatures
-are different mechanisms. Neither substitutes for independent review.
+The repository's commit hook checks for a DCO `Signed-off-by` trailer. That
+trailer must reflect your own actual certification. Sign-offs and cryptographic
+Git signatures are separate mechanisms. Independent review remains required.
 
 Follow [CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md), and the
 [code of conduct](CODE_OF_CONDUCT.md). Sensitive reports use the private
