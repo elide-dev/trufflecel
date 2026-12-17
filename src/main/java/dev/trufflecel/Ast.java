@@ -251,11 +251,9 @@ public final class Ast {
 
   private Ast(Node root, String source, int maxNodes, int maxDepth) {
     validate(root, maxNodes, maxDepth);
-    var ids = new HashSet<Long>();
+    validateUniqueIds(root);
     long next = 1;
     for (Node node : preorder(root)) {
-      if (node.id != 0 && !ids.add(node.id))
-        throw new IllegalArgumentException("duplicate expression id");
       if (node.id == Long.MAX_VALUE) throw new IllegalArgumentException("expression id overflow");
       next = Math.max(next, node.id + 1);
     }
@@ -349,14 +347,16 @@ public final class Ast {
               });
       if (!found[0]) throw new IllegalArgumentException("unknown expression id: " + id);
       validate(edited, maxNodes, maxDepth);
+      validateUniqueIds(edited);
       root = edited;
       return this;
     }
 
-    /** Bottom-up replacement, validating each completed edit before retaining it. */
+    /** Bottom-up replacement, validating each completed edit (shape, limits, and id uniqueness). */
     public Editor transform(UnaryOperator<Node> transform) {
       Node edited = rewrite(root, Objects.requireNonNull(transform));
       validate(edited, maxNodes, maxDepth);
+      validateUniqueIds(edited);
       root = edited;
       return this;
     }
@@ -479,6 +479,19 @@ public final class Ast {
       if (node.macroCall != null) pending.push(new Pending(node.macroCall, item.depth + 1));
     }
     return count;
+  }
+
+  /**
+   * Rejects trees whose positive expression ids collide, mirroring {@code CanonicalAst}'s eager
+   * invariant. Id-0 nodes are unassigned and remain duplicate until {@link #assign} provisions
+   * fresh ids at freeze time, so they are excluded exactly as the constructor's check did.
+   */
+  static void validateUniqueIds(Node root) {
+    var ids = new HashSet<Long>();
+    for (Node node : preorder(root)) {
+      if (node.id != 0 && !ids.add(node.id))
+        throw new IllegalArgumentException("duplicate expression id: " + node.id);
+    }
   }
 
   private static boolean validMacro(Node node) {
