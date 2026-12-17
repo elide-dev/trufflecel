@@ -21,7 +21,9 @@ public final class DataValues {
             "Exact decimal has no lossless CEL int representation; use an explicit conversion");
       }
     }
-    if (value instanceof DataArray || value == DataNull.INSTANCE) {
+    if (value instanceof OwnedArray
+        || value instanceof BorrowedArray
+        || value == DataNull.INSTANCE) {
       try {
         return GuestValue.unwrap(value, 0);
       } catch (InteropException unused) {

@@ -5,6 +5,8 @@ import com.oracle.truffle.api.TruffleLanguage;
 import com.oracle.truffle.api.library.*;
 import java.util.*;
 import dev.elide.truffledata.AbstractRow;
+import dev.elide.truffledata.BorrowedArray;
+import dev.elide.truffledata.OwnedArray;
 import org.jspecify.annotations.Nullable;
 
 /** Explicit interop for CEL aggregate values; never exposes arbitrary Java methods. */
@@ -91,6 +93,29 @@ final class GuestValue implements TruffleObject {
         || value == dev.elide.truffledata.Missing.INSTANCE) return DataValues.from(value);
     if (value instanceof Double || value instanceof Float) return ((Number) value).doubleValue();
     if (value instanceof byte[] b) return new Bytes(b);
+    // Native ARRAY cells may be any OwnedArray or BorrowedArray (DataArray is merely the built-in
+    // implementation). Convert via the TruffleData array contracts (size/get for OwnedArray,
+    // size/element for BorrowedArray) rather than relying solely on interop array messages, so
+    // implementations that export only the contracts still convert instead of leaking as opaque
+    // host objects. This runs before the generic Map/Iterable branches so a native array is always
+    // read positionally even if it also happens to be iterable.
+    if (value instanceof OwnedArray array) {
+      int length = array.size();
+      if (length > 1000000)
+        throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "host array size limit exceeded");
+      var result = new ArrayList<Object>(length);
+      for (int i = 0; i < length; i++) result.add(unwrap(array.get(i), depth + 1, remaining, env));
+      return List.copyOf(result);
+    }
+    if (value instanceof BorrowedArray array) {
+      int length = array.size();
+      if (length > 1000000)
+        throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "host array size limit exceeded");
+      var result = new ArrayList<Object>(length);
+      for (int i = 0; i < length; i++)
+        result.add(unwrap(array.element(i), depth + 1, remaining, env));
+      return List.copyOf(result);
+    }
     // Raw Java containers are snapshotted structurally under the same depth and node budget as
     // interop values. Their elements are raw Java objects, so each is re-wrapped as a guest value
     // (when a host env is available) and converted recursively like a top-level binding.
