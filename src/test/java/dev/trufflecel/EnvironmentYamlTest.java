@@ -482,7 +482,7 @@ public class EnvironmentYamlTest {
 
           @Override
           public Object get(Object value, String field) {
-            return ((Map<?, ?>) value).get(field);
+            return Objects.requireNonNull(((Map<?, ?>) value).get(field));
           }
 
           @Override
@@ -495,13 +495,14 @@ public class EnvironmentYamlTest {
             return value instanceof Map<?, ?>;
           }
         };
+    var contextBuilder = Cel.newBuilder().objectType(record);
     var contextError =
         assertThrows(
             IllegalArgumentException.class,
             () ->
                 EnvironmentYaml.read(
                     "context_variable: {type_name: example.Context}\nvariables: [{name: '.value', type: int}]",
-                    Cel.newBuilder().objectType(record)));
+                    contextBuilder));
     assertTrue(
         Objects.requireNonNull(contextError.getMessage()).contains("duplicate context variable"));
     var env = EnvironmentYaml.read("variables: [{name: '.foo', type: int}]");
