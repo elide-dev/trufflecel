@@ -344,13 +344,14 @@ def main():
             print("\n".join(errors), file=sys.stderr)
 
     pins = json.loads((workspace / "trufflecheck_install.json").read_text(encoding="utf-8"))["artifacts"]
+    pins = dict(row[0].rsplit(":", 1) for row in pins)
     rc_text = (workspace / "tools/trufflecheck/errorprone-default-warnings.txt").read_text(encoding="utf-8")
     meta = {
         "date": datetime.date.today().isoformat(),
         "commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=workspace, text=True,
                                  capture_output=True).stdout.strip(),
-        "trufflecheck": pins["dev.elide:trufflecheck-errorprone"]["version"],
-        "nullaway": pins["com.uber.nullaway:nullaway"]["version"],
+        "trufflecheck": pins["dev.elide:trufflecheck-errorprone"],
+        "nullaway": pins["com.uber.nullaway:nullaway"],
         "errorprone": (re.search(r"Error Prone (\S+)", rc_text) or [None, "?"])[1],
         "targets": len(targets),
         "failures": "; ".join(failures),

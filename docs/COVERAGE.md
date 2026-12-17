@@ -112,7 +112,7 @@ remain package-private; no public API, coverage exclusions or thresholds change.
 ## Negative and error-category matrix
 
 Corpus `eval_error` cases only establish that an error occurred. `NegativeCases` in the test
-support library adds 431 independently specified cases that record the rejection phase
+support library adds 443 independently specified cases that record the rejection phase
 (parse, check or evaluate) and, where the contract defines one, the stable
 `CelException.Code`; no assertion depends on diagnostic wording. Check-phase cases also record
 the outcome when the checker is bypassed, because dynamic integrations and canonical
@@ -138,9 +138,9 @@ canonical `ParsedExpr` import, canonical `CheckedExpr` import after a wire round
 snapshot activation. The 60 protobuf cases run with both the test fixture adapter and the
 shipped `ProtobufType` adapter (2,946 executions). `//benchmarks:negative_compiled` evaluates every evaluation-phase case
 (404 executions) from forced last-tier guest-compiled code and requires the same phase and
-category as the interpreter. `//benchmarks/representative:negative_differential` runs the 368
-cases that cel-java 0.15.0 can express against its default and Pratt parsers, each with and
-without the constant-folding and subexpression optimizers (1,472 executions), asserting the
+category as the interpreter. `//benchmarks/representative:negative_differential` runs the 376
+cases that cel-java 0.16.0 can express against its default and Pratt parsers, each with and
+without the constant-folding and subexpression optimizers (1,504 executions), asserting the
 recorded upstream phase and `CelErrorCode`.
 
 Optimizer-time failures are encoded explicitly: 41 cases are marked as folded, meaning
@@ -153,15 +153,14 @@ invalid timestamp literal, a `cel.bind` initializer failure, constant duplicate 
 keys, and the range cap). The table requires a strict outcome for every folded case. See
 [compile-time validation](VALIDATION.md).
 
-The table records 22 divergences, each with its reason; none is hidden by a weaker assertion:
+The table records the reasons for differences between the engines.
 
-- cel-java reports timestamp and duration range failures, enum range failures,
+- cel-java reports timestamp and duration range failures, regex extension validation failures,
   `optional.value()` on an absent optional, dynamic field selection on messages and iteration
   over non-aggregates as `INTERNAL_ERROR`, and string parsing failures as `BAD_FORMAT`.
-- cel-java does not validate `Duration` and `Timestamp` ranges in message literals, rejects
+- cel-java rejects
   double map key literals only at evaluation, accepts duplicate message literal fields,
-  evaluates `cel.bind` initializers lazily, collapses unlimited repeated unary operators, and its
-  duration arithmetic overflows below the protobuf range. Its Pratt parser rejects the lone
+  evaluates `cel.bind` initializers lazily, collapses unlimited repeated unary operators. Its Pratt parser rejects the lone
   comma that the grammar (`"[" [ExprList] [","] "]"`) and its default parser accept.
 
 The differential harness registers the well-known type descriptors with cel-java, so wrapper

@@ -15,15 +15,15 @@ the direct frontend and canonical AST interchange (11,084 executions of 2,771 ca
 The production-adapter path uses unmodified upstream proto2/proto3 schemas and protobuf-java
 fixture construction. This is evidence of compatibility with the pinned corpus, not exhaustive
 specification compliance. Corpus error cases assert an evaluation failure, not its category
-or diagnostic text. A separate table of 431 independently specified negative and edge cases
+or diagnostic text. A separate table of 443 independently specified negative and edge cases
 (malformed input, invalid declarations and types, unknown propagation, resource limits,
 collection, arithmetic, conversion, short-circuit, comprehension, optional and protobuf edge
 cases) records the rejection phase and, where the contract defines one, the `CelException.Code`
 category, never the diagnostic wording. Each case runs through the direct checked and unchecked
 frontends, strict compile-time validation, canonical `ParsedExpr`/`CheckedExpr` interchange
 with a wire round trip, borrowed and snapshot activations, both protobuf adapters for protobuf
-cases, and forced last-tier guest compilation; the 368 cases expressible in cel-java also run
-against both of its parsers with and without AST optimizers, with 22 recorded, explained
+cases, and forced last-tier guest compilation; the 376 cases expressible in cel-java also run
+against both of its parsers with and without AST optimizers, with documented
 divergences. Strict validation rejects at compile time every case that cel-java's
 constant-folding optimizer rejects. Custom functions, limits, concurrency, and unknown
 propagation have separate regression tests.

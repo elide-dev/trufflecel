@@ -14,10 +14,10 @@ if command -v bazelisk > /dev/null; then
   echo "$directory" >> "$GITHUB_PATH"
   exit 0
 fi
-version=1.28.1
+version=1.31.0
 case "$(uname -s)/$(uname -m)" in
-  Linux/x86_64) platform=linux-amd64; sha=22e7d3a188699982f661cf4687137ee52d1f24fec1ec893d91a6c4d791a75de8 ;;
-  Linux/aarch64|Linux/arm64) platform=linux-arm64; sha=8ded44b58a0d9425a4178af26cf17693feac3b87bdcfef0a2a0898fcd1afc9f2 ;;
+  Linux/x86_64) platform=linux-amd64; sha=37c6c243a5a0d2cb6a16a74012c108c47ae9eb5c0455251881e66e7f393a4ce1 ;;
+  Linux/aarch64|Linux/arm64) platform=linux-arm64; sha=202bd85dfd6b427187ffa0cf4892dbae7796ddd37a66f69c75519260492c4aaf ;;
   *) echo "Unsupported platform: $(uname -s)/$(uname -m)" >&2; exit 1 ;;
 esac
 curl --fail --location --retry 3 --output "$directory/bazel" \

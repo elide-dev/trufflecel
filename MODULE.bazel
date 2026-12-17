@@ -1,27 +1,27 @@
 # Maven release versions come from VERSION; this root module is not published to a Bazel registry.
 module(name = "trufflecel")
 
-bazel_dep(name = "rules_java", version = "9.9.0")
-bazel_dep(name = "protobuf", version = "36.2")
+bazel_dep(name = "rules_java", version = "10.0.0")
+bazel_dep(name = "protobuf", version = "37.0")
 bazel_dep(name = "rules_shell", version = "0.10.0")
-bazel_dep(name = "rules_jvm_external", version = "7.2")
+bazel_dep(name = "rules_jvm_external", version = "7.3")
 
 maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
 maven.install(
     artifacts = [
-        "org.graalvm.truffle:truffle-api:25.6.0-elide.11",
-        "org.graalvm.truffle:truffle-dsl-processor:25.6.0-elide.11",
-        "org.graalvm.polyglot:polyglot:25.6.0-elide.11",
-        "org.graalvm.truffle:truffle-runtime:25.6.0-elide.11",
-        "org.graalvm.regex:regex:25.6.0-elide.11",
-        "org.graalvm.sdk:nativeimage:25.6.0-elide.11",
+        "org.graalvm.truffle:truffle-api:25.7.0-elide.7",
+        "org.graalvm.truffle:truffle-dsl-processor:25.7.0-elide.7",
+        "org.graalvm.polyglot:polyglot:25.7.0-elide.7",
+        "org.graalvm.truffle:truffle-runtime:25.7.0-elide.7",
+        "org.graalvm.regex:regex:25.7.0-elide.7",
+        "org.graalvm.sdk:nativeimage:25.7.0-elide.7",
         "com.google.re2j:re2j:1.9",
         "dev.elide:truffledata-core:0.23.0",
         "dev.elide:truffledata-protobuf:0.23.0",
         "dev.elide:truffledata-protobuf-runtime:0.23.0",
         "dev.elide:truffledata-jdbc:0.23.0",
-        "org.graalvm.shadowed:json:25.6.0-elide.11",
-        "com.google.protobuf:protobuf-java:4.36.2",
+        "org.graalvm.shadowed:json:25.7.0-elide.7",
+        "com.google.protobuf:protobuf-java:4.37.0",
         "com.h2database:h2:2.5.252",
         "junit:junit:4.13.2",
         "com.google.code.gson:gson:2.15.0",
@@ -32,7 +32,7 @@ maven.install(
         "io.grpc:grpc-stub:1.86.0",
         "com.google.googlejavaformat:google-java-format:2.0.0",
     ],
-    repositories = ["https://repo.maven.apache.org/maven2", "https://maven.elide.dev", "https://maven.elide.dev/gvm-elide/25.6.0-elide.11"],
+    repositories = ["https://repo.maven.apache.org/maven2", "https://maven.elide.dev", "https://maven.elide.dev/gvm-elide/25.7.0-elide.7"],
     lock_file = "//:maven_install.json",
     version_conflict_policy = "pinned",
     fail_if_repin_required = True,
@@ -44,7 +44,8 @@ use_repo(maven, "maven")
 maven.install(
     name = "cel_java",
     lock_file = "//:cel_java_install.json",
-    artifacts = ["dev.cel:cel:0.15.0", "org.openjdk.jmh:jmh-core:1.37", "org.openjdk.jmh:jmh-generator-annprocess:1.37"],
+    # Generated comparison fixtures need the runtime matching our protoc.
+    artifacts = ["dev.cel:cel:0.16.0", "com.google.protobuf:protobuf-java:4.37.0", "org.openjdk.jmh:jmh-core:1.37", "org.openjdk.jmh:jmh-generator-annprocess:1.37"],
     repositories = ["https://repo.maven.apache.org/maven2"],
     fail_if_repin_required = True,
 )
@@ -71,14 +72,16 @@ maven.install(
 )
 use_repo(maven, "trufflecheck")
 
-bazel_dep(name = "gazelle", version = "0.54.0", dev_dependency = True)
-bazel_dep(name = "rules_go", version = "0.65.0", dev_dependency = True)
+bazel_dep(name = "gazelle", version = "0.55.0", dev_dependency = True)
+bazel_dep(name = "rules_go", version = "0.66.0", dev_dependency = True)
 bazel_dep(name = "platforms", version = "1.1.0")
 
 go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk", dev_dependency = True)
 go_sdk.download(version = "1.27.5")
 
-bazel_dep(name = "rules_cc", version = "0.2.29")
+bazel_dep(name = "rules_cc", version = "0.2.31")
+# Avoid duplicate coverage_enabled features with rules_cc on macOS.
+bazel_dep(name = "apple_support", version = "2.14.0", dev_dependency = True)
 register_toolchains("//bazel/platforms:cc_toolchain")
 
 # Pinned GraalVM JVM/Native Image toolchains for compilation gates and benchmarks.
@@ -96,10 +99,10 @@ gvm.graalvm(
     distribution = "ce",
     java_version = "25",
     platform = "linux-x64",
-    version = "25.6.0-elide.11",
-    sha256s = {"linux-x64": "bb1778f97e24f3bc3cf12d407c1515a2f5ef86aec4b1bbffdbdadfaad13631c9"},
-    strip_prefixes = {"linux-x64": "graalvm-ce-25.6.0-elide.11-linux-amd64"},
-    urls = {"linux-x64": "https://maven.elide.dev/gvm-elide/25.6.0-elide.11/dist/graalvm-ce-25.6.0-elide.11-linux-amd64.tar.gz"},
+    version = "25.7.0-elide.7",
+    sha256s = {"linux-x64": "751439052d4c55031f19978d4b1a50e5cf659cd1e807d705e10f3d6181be9815"},
+    strip_prefixes = {"linux-x64": "graalvm-ce-25.7.0-elide.7-linux-amd64"},
+    urls = {"linux-x64": "https://maven.elide.dev/gvm-elide/25.7.0-elide.7/dist/graalvm-ce-25.7.0-elide.7-linux-amd64.tar.gz"},
 )
 gvm.graalvm(
     name = "graalvm_macos_aarch64",
@@ -108,10 +111,10 @@ gvm.graalvm(
     distribution = "ce",
     java_version = "25",
     platform = "macos-aarch64",
-    version = "25.6.0-elide.11",
-    sha256s = {"macos-aarch64": "f764812393abfda661a63a3a8df19ea7fc4d81a2d55d0e5f125a95e784a7609e"},
-    strip_prefixes = {"macos-aarch64": "graalvm-ce-25.6.0-elide.11-macos-aarch64"},
-    urls = {"macos-aarch64": "https://maven.elide.dev/gvm-elide/25.6.0-elide.11/dist/graalvm-ce-25.6.0-elide.11-macos-aarch64.tar.gz"},
+    version = "25.7.0-elide.7",
+    sha256s = {"macos-aarch64": "b8bf071109c1e90bf999604c97677cddbe53f8e8c77a7d4dbb0cc9f1dd5394b9"},
+    strip_prefixes = {"macos-aarch64": "graalvm-ce-25.7.0-elide.7-macos-aarch64"},
+    urls = {"macos-aarch64": "https://maven.elide.dev/gvm-elide/25.7.0-elide.7/dist/graalvm-ce-25.7.0-elide.7-macos-aarch64.tar.gz"},
 )
 use_repo(gvm, "graalvm_linux_amd64", "graalvm_linux_amd64_toolchains", "graalvm_macos_aarch64", "graalvm_macos_aarch64_toolchains")
 register_toolchains("@graalvm_macos_aarch64_toolchains//:all")
@@ -136,15 +139,15 @@ http_archive(
 )
 
 # API reference generator (bazel/doclet.bzl): elide-dev/doclet's standalone Javadoc doclet. GitHub release asset,
-# byte-identical to dev.elide:elide-doclet:0.7.0 on maven.elide.dev; see docs/API_DOCS.md for how it was verified.
+# byte-identical to dev.elide:elide-doclet:0.8.0 on maven.elide.dev; see docs/API_DOCS.md for how it was verified.
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 http_file(
     name = "elide_doclet",
     downloaded_file_path = "elide-doclet.jar",
-    sha256 = "4427993424cb80956065d0fb9521d0804206794df6457d194d0f455698893cc1",
+    sha256 = "50baadd85ac173c265f625f8289bb7920ff9a4a99b3f9ec1f7a1a2fa21430908",
     urls = [
-        "https://github.com/elide-dev/doclet/releases/download/v0.7.0/elide-doclet-0.7.0.jar",
-        "https://maven.elide.dev/dev/elide/elide-doclet/0.7.0/elide-doclet-0.7.0.jar",
+        "https://github.com/elide-dev/doclet/releases/download/v0.8.0/elide-doclet-0.8.0.jar",
+        "https://maven.elide.dev/dev/elide/elide-doclet/0.8.0/elide-doclet-0.8.0.jar",
     ],
 )
 

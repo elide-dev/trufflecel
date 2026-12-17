@@ -16,6 +16,8 @@ class PublicationTest(unittest.TestCase):
         pom = next((base / 'core/dev/elide/trufflecel-core').glob('*/*.pom'))
         version = pom.parent.name
         lock = json.loads(Path('maven_install.json').read_text())
+        self.assertEqual('4', lock['version'])
+        pins = dict(row[0].rsplit(':', 1) for row in lock['artifacts'])
         with tempfile.TemporaryDirectory() as temporary:
             repo = Path(temporary)
             stage(base, repo, version)
@@ -46,7 +48,7 @@ class PublicationTest(unittest.TestCase):
                     actual.add(coordinate)
                     self.assertEqual(get('scope'), 'compile')
                     self.assertEqual(get('optional'), 'true' if coordinate == 'com.google.re2j:re2j' else None)
-                    self.assertEqual(get('version'), version if coordinate == 'dev.elide:trufflecel-core' else lock['artifacts'][coordinate]['version'])
+                    self.assertEqual(get('version'), version if coordinate == 'dev.elide:trufflecel-core' else pins[coordinate])
                 self.assertEqual(actual, expected)
                 with zipfile.ZipFile(str(prefix) + '.jar') as jar:
                     names = jar.namelist()

@@ -306,7 +306,7 @@ python3 tools/bench/startup.py --java /path/to/pinned-graalvm/bin/java \
   --cpus 2,3,4,5,6,7,8,9 --host-conditions 'Describe actual reservation, load and thermals'
 ```
 
-The pinned distribution is GraalVM 25.6.0-elide.11 from `MODULE.bazel`; its Java banner
+The pinned distribution is GraalVM 25.7.0-elide.7 from `MODULE.bazel`; its Java banner
 uses the JVM build number rather than that distribution filename. Preserve the source
 manifest's commit, dirty state, per-file hashes and exact artifact-build commands,
 including `MODULE.bazel`, lockfiles, `.bazelversion`, `.bazelrc`, `bazel/`, `src/main/`,
@@ -813,7 +813,7 @@ budget. Production JARs do not depend on the Truffle runtime or compiler test AP
 
 ## Comparison with upstream cel-java
 
-The bounded comparison uses upstream [cel-java 0.15.0](https://github.com/cel-expr/cel-java/tree/v0.15.0)
+The bounded comparison uses upstream [cel-java 0.16.0](https://github.com/cel-expr/cel-java/tree/v0.16.0)
 and its recommended planner runtime. Its Maven graph is pinned separately in
 `cel_java_install.json` and is referenced only by test/benchmark targets. It does not change
 TruffleCEL's production dependencies or published POMs.

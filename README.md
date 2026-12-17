@@ -163,11 +163,11 @@ are distinct from JVM/JIT throughput. See [methodology and historical reports](d
 
 ## Compatibility and safety
 
-All **2,771 cases in the pinned 32-file cel-spec corpus** run without skips, through
+All **2,771 cases in the pinned 32-file cel-conformance corpus** run without skips, through
 both a test fixture and the shipped protobuf adapter, and through frontend and
-canonical AST paths. An additional 431-case negative/edge table checks rejection
-phase and defined error categories; 368 cases also run against cel-java with both
-parsers and optimizer settings, with 22 documented divergences.
+canonical AST paths. An additional 443-case negative/edge table checks rejection
+phase and defined error categories; 376 cases also run against cel-java with both
+parsers and optimizer settings, with documented divergences.
 
 This is evidence for the tested contracts, not exhaustive CEL specification
 compliance. CI enforces **99.8% line and branch coverage**, resource-limit and

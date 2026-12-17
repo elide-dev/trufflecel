@@ -92,7 +92,7 @@ public final class NegativeCases {
   }
 
   /**
-   * Recorded behavior of cel-java 0.15.0 for the checked source. {@code folds} marks an intentional
+   * Recorded behavior of cel-java 0.16.0 for the checked source. {@code folds} marks an intentional
    * constant-evaluation failure: cel-java's optimized configuration rejects the expression at
    * optimization time, while its plain configurations fail at evaluation with {@code code}.
    * TruffleCEL's deferred policy raises the same failure at evaluation, and every folded case also
@@ -594,10 +594,6 @@ public final class NegativeCases {
   // by the adapter (NO_OVERLOAD for the fixture, INVALID_ARGUMENT for the shipped adapter).
   private static final Outcome ILL_TYPED_CONSTRUCTION = Outcome.error(Phase.EVALUATE, null);
   private static final Upstream LIMIT = Upstream.notApplicable("TruffleCEL resource limit");
-  private static final Upstream WKT_UNVALIDATED =
-      Upstream.diverges(
-          Upstream.accepts(),
-          "cel-java does not validate Duration and Timestamp ranges in message literals");
   private static final String TIME_RANGE =
       "cel-java reports timestamp and duration range failures as INTERNAL_ERROR";
   private static final String OPTIONAL_VALUE =
@@ -1084,10 +1080,6 @@ public final class NegativeCases {
         .error(CelException.Code.OVERFLOW);
     c("timestamp-difference-spans-range", "t - timestamp('0001-01-01T00:00:00Z')")
         .bind("t", Instant.parse("9999-12-31T23:59:59Z"))
-        .upstream(
-            Upstream.diverges(
-                Upstream.rejects(Phase.EVALUATE),
-                "cel-java's duration arithmetic overflows below the protobuf Duration range"))
         .value(ANY);
     c("duration-plus-duration-overflow", "dur + dur")
         .bind("dur", Duration.ofSeconds(315576000000L))
@@ -1234,13 +1226,13 @@ public final class NegativeCases {
     c("uint32-wrapper-overflow", "google.protobuf.UInt32Value{value: 4294967296u}")
         .error(CelException.Code.OVERFLOW, "NUMERIC_OVERFLOW");
     c("duration-message-out-of-range", "google.protobuf.Duration{seconds: 999999999999}")
-        .upstream(WKT_UNVALIDATED)
+        .upstream(Upstream.diverges(Upstream.rejects("INTERNAL_ERROR"), TIME_RANGE))
         .error(CelException.Code.OVERFLOW);
     c("duration-message-sign-mismatch", "google.protobuf.Duration{seconds: 1, nanos: -1}")
-        .upstream(WKT_UNVALIDATED)
+        .upstream(Upstream.diverges(Upstream.rejects("INTERNAL_ERROR"), TIME_RANGE))
         .error(CelException.Code.OVERFLOW);
     c("timestamp-message-negative-nanos", "google.protobuf.Timestamp{nanos: -1}")
-        .upstream(WKT_UNVALIDATED)
+        .upstream(Upstream.diverges(Upstream.rejects("INTERNAL_ERROR"), TIME_RANGE))
         .error(CelException.Code.OVERFLOW);
     c("wrapper-unknown-field", "google.protobuf.Int32Value{no: 1}").staticType();
     c("wrapper-field-type", "google.protobuf.Int32Value{value: 'a'}")
@@ -1449,11 +1441,7 @@ public final class NegativeCases {
         .error(CelException.Code.OVERFLOW, "NUMERIC_OVERFLOW");
     c("proto-literal-enum-overflow", PROTO3 + "{standalone_enum: 2147483648}")
         .config(PROTO)
-        .upstream(
-            Upstream.diverges(
-                Upstream.rejects("INTERNAL_ERROR"),
-                "cel-java reports enum range failures as INTERNAL_ERROR"))
-        .error(CelException.Code.OVERFLOW);
+        .error(CelException.Code.OVERFLOW, "NUMERIC_OVERFLOW");
     c("proto-literal-enum-string", PROTO3 + "{standalone_enum: 'FOO'}")
         .config(PROTO)
         .type(ILL_TYPED_CONSTRUCTION);

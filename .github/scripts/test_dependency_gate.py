@@ -20,8 +20,9 @@ class DependencyGateTest(unittest.TestCase):
         (self.root / 'tools/release').mkdir(parents=True)
         (self.root / 'tools/release/dependency_gate.json').write_text(json.dumps({
             'from_version': '0.10.0', 'truffledata': '0.10.0'}))
-        pins = {f'dev.elide:truffledata-{m}': {'version': '0.10.0'} for m in gate.MODULES}
-        (self.root / 'maven_install.json').write_text(json.dumps({'artifacts': pins}))
+        pins = [f'dev.elide:truffledata-{m}' for m in gate.MODULES]
+        (self.root / 'maven_install.json').write_text(json.dumps({
+            'version': '4', 'artifacts': [[p + ':0.10.0', 'digest', 1] for p in pins]}))
         (self.root / 'MODULE.bazel').write_text('\n'.join(f'"{p}:0.10.0"' for p in pins))
         (self.root / 'tools/release/BUILD.bazel').write_text('\n'.join(
             f'"{p}:0.10.0"' for p in pins if not p.endswith('-jdbc')))
@@ -34,6 +35,15 @@ class DependencyGateTest(unittest.TestCase):
         gate.check(self.root, '0.10.0', self.fetch)
         self.fetch.assert_called_once_with('0.10.0')
         gate.check(self.root, '0.10.1', self.fetch)
+
+    def test_conflicting_pin_holds_release_without_network(self):
+        path = self.root / 'maven_install.json'
+        lock = json.loads(path.read_text())
+        lock['artifacts'].append(['dev.elide:truffledata-core:0.9.0', 'digest', 2])
+        path.write_text(json.dumps(lock))
+        with self.assertRaisesRegex(ValueError, 'must adopt 0.10.0'):
+            gate.check(self.root, '0.10.0', self.fetch)
+        self.fetch.assert_not_called()
 
     def test_old_lock_holds_next_release_without_network(self):
         path = self.root / 'maven_install.json'

@@ -26,7 +26,9 @@ def check(root, version, fetch):
     pom_text = (root / 'tools/release/BUILD.bazel').read_text()
     for module in MODULES:
         coordinate = 'dev.elide:truffledata-' + module
-        if lock.get(coordinate, {}).get('version') != required:
+        # rules_jvm_external v4 rows start with group:artifact:version.
+        versions = [row[0].split(':', 2)[2] for row in lock if row[0].startswith(coordinate + ':')]
+        if versions != [required]:
             raise ValueError(f'Release held: {coordinate} must adopt {required} in the Maven lock')
         for label, source in (('MODULE.bazel', module_text), ('publication POMs', pom_text)):
             pins = re.findall(r'"' + re.escape(coordinate) + r':([^"\s]+)"', source)
