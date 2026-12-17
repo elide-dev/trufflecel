@@ -60,6 +60,24 @@ final class Checker {
     } else ((Set<String>) rootBindings).add(name);
   }
 
+  /**
+   * Records every spelling an unchecked root can read at evaluation time. Eval walks the container
+   * for an unchecked root, so the container-prefixed spellings (plus the bare name) are all
+   * candidates; recording each one lets the borrowed-bindings conversion cache allocate a slot for
+   * whichever spelling evaluation resolves, mirroring the checked path where the resolved layout
+   * key equals the eval spelling. Absolute names never walk the container, so they keep one slot.
+   */
+  private void uncheckedRootBinding(String name, boolean absolute) {
+    rootBinding(name);
+    if (absolute) return;
+    String prefix = env.container;
+    while (!prefix.isEmpty()) {
+      rootBinding(prefix + "." + name);
+      int dot = prefix.lastIndexOf('.');
+      prefix = dot < 0 ? "" : prefix.substring(0, dot);
+    }
+  }
+
   @SuppressWarnings("unchecked")
   Map<String, Integer> bindingLayout() {
     if (rootBindings == null) return Map.of();
@@ -82,7 +100,10 @@ final class Checker {
         n.name = qualified.startsWith(".") ? "." + name : name;
         // Only unchecked planning leaves the name unresolved; checked names are exact.
         n.containerLookup(!strict);
-        rootBinding(name);
+        // Eval walks the container for unchecked roots, so its spelling may differ from the
+        // resolved declaration name; record every candidate spelling (checked names are exact).
+        if (strict) rootBinding(name);
+        else uncheckedRootBinding(name, qualified.startsWith("."));
         return Values.present(declarations, name);
       }
       name = env.resolve(qualified, env.constants.keySet());
@@ -154,8 +175,11 @@ final class Checker {
       case IDENT -> {
         if (locals.containsKey(n.name)) yield locals.get(n.name);
         if (strict) throw failure(n, "undeclared reference: " + n.name);
+        boolean absolute = n.name.startsWith(".");
         n.containerLookup(true);
-        rootBinding(n.name.startsWith(".") ? n.name.substring(1) : n.name);
+        // Eval walks the container for unchecked roots; record each candidate spelling so the
+        // borrowed-bindings conversion cache hits whichever one evaluation resolves.
+        uncheckedRootBinding(absolute ? n.name.substring(1) : n.name, absolute);
         yield CelType.DYN;
       }
       case SELECT, INDEX -> {

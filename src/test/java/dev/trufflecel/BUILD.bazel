@@ -304,6 +304,17 @@ java_test(
 )
 
 java_test(
+    name = "containerBindingCacheBug",
+    srcs = ["ContainerBindingCacheBugTest.java"],
+    test_class = "dev.trufflecel.ContainerBindingCacheBugTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "validation",
     srcs = ["ValidationTest.java"],
     test_class = "dev.trufflecel.ValidationTest",
