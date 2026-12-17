@@ -871,7 +871,13 @@ class ExprNode extends CelNode {
           String extension = ctx.environment.resolve(name, type.extensions().keySet());
           if (extension == null)
             throw Values.error(CelException.Code.NO_SUCH_FIELD, "unregistered extension: " + name);
-          return presence ? type.has(operand, extension) : Values.in(type.get(operand, extension));
+          // A failed presence test on an unset extension is only definitive when the queried path
+          // is resolved or no declared unknown pattern overlaps it; otherwise a later resolve
+          // could still supply the extension, so has() yields an Unknown for resolve-and-retry.
+          if (!presence) return Values.in(type.get(operand, extension));
+          if (type.has(operand, extension)) return true;
+          Object unknown = ctx.unknownPresence(path);
+          return unknown != null ? unknown : false;
         }
       throw Values.overload("protobuf extension");
     }
