@@ -41,6 +41,41 @@ public record AttributePattern(String variable, List<Object> qualifiers) {
   /** True when this attribute or a descendant may be unknown. */
   public boolean intersects(Attribute attribute) {
     if (!variable.equals(attribute.variable())) return false;
+    return qualifiersOverlap(attribute);
+  }
+
+  /**
+   * Container-resolved candidate names by which an attribute's root variable may be addressed,
+   * mirroring {@code EvalContext}'s container walk for value lookup: each container-prefixed form
+   * (longest container prefix first), then the bare name. Partial-evaluation pattern matching tries
+   * every candidate, so a pattern spelled in either the bare or the container-qualified form
+   * matches the same read of a parse-only program in a container.
+   */
+  static List<String> candidateNames(String variable, String container) {
+    var names = new ArrayList<String>();
+    String prefix = container;
+    while (!prefix.isEmpty()) {
+      names.add(prefix + "." + variable);
+      int dot = prefix.lastIndexOf('.');
+      prefix = dot < 0 ? "" : prefix.substring(0, dot);
+    }
+    names.add(variable);
+    return names;
+  }
+
+  /** Candidate-aware variant of {@link #matches}; the pattern variable may be any candidate. */
+  boolean matches(Attribute attribute, List<String> candidateVariables) {
+    return qualifiers.size() <= attribute.qualifiers().size()
+        && intersects(attribute, candidateVariables);
+  }
+
+  /** Candidate-aware variant of {@link #intersects}; the pattern variable may be any candidate. */
+  boolean intersects(Attribute attribute, List<String> candidateVariables) {
+    if (!candidateVariables.contains(variable)) return false;
+    return qualifiersOverlap(attribute);
+  }
+
+  private boolean qualifiersOverlap(Attribute attribute) {
     for (int i = 0; i < Math.min(qualifiers.size(), attribute.qualifiers().size()); i++) {
       Object qualifier = qualifiers.get(i);
       if (qualifier != Wildcard.ANY && !Attribute.same(qualifier, attribute.qualifiers().get(i)))
