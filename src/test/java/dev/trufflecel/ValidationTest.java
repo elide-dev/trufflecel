@@ -36,7 +36,8 @@ public final class ValidationTest {
 
   @Test
   public void bindingDepthIsIndependentOfComprehensions() {
-    assertThrows(IllegalArgumentException.class, () -> Cel.newBuilder().maxBindNesting(-1));
+    var builder = Cel.newBuilder();
+    assertThrows(IllegalArgumentException.class, () -> builder.maxBindNesting(-1));
     for (var mode : Environment.Validation.values()) {
       var env = Cel.newBuilder().validation(mode).maxBindNesting(1).build().toBuilder().build();
       assertEquals(3L, env.compile("cel.bind(a,1,a) + cel.bind(b,2,b)").evaluate());

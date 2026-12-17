@@ -217,7 +217,6 @@ public final class NegativeDifferentialTest {
   private static Toolchain build(Config config, Engine engine, boolean differencer) {
     var options =
         CelOptions.current()
-            .enableHeterogeneousNumericComparisons(true)
             .enableOptionalSyntax(true)
             .enableProtoDifferencerEquality(differencer)
             .enablePrattParser(engine.pratt())
