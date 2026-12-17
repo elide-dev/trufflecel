@@ -136,7 +136,7 @@ http_archive(
 )
 
 # API reference generator (bazel/doclet.bzl): elide-dev/doclet's standalone Javadoc doclet. GitHub release asset,
-# byte-identical to dev.elide:elide-doclet:0.3.0 on maven.elide.dev; see docs/API_DOCS.md for how it was verified.
+# byte-identical to dev.elide:elide-doclet:0.7.0 on maven.elide.dev; see docs/API_DOCS.md for how it was verified.
 http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
 http_file(
     name = "elide_doclet",
