@@ -9,7 +9,17 @@ public final class Unparser {
   private Unparser() {}
 
   public static String unparse(Ast ast) {
+    checkCalls(ast.root());
     return expression(ast.root());
+  }
+
+  // Macro metadata already represents source syntax, including nested macro invocations.
+  // Only plain calls in the executable tree need a collision check.
+  private static void checkCalls(Ast.Node node) {
+    if (node.macroCall() != null) return;
+    if (node.kind() == Ast.Kind.CALL && isMacroSyntax(node))
+      throw new IllegalArgumentException("Call would parse as a standard macro: " + node.name());
+    for (var child : node.children()) checkCalls(child);
   }
 
   // Ast validation guarantees constants a value and object and macro nodes their names list.
@@ -58,6 +68,8 @@ public final class Unparser {
       }
       case OBJECT -> {
         var fields = (List<?>) Objects.requireNonNull(node.value());
+        if (new HashSet<>(fields).size() != fields.size())
+          throw new IllegalArgumentException("Duplicate object field");
         var entries = new ArrayList<String>();
         for (int i = 0; i < children.size(); i++)
           entries.add(
@@ -129,6 +141,21 @@ public final class Unparser {
             .map(Unparser::expression)
             .collect(Collectors.joining(", "))
         + ")";
+  }
+
+  private static boolean isMacroSyntax(Ast.Node node) {
+    String name = node.name();
+    if (!Boolean.TRUE.equals(node.value())) {
+      if (name.equals("has")) return node.children().size() == 1;
+      return name.contains(".")
+          && Macro.STANDARD.contains(name.startsWith(".") ? name.substring(1) : name);
+    }
+    if (!name.equals("has") && !name.contains(".") && Macro.STANDARD.contains(name)) return true;
+    var target = node.children().getFirst();
+    if (target.kind() != Ast.Kind.IDENT) return false;
+    String prefix = target.name();
+    return Macro.STANDARD.contains(
+        (prefix.startsWith(".") ? prefix.substring(1) : prefix) + "." + name);
   }
 
   private static String field(String field) {

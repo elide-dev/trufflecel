@@ -342,7 +342,7 @@
     "@@rules_graalvm+//:extensions.bzl%graalvm": {
       "general": {
         "bzlTransitiveDigest": "QqS+aQ+aVVrlufL91vIYvIHSI69Ei5Zbu7pmx8A2IOI=",
-        "usagesDigest": "feINmAgsp4JEBBE2V6ZjvibAXWtJvawHfLlR1QJQ49E=",
+        "usagesDigest": "rEtVoCqZJVgg0meWcRkjnwoDRFaNNzgDIglzMjYiuiM=",
         "recordedInputs": [
           "REPO_MAPPING:rules_graalvm+,bazel_skylib bazel_skylib+"
         ],
@@ -356,7 +356,7 @@
           "graalvm_linux_amd64": {
             "repoRuleId": "@@rules_graalvm+//internal:graalvm_bindist.bzl%_graalvm_bindist_repository",
             "attributes": {
-              "version": "25.7.0-elide.7",
+              "version": "25.7.0-elide.8",
               "java_version": "25",
               "distribution": "ce",
               "components": [],
@@ -364,13 +364,13 @@
               "enable_toolchain": true,
               "toolchain_config": "graalvm_linux_amd64_toolchains",
               "urls": {
-                "linux-x64": "https://maven.elide.dev/gvm-elide/25.7.0-elide.7/dist/graalvm-ce-25.7.0-elide.7-linux-amd64.tar.gz"
+                "linux-x64": "https://maven.elide.dev/gvm-elide/25.7.0-elide.8/dist/graalvm-ce-25.7.0-elide.8-linux-amd64.tar.gz"
               },
               "sha256s": {
-                "linux-x64": "751439052d4c55031f19978d4b1a50e5cf659cd1e807d705e10f3d6181be9815"
+                "linux-x64": "c1936f30d6d1062d209105e32932c32681a2077ce36f7ce00e73bbd98fd12be2"
               },
               "strip_prefixes": {
-                "linux-x64": "graalvm-ce-25.7.0-elide.7-linux-amd64"
+                "linux-x64": "graalvm-ce-25.7.0-elide.8-linux-amd64"
               },
               "platform": "linux-x64"
             }
@@ -384,7 +384,7 @@
           "graalvm_macos_aarch64": {
             "repoRuleId": "@@rules_graalvm+//internal:graalvm_bindist.bzl%_graalvm_bindist_repository",
             "attributes": {
-              "version": "25.7.0-elide.7",
+              "version": "25.7.0-elide.8",
               "java_version": "25",
               "distribution": "ce",
               "components": [],
@@ -392,13 +392,13 @@
               "enable_toolchain": true,
               "toolchain_config": "graalvm_macos_aarch64_toolchains",
               "urls": {
-                "macos-aarch64": "https://maven.elide.dev/gvm-elide/25.7.0-elide.7/dist/graalvm-ce-25.7.0-elide.7-macos-aarch64.tar.gz"
+                "macos-aarch64": "https://maven.elide.dev/gvm-elide/25.7.0-elide.8/dist/graalvm-ce-25.7.0-elide.8-macos-aarch64.tar.gz"
               },
               "sha256s": {
-                "macos-aarch64": "b8bf071109c1e90bf999604c97677cddbe53f8e8c77a7d4dbb0cc9f1dd5394b9"
+                "macos-aarch64": "6ca52a7deadba95dc2916a06a82834993f42118c96aeae645eb7abfa131f5649"
               },
               "strip_prefixes": {
-                "macos-aarch64": "graalvm-ce-25.7.0-elide.7-macos-aarch64"
+                "macos-aarch64": "graalvm-ce-25.7.0-elide.8-macos-aarch64"
               },
               "platform": "macos-aarch64"
             }

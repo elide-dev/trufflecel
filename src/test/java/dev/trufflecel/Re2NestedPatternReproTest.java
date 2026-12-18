@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.util.List;
@@ -12,6 +13,52 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 
 public class Re2NestedPatternReproTest {
+
+  @Test
+  public void countedExpansionIsBoundedBeforeCompilation() {
+    var env = Cel.newBuilder().variable("p", CelType.STRING).build();
+    String pattern = "(a{400}){300}";
+    assertEquals(
+        CelException.Code.RESOURCE_EXHAUSTED,
+        assertThrows(CelException.class, () -> env.compile("'a'.matches('" + pattern + "')"))
+            .code());
+    var program = env.compile("'a'.matches(p)");
+    for (String input : List.of(pattern, "(a{400,}){1,300}", "(a{400})(?i){300}")) {
+      var bindings = Map.of("p", input);
+      var error = assertThrows(CelException.class, () -> program.evaluate(bindings));
+      assertEquals(CelException.Code.RESOURCE_EXHAUSTED, error.code());
+      assertTrue(requireNonNull(error.getMessage()).contains("expansion limit"));
+    }
+  }
+
+  private static Regex.Compiled compileSmall(String source) {
+    try {
+      return Regex.compile(source, 100);
+    } catch (CelException error) {
+      throw new AssertionError(source, error);
+    }
+  }
+
+  @Test
+  public void expansionCountsRespectRe2Syntax() {
+    assertTrue(compileSmall("(a{2,3}){2}").find("aaaa"));
+    assertTrue(compileSmall("a{0}b{1,}c{2}").find("bcc"));
+    assertTrue(compileSmall("(?i)a{2}").find("AA"));
+    assertTrue(compileSmall("\\Q(a{400}){300}\\E").find("(a{400}){300}"));
+    assertTrue(compileSmall("\\x{61}{2}").find("aa"));
+    assertTrue(compileSmall("[\\d]{2}").find("12"));
+    assertTrue(compileSmall("\\Q(a").find("(a"));
+    assertTrue(compileSmall("\\Qabc").find("abc"));
+    assertTrue(compileSmall("a\\Q\\E{2}").find("aa"));
+    assertTrue(compileSmall("[^]({}]{2}").find("ab"));
+    assertTrue(compileSmall("[[:digit:]()]{2}").find("12"));
+    assertTrue(compileSmall("[[:x]{2}").find("::"));
+    for (String invalid : List.of("a{1001}", "a{2,1}", "a{2})", "[(", "\\x{")) {
+      assertEquals(
+          CelException.Code.INVALID_ARGUMENT,
+          assertThrows(CelException.class, () -> Regex.compile(invalid, 100)).code());
+    }
+  }
 
   private static String nested(int depth) {
     return "(".repeat(depth) + "a" + ")".repeat(depth);

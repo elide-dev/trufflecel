@@ -30,6 +30,10 @@ Canonical diagnostics retain `SourceInfo` code-point offsets and columns, expose
 string indexes for excerpts without changing the reported numeric positions.
 Expression ids must be positive and unique. Import bounds node count, depth and serialized
 size (8 MiB); source parsing retains the environment's source/depth limits.
+The canonical select message has no extension marker. TruffleCEL preserves
+`proto.getExt` and `proto.hasExt` with the internal calls `proto.@getExt` and
+`proto.@hasExt`, taking an operand and a string literal naming the extension.
+Other consumers need support for these calls to evaluate such exports.
 Opaque host constants that have no canonical CEL literal representation cannot be exported.
 
 All 2,771 pinned cases execute through both the ordinary frontend and canonical interchange,
@@ -118,6 +122,9 @@ macro calls are exported in canonical `SourceInfo.macro_calls`.
 
 `Ast.unparse()` and `CanonicalAst.unparse(environment, message)` reconstruct CEL
 source, including optional entries, quoted fields and original macro calls.
+Export rejects duplicate object fields and plain calls that the default parser would
+interpret as standard macros. Qualified global calls still require the same namespace
+bindings when recompiled. Keep the original environment for source round trips.
 Imported comprehensions without original macro metadata have no general CEL
 surface spelling and are rejected explicitly. Parameterized runtime type constants
 also have no source literal or canonical `Expr` constant; exporting them fails

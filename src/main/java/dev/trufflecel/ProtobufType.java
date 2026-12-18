@@ -195,6 +195,8 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
       limits.check(1, fields.size());
       if (types.size() >= limits.maxColumns())
         throw new ContractViolation("Protobuf descriptor graph budget exceeded");
+      // Protobuf serializes both fields of a map entry, even for default keys and values.
+      boolean mapEntry = descriptor.getOptions().getMapEntry();
       var plans = new ArrayList<ProtoPlan.FieldPlan>();
       for (FieldDescriptor field : fields) {
         var kind = ProtoPlan.Kind.valueOf(field.getType().name());
@@ -246,7 +248,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
                 kind,
                 field.isRepeated(),
                 field.isMapField(),
-                field.hasPresence(),
+                field.hasPresence() || mapEntry,
                 field.isRequired(),
                 field.isPacked(),
                 field.getContainingOneof() == null ? -1 : field.getContainingOneof().getIndex(),
@@ -256,9 +258,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
                 field.isExtension() ? "[" + name + "]" : field.getJsonName()));
       }
       types.put(
-          descriptor.getFullName(),
-          new ProtoPlan.Type(
-              descriptor.getFullName(), descriptor.getOptions().getMapEntry(), plans));
+          descriptor.getFullName(), new ProtoPlan.Type(descriptor.getFullName(), mapEntry, plans));
     }
     if (used.size() != extensions.size())
       throw new IllegalArgumentException("Duplicate or unreachable extension");

@@ -5,11 +5,23 @@ import com.google.protobuf.*;
 import com.google.protobuf.DescriptorProtos.*;
 import com.google.protobuf.Descriptors.*;
 import dev.elide.truffledata.*;
+import dev.elide.truffledata.protobuf.ProtoCompiler;
 import dev.elide.truffledata.protobuf.ProtoRow;
 import java.util.*;
 import org.junit.Test;
 
 public class ProtobufIntegrationTest {
+  @Test
+  public void boundPlanPreservesDefaultMapKeysAndValues() throws Exception {
+    var descriptor = descriptor();
+    var plan = new ProtobufType(descriptor).plan();
+    var bound = ProtoCompiler.bind(plan, descriptor);
+    // Record.labels (31) contains an empty string key and a zero int64 value.
+    byte[] wire = {(byte) 0xfa, 1, 4, 10, 0, 16, 0};
+    var message = DynamicMessage.parseFrom(descriptor, wire);
+    assertArrayEquals(wire, plan.encode(bound.snapshot(message)));
+  }
+
   @Test
   public void messageEqualityUsesCelNumbersAndProtobufFieldStructure() throws Exception {
     var type = new ProtobufType(descriptor());
@@ -928,6 +940,20 @@ public class ProtobufIntegrationTest {
           env.compile("proto.getExt(m, ." + name + ")").evaluateInternal(Map.of("m", value)));
     }
     assertEquals(value, type.construct(constructed));
+    for (String expression :
+        List.of("proto.getExt(m, string_one)", "proto.hasExt(m, ext.string_one)")) {
+      var parsed = CanonicalAst.parse(env, expression);
+      var checked = CanonicalAst.check(env, parsed);
+      for (var ast : List.of(parsed, checked)) {
+        var wire =
+            CanonicalAst.decode(
+                ast.getDescriptorForType().getFullName(), new Bytes(ast.toByteArray()));
+        var bindings = Map.of("m", value);
+        assertEquals(
+            env.compile(expression).evaluate(bindings),
+            CanonicalAst.program(env, wire).evaluate(bindings));
+      }
+    }
     var optionalExtension = env.compile("proto.getExt(dyn(optional.of(m)), ext.string_one)");
     Map<String, Object> valueBindings = Map.of("m", value);
     assertThrows(CelException.class, () -> optionalExtension.evaluate(valueBindings));

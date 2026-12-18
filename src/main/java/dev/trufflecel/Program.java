@@ -152,6 +152,8 @@ public final class Program {
                       ? controlledTarget()
                       : traceTarget())
                   .call(null, new Object[] {context}));
+    } catch (EvalContext.TraceFailure failure) {
+      throw failure.original;
     } catch (CelException failure) {
       error = failure;
     }

@@ -359,6 +359,9 @@ public class DataIntegrationTest {
                 false,
                 Constraints.NONE.withElement(Field.integer("e", 64, false, true, false))));
     var nullableType = new DataType("Native", nullableSchema);
+    var nullableEnv = Cel.newBuilder().objectType(nullableType).build();
+    assertEquals(CelType.list(CelType.wrapper(CelType.UINT)), nullableType.fields().get("vals"));
+    assertTrue(nullableEnv.compile("Native{vals: [null]}.vals[0] == null").test(Map.of()));
     var nullableList = new ArrayList<Object>();
     nullableList.add(null);
     nullableList.add(CelNull.INSTANCE);
@@ -380,6 +383,10 @@ public class DataIntegrationTest {
                 false,
                 Constraints.NONE.withElement(Field.integer("e", 64, false, false, false))));
     var requiredType = new DataType("Native", requiredSchema);
+    var requiredEnv = Cel.newBuilder().objectType(requiredType).build();
+    assertEquals(
+        CelException.Code.TYPE,
+        assertThrows(CelException.class, () -> requiredEnv.compile("Native{vals: [null]}")).code());
     var requiredList = new ArrayList<Object>();
     requiredList.add(null);
     assertEquals(

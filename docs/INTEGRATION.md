@@ -186,9 +186,9 @@ continue through the generic adapter.
 ## Published TruffleData integration
 
 The lockfile pins `dev.elide:truffledata-core`, `truffledata-protobuf`, and `truffledata-jdbc`
-at `0.24.0` from `https://maven.elide.dev`. Compilation and JVM testing use Java 25;
-Truffle/Polyglot are aligned in the current source tree to `25.7.0-elide.7` Elide GraalVM artifacts.
-The protobuf adapter also directly depends on `truffledata-protobuf-runtime` at `0.24.0`,
+at `0.28.0` from `https://maven.elide.dev`. Compilation and JVM testing use Java 25;
+Truffle/Polyglot are aligned in the current source tree to `25.7.0-elide.8` Elide GraalVM artifacts.
+The protobuf adapter also directly depends on `truffledata-protobuf-runtime` at `0.28.0`,
 which contains the native plans and codecs split from the protobuf-java bridge.
 No sibling checkout or local Maven cache is required.
 
@@ -381,6 +381,11 @@ exceptions outside CEL's normalized callback errors retain their existing propag
 10,000. Oversized constant `matches` patterns are rejected during preparation; dynamic
 patterns and regex extension calls are checked before matching. Cached patterns are rechecked
 against the calling environment's limit. Exceeding the cap reports `RESOURCE_EXHAUSTED`.
+Before RE2/J compiles a pattern, TruffleCEL also checks nesting depth (1,000 groups)
+and estimates the work of expanding counted repetitions (100,000 units). A group
+includes its delimiters and contents, a character class counts as one unit, and
+nested counts multiply. This conservative guard can reject a pattern before RE2/J
+simplifies it, even when the configured instruction limit is higher.
 A zero-count regex replacement still returns its input without compiling the pattern.
 
 Constant `matches` patterns in a conservative ASCII subset can use the pinned

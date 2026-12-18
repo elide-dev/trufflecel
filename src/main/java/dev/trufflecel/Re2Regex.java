@@ -11,7 +11,7 @@ final class Re2Regex {
   private static final int MAX_NESTING_DEPTH = 1000;
 
   static Regex.Compiled compile(String source) {
-    checkNestingDepth(source);
+    checkComplexity(source);
     try {
       return new Re2(Pattern.compile(source));
     } catch (PatternSyntaxException unused) {
@@ -24,33 +24,78 @@ final class Re2Regex {
     }
   }
 
-  private static void checkNestingDepth(String source) {
+  // RE2/J expands counted repetitions before programSize() is available. Budget that work
+  // independently of the caller's exact instruction limit. Only match bounded decimal tokens.
+  private static final int MAX_EXPANSION = 100_000;
+  private static final java.util.regex.Pattern COUNT =
+      java.util.regex.Pattern.compile("\\{(0|[1-9][0-9]{0,3})(?:,(0|[1-9][0-9]{0,3})?)?\\}");
+
+  private static final java.util.regex.Pattern FLAGS =
+      java.util.regex.Pattern.compile("\\(\\?[imsU-]++\\)");
+  private static final java.util.regex.Pattern POSIX =
+      java.util.regex.Pattern.compile("\\[:\\^?[a-z]{1,6}:]");
+
+  private static void checkComplexity(String source) {
+    if (source.indexOf('(') < 0 && source.indexOf('{') < 0) return;
+    long[] starts = new long[Math.min(source.length(), MAX_NESTING_DEPTH)];
     int depth = 0;
-    int max = 0;
-    boolean inClass = false;
+    long size = 0, atom = 1;
+    var count = COUNT.matcher(source);
+    var flags = FLAGS.matcher(source);
     for (int i = 0; i < source.length(); i++) {
       char c = source.charAt(i);
-      if (inClass) {
-        if (c == '\\') i++;
-        else if (c == ']') inClass = false;
-        continue;
+      if (c == '{' && count.region(i, source.length()).lookingAt()) {
+        int min = Integer.parseInt(count.group(1));
+        String upper = count.group(2);
+        int max = upper == null ? min : Integer.parseInt(upper);
+        if (max <= 1000 && min <= max) {
+          size += atom * Math.max(0, max - 1);
+          atom *= Math.max(1, max);
+        }
+        i = count.end() - 1;
+      } else if (c == '(' && flags.region(i, source.length()).lookingAt()) {
+        // Inline flags consume no atom. A following count still applies to the previous one.
+        i = flags.end() - 1;
+      } else if (c == '\\' && source.startsWith("\\Q", i)) {
+        int end = source.indexOf("\\E", i + 2);
+        int literals = (end < 0 ? source.length() : end) - i - 2;
+        if (literals > 0) atom = 1;
+        size += literals;
+        i += literals + 3;
+      } else {
+        atom = 1;
+        if (source.startsWith("\\x{", i)) {
+          int end = source.indexOf('}', i + 3);
+          if (end < 0) return; // Let the compiler report the malformed escape.
+          i = end;
+        } else if (c == '\\') i++;
+        else if (c == '[') i = classEnd(source, i + 1);
+        else if (c == '(') {
+          if (depth == MAX_NESTING_DEPTH)
+            throw Values.error(
+                CelException.Code.RESOURCE_EXHAUSTED, "regex nesting depth limit exceeded");
+          starts[depth++] = size;
+        } else if (c == ')' && depth > 0) {
+          atom += size - starts[--depth];
+        }
+        size++;
       }
-      if (c == '\\') {
-        i++;
-        continue;
-      }
-      if (c == '[') {
-        inClass = true;
-      } else if (c == '(') {
-        depth++;
-        if (depth > max) max = depth;
-      } else if (c == ')') {
-        depth--;
+      if (size > MAX_EXPANSION)
+        throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "regex expansion limit exceeded");
+    }
+  }
+
+  private static int classEnd(String source, int start) {
+    if (source.startsWith("^", start)) start++;
+    for (int i = start; i < source.length(); i++) {
+      if (source.charAt(i) == ']' && i != start) return i;
+      if (source.charAt(i) == '\\') i++;
+      else if (source.startsWith("[:", i)) {
+        var posix = POSIX.matcher(source).region(i, source.length());
+        if (posix.lookingAt()) i = posix.end() - 1;
       }
     }
-    if (max > MAX_NESTING_DEPTH)
-      throw Values.error(
-          CelException.Code.RESOURCE_EXHAUSTED, "regex nesting depth limit exceeded");
+    return source.length();
   }
 
   private record Re2(Pattern pattern) implements Regex.Compiled {

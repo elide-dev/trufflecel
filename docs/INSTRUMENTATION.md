@@ -93,3 +93,47 @@ See the official [Truffle instrumentation API](https://www.graalvm.org/truffle/j
 [standard tags](https://www.graalvm.org/truffle/javadoc/com/oracle/truffle/api/instrumentation/StandardTags.html),
 and [debugger API](https://www.graalvm.org/truffle/javadoc/com/oracle/truffle/api/debug/Debugger.html)
 for instrument and debugger integration.
+
+## Step backward through a CEL expression
+
+Use the development launcher with a trusted, self-contained expression. For example,
+save this as `loop.cel` in the workspace root.
+
+```cel
+[1, 2, 3].map(x,
+  x + 1).size()
+```
+
+```sh
+bazel run --config=local //tools/debug:replay -- "$PWD/loop.cel"
+```
+
+Attach a Debug Adapter Protocol client to `127.0.0.1:4711`, set an unconditional
+breakpoint on line 2 and continue to the second iteration. Inspect `x` in the local
+scope. Step back to see the first iteration, or use reverse continue to return to
+the preceding breakpoint hit. Refresh stack and variable references after a seek.
+
+The launcher keeps 4,096 recent statement positions. It re-evaluates the same source
+from entry in a fresh CEL context on the shared engine. It supplies no host functions
+or activation. Use a single guest thread and keep breakpoints fixed. An embedder
+that supplies inputs or effects must reproduce them on every attempt. Replay can
+repeat host calls. Keep the listener on a trusted machine and close it after use.
+
+## Checkpoint a running evaluation
+
+On Linux AMD64, `bazel test //tools/debug:checkpoint_smoke` builds a dedicated
+Native Image executable. The [example](../tools/debug/CelCheckpoint.java) registers
+a cooperative pause function, suspends inside `17 + pause(40 + 2)`, and saves up
+to 64 MiB of continuation state. The test finishes the original computation, then
+resumes the same snapshot in two fresh processes with different inputs. Each
+restored call must return its own result without restarting the expression.
+
+Use private, trusted files, the same executable and a matching program and configuration
+identity. A checkpoint may contain guest data. External effects, live handles and
+concurrent host state cannot be restored by this fixture. Ordinary CEL evaluations
+do not expose a pause function or persist state.
+
+The development targets use GraalVM and truffle-checkpoint 25.7.0-elide.8 with
+[replay and DAP 25.7.0-elide.8.1](https://github.com/elide-dev/graal/releases/tag/graal-replay-25.7.0-elide.8.1).
+They add no dependencies to the four published modules. See the
+[GraalVM deployment constraints](https://github.com/elide-dev/graal/blob/7d4fad2601d6c2a0057dfe9f6972e12b487ebff7/docs/tools/dap.md#resume-a-suspended-guest-in-native-image).

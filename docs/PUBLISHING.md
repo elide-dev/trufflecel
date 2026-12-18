@@ -12,7 +12,7 @@ upload convention. It produces four thin Maven artifacts under `dev.elide`:
 
 The protobuf and JSON adapters depend on the same version of `trufflecel-core`.
 The processor has no runtime dependencies; its generated adapters compile against matching core. Java 25 is
-required. Publications built from the current source tree pin TruffleData `0.24.0` and Elide GraalVM `25.7.0-elide.7`,
+required. Publications built from the current source tree pin TruffleData `0.28.0` and Elide GraalVM `25.7.0-elide.8`,
 matching `maven_install.json`. JARs contain owned classes only; test libraries, JDBC
 drivers, GraalVM and other runtime dependencies are not bundled.
 
@@ -90,7 +90,7 @@ manual recovery. No external CI secrets or bucket settings are modified by this 
 repositories {
     mavenCentral()
     maven("https://maven.elide.dev")
-    maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.7") // use 25.6.0-elide.11 for TruffleCEL 0.17.0
+    maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.8") // use 25.7.0-elide.7 for TruffleCEL 0.18.0
 }
 dependencies {
     implementation("dev.elide:trufflecel-core:<published-version>")
@@ -121,7 +121,7 @@ has been removed.
 Releases from 0.15.0 through 0.16.0 require TruffleData 0.18.0; releases from
 0.16.1 through 0.17.0 require TruffleData 0.23.0 and Elide GraalVM 25.6.0-elide.11; see
 [the dependency gate](CI.md#truffledata-gate-for-the-0100-wave). TruffleData 0.18.0
-was built with Myna 0.23.0. The current build requires TruffleData 0.24.0,
+was built with Myna 0.23.0. The current build requires TruffleData 0.28.0,
 built with Myna 0.28.0 and Elide Toolchain 2026.12.3. TruffleCEL has no direct Myna dependency and does not
 ship the optional Myna cells artifacts. Staging a development build does not by
 itself qualify a new release.

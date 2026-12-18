@@ -621,6 +621,19 @@ public final class CanonicalAst {
           node =
               new ExprNode(
                   ExprNode.Kind.SELECT, (String) children.get(1).value, true, 0, children.get(0));
+        } else if (function.equals("proto.@getExt") || function.equals("proto.@hasExt")) {
+          // A canonical Select has no extension marker. Preserve the distinction even when
+          // a normal field shares the extension's short name or macro metadata is stripped.
+          arity(children, 2);
+          var field = children.get(1);
+          if (receiver
+              || field.kind != ExprNode.Kind.CONSTANT
+              || !(field.value instanceof String extension))
+            throw new IllegalArgumentException("Invalid protobuf extension selection");
+          node = new ExprNode(ExprNode.Kind.SELECT, extension, false, 0, children.get(0));
+          node.extensionSelect = true;
+          if (function.equals("proto.@hasExt"))
+            node = new ExprNode(ExprNode.Kind.MACRO, "has", new String[0], 0, node);
         } else if (function.equals("cel.@lazyBind")) {
           arity(children, 3);
           ExprNode variable = children.get(0);
@@ -847,16 +860,18 @@ public final class CanonicalAst {
             case CONSTANT -> literal(node.payload());
             case IDENT -> ident(node.name);
             case SELECT ->
-                Boolean.TRUE.equals(node.value)
-                    ? call("_?._", expression(node.children[0]), literal(node.name))
-                    : wrap(
-                        "select_expr",
-                        message(
-                            "cel.expr.Expr.Select",
-                            "operand",
-                            expression(node.children[0]),
-                            "field",
-                            node.name));
+                node.extensionSelect
+                    ? call("proto.@getExt", expression(node.children[0]), literal(node.name))
+                    : Boolean.TRUE.equals(node.value)
+                        ? call("_?._", expression(node.children[0]), literal(node.name))
+                        : wrap(
+                            "select_expr",
+                            message(
+                                "cel.expr.Expr.Select",
+                                "operand",
+                                expression(node.children[0]),
+                                "field",
+                                node.name));
             case INDEX ->
                 call(
                     Boolean.TRUE.equals(node.value) ? "_[?_]" : "_[_]",
@@ -993,6 +1008,8 @@ public final class CanonicalAst {
         ExprNode select = node.children[0];
         if (select.kind != ExprNode.Kind.SELECT)
           throw new IllegalArgumentException("Canonical has requires a field selection");
+        if (select.extensionSelect)
+          return call("proto.@hasExt", expression(select.children[0]), literal(select.name));
         return wrap(
             "select_expr",
             message(

@@ -29,13 +29,13 @@
 
     ["com.h2database:h2:2.5.252","90b11dc413da82070ef15fc943282c1408e6ffd34fa68998335fea8603b5ff20",1104680792,{"requests":[{"force_version":true}]}],
 
-    ["dev.elide:truffledata-core:0.24.0","d7b29a488dee3cdc1d2f4d007df5cd8a4972040fb553666db85699eabc6cb646",899703472,{"requests":[{"force_version":true}]}],
+    ["dev.elide:truffledata-core:0.28.0","7bc8b0022df3e3de511cbd262ba98bbb963e2ea5c2ccb283a4fa600d47cdfa54",1920266979,{"requests":[{"force_version":true}]}],
 
-    ["dev.elide:truffledata-jdbc:0.24.0","3c4d0634be36025550c7aa3d628e0c130338880f02448c47abab5e600ac0abaf",457393980,{"requests":[{"force_version":true}]}],
+    ["dev.elide:truffledata-jdbc:0.28.0","3c4d0634be36025550c7aa3d628e0c130338880f02448c47abab5e600ac0abaf",717123136,{"requests":[{"force_version":true}]}],
 
-    ["dev.elide:truffledata-protobuf-runtime:0.24.0","2dbc9fb26902d3fc26ef0d10945be91294c35c07881f169cfa5e8f841aca9a59",807129932,{"requests":[{"force_version":true}]}],
+    ["dev.elide:truffledata-protobuf-runtime:0.28.0","68dd340881533a566bd727398a48ff304ca98b2570e23a07ba5ac0c2e7ac6c64",-406909987,{"requests":[{"force_version":true}]}],
 
-    ["dev.elide:truffledata-protobuf:0.24.0","5cacd4696ffcd4f7f989f66bbcdc97ed7a0da8edaad74269e559cbbf9e1cd226",1040848232,{"requests":[{"force_version":true}]}],
+    ["dev.elide:truffledata-protobuf:0.28.0","4fca82abe6e476483845f5712e42fc8837c4f93f203096a9708a62f3f6981da6",1943678337,{"requests":[{"force_version":true}]}],
 
     ["io.grpc:grpc-api:1.86.0","3e048f3dc30deafb3e0439c6fdcedd52147aa410085d34284200a2f561938817",-526455619],
 
@@ -65,29 +65,35 @@
 
     ["org.commonmark:commonmark:0.29.0","4c9b0fa481e36d7176f38e572c134656424cf9601bc190855d0f89478df901c6",1650292343],
 
-    ["org.graalvm.polyglot:polyglot:25.7.0-elide.7","bf264d083d8a76f13b9fb8ce99df1001775de7fbf36b680da6ef6dd1d254f735",732391673,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.nativeimage:truffle-checkpoint:25.7.0-elide.8","33189b26ac25d5e4efda14f855d2f9a150f02e3561b08194d94b7a3e0266f144",-24731969,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.regex:regex:25.7.0-elide.7","fcb62723facd975f093d8f6833cfdab111a6c34356c70bba5afb987a78217024",1627525885,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.polyglot:polyglot:25.7.0-elide.8","1d49314511c1668383b195026fcf03e44a5d7df583ec21fb39d26507e3075b65",-1735342411,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.sdk:collections:25.7.0-elide.7","034b6a2a1f5029f346afdaf831cb4f82ebb9eca277fc0e6fcdde32fc0e7170f1",1777847760],
+    ["org.graalvm.regex:regex:25.7.0-elide.8","e988505effc2050cace7069e12a9340140007aff6c7555bb494f8e6c1d6cd0df",-498824456,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.sdk:nativeimage:25.7.0-elide.7","1fef835131cb2a4f9040c35c9a3e99044ed748910eefdbecf63cb6426460a5a5",-1904016665,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.sdk:collections:25.7.0-elide.8","b55107d18fd69ebfd27a88c518a2590fdb6f427fd64ce9cac96e6942cb633674",1141806378],
 
-    ["org.graalvm.sdk:word:25.7.0-elide.7","d8d5b5fd5a9d27c67fa3a335fdc50657718e6c0fd312c306dfa85b553494009e",1949555391],
+    ["org.graalvm.sdk:nativeimage:25.7.0-elide.8","97e2e37f73992d391b4da553953736258cfda27d7020893a950b4420236ed2ac",1037026040,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.shadowed:icu4j:25.7.0-elide.7","24443f12610f4d3a224845305a553b4a10d6633d514c9bffc2dd25a871395117",222466777],
+    ["org.graalvm.sdk:word:25.7.0-elide.8","a789b61c02bdfcb6afb1100eb6a96cc5b6b4d9e7ac9003f164ea80257d512591",-1037191712],
 
-    ["org.graalvm.shadowed:json:25.7.0-elide.7","9ab52fffeb5cbda20b23c6b3e03daf5194de9f20ca7378ecd292cae145cb9739",117115706,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.shadowed:icu4j:25.7.0-elide.8","65244d5d6cc4d496341747b3d9173d6e21326aeaaf55b19add04a1fb1e59e8f6",1690419706],
 
-    ["org.graalvm.shadowed:xz:25.7.0-elide.7","cb3716ffdc44b4679fab9c6347031252678685392f82f10f915623135a965ab6",-984146851],
+    ["org.graalvm.shadowed:json:25.7.0-elide.8","ecf2b2d08a5a11564e8a088da9d6c5d522934dfb6d8681a62ac187643d3bca1c",1189320656,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.truffle:truffle-api:25.7.0-elide.7","984984eed14abae4400cb22a2d19935f4c3ae6695e9b1ff10a1547273c02cd45",1859089595,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.shadowed:xz:25.7.0-elide.8","128bbe5040ca43c120877013475a9db1a86bf0e139d419f934121c527097b5f3",1075545526],
 
-    ["org.graalvm.truffle:truffle-compiler:25.7.0-elide.7","b732e922eec062e8af37f2485b5d3cd1b669aa3a755e5bbaff3e5c6831aa956c",-1705004215],
+    ["org.graalvm.tools:dap-tool:25.7.0-elide.8.1","4a8b09889cdd9983116dc5b5527072bb58d1dfc7737859150b73dfd130004977",-1625991463,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.truffle:truffle-dsl-processor:25.7.0-elide.7","040c594e5d7ceb9e0ae97333a90d0b05defb37ead11ca4455db606d772bf7e08",-366705149,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.truffle:truffle-api:25.7.0-elide.8","feab9520a1d08154fd3810252da13ad8d7fbd5c648944eaeb5e67c8d826c6857",-1520882583,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.truffle:truffle-runtime:25.7.0-elide.7","f7d9ddaf5de0f8006980fde10223786417c1af83e2598f7ed9a60f11b8b28f50",-1961434647,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.truffle:truffle-compiler:25.7.0-elide.8","f957b92896b422858e2a3bf3a8f924084874910c4f399b33130065f3885eaca7",-2087699433],
+
+    ["org.graalvm.truffle:truffle-dsl-processor:25.7.0-elide.8","cb119d69fc2581459417d1a1254e3c19d7f157eae1e1406fc91b2cfbec3bd0b7",1060303302,{"requests":[{"force_version":true}]}],
+
+    ["org.graalvm.truffle:truffle-replay:25.7.0-elide.8.1","9c026cde0a897aaa428546a9466af6f8c216a5d205f341cada09801df0b4ae3b",-313418549,{"requests":[{"force_version":true}]}],
+
+    ["org.graalvm.truffle:truffle-runtime:25.7.0-elide.8","9764d4f342ef70a4f8d4f96fc0b67588a8b805e463f27b56cfdccfae2d692c93",-723751183,{"requests":[{"force_version":true}]}],
 
     ["org.hamcrest:hamcrest-core:1.3","66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9",-49979184],
 
@@ -145,6 +151,7 @@
     "dev.elide:truffledata-protobuf-runtime": [
       "com.google.code.gson:gson",
       "dev.elide:truffledata-core",
+      "org.graalvm.polyglot:polyglot",
       "org.graalvm.truffle:truffle-api",
       "org.jspecify:jspecify"
     ],
@@ -206,6 +213,10 @@
     "org.commonmark:commonmark-ext-gfm-tables": [
       "org.commonmark:commonmark"
     ],
+    "org.graalvm.nativeimage:truffle-checkpoint": [
+      "org.graalvm.polyglot:polyglot",
+      "org.graalvm.truffle:truffle-replay"
+    ],
     "org.graalvm.polyglot:polyglot": [
       "org.graalvm.sdk:collections",
       "org.graalvm.sdk:nativeimage"
@@ -221,9 +232,16 @@
       "org.graalvm.sdk:nativeimage",
       "org.graalvm.shadowed:xz"
     ],
+    "org.graalvm.tools:dap-tool": [
+      "org.graalvm.shadowed:json",
+      "org.graalvm.truffle:truffle-api"
+    ],
     "org.graalvm.truffle:truffle-api": [
       "org.graalvm.polyglot:polyglot",
       "org.graalvm.sdk:collections"
+    ],
+    "org.graalvm.truffle:truffle-replay": [
+      "org.graalvm.truffle:truffle-api"
     ],
     "org.graalvm.truffle:truffle-runtime": [
       "org.graalvm.truffle:truffle-api",
@@ -264,6 +282,7 @@
       "org.codehaus.mojo:animal-sniffer-annotations",
       "org.commonmark:commonmark",
       "org.commonmark:commonmark-ext-gfm-tables",
+      "org.graalvm.nativeimage:truffle-checkpoint",
       "org.graalvm.polyglot:polyglot",
       "org.graalvm.regex:regex",
       "org.graalvm.sdk:collections",
@@ -272,9 +291,11 @@
       "org.graalvm.shadowed:icu4j",
       "org.graalvm.shadowed:json",
       "org.graalvm.shadowed:xz",
+      "org.graalvm.tools:dap-tool",
       "org.graalvm.truffle:truffle-api",
       "org.graalvm.truffle:truffle-compiler",
       "org.graalvm.truffle:truffle-dsl-processor",
+      "org.graalvm.truffle:truffle-replay",
       "org.graalvm.truffle:truffle-runtime",
       "org.hamcrest:hamcrest-core",
       "org.jspecify:jspecify",
@@ -313,6 +334,7 @@
       "org.codehaus.mojo:animal-sniffer-annotations",
       "org.commonmark:commonmark",
       "org.commonmark:commonmark-ext-gfm-tables",
+      "org.graalvm.nativeimage:truffle-checkpoint",
       "org.graalvm.polyglot:polyglot",
       "org.graalvm.regex:regex",
       "org.graalvm.sdk:collections",
@@ -321,15 +343,17 @@
       "org.graalvm.shadowed:icu4j",
       "org.graalvm.shadowed:json",
       "org.graalvm.shadowed:xz",
+      "org.graalvm.tools:dap-tool",
       "org.graalvm.truffle:truffle-api",
       "org.graalvm.truffle:truffle-compiler",
       "org.graalvm.truffle:truffle-dsl-processor",
+      "org.graalvm.truffle:truffle-replay",
       "org.graalvm.truffle:truffle-runtime",
       "org.hamcrest:hamcrest-core",
       "org.jspecify:jspecify",
       "org.snakeyaml:snakeyaml-engine"
     ],
-    "https://maven.elide.dev/gvm-elide/25.7.0-elide.7/": [
+    "https://maven.elide.dev/gvm-elide/25.7.0-elide.8/": [
       "com.google.android:annotations",
       "com.google.api.grpc:proto-google-common-protos",
       "com.google.code.findbugs:jsr305",
@@ -362,6 +386,7 @@
       "org.codehaus.mojo:animal-sniffer-annotations",
       "org.commonmark:commonmark",
       "org.commonmark:commonmark-ext-gfm-tables",
+      "org.graalvm.nativeimage:truffle-checkpoint",
       "org.graalvm.polyglot:polyglot",
       "org.graalvm.regex:regex",
       "org.graalvm.sdk:collections",
@@ -370,9 +395,63 @@
       "org.graalvm.shadowed:icu4j",
       "org.graalvm.shadowed:json",
       "org.graalvm.shadowed:xz",
+      "org.graalvm.tools:dap-tool",
       "org.graalvm.truffle:truffle-api",
       "org.graalvm.truffle:truffle-compiler",
       "org.graalvm.truffle:truffle-dsl-processor",
+      "org.graalvm.truffle:truffle-replay",
+      "org.graalvm.truffle:truffle-runtime",
+      "org.hamcrest:hamcrest-core",
+      "org.jspecify:jspecify",
+      "org.snakeyaml:snakeyaml-engine"
+    ],
+    "https://maven.elide.dev/gvm-elide/replay/25.7.0-elide.8.1/": [
+      "com.google.android:annotations",
+      "com.google.api.grpc:proto-google-common-protos",
+      "com.google.code.findbugs:jsr305",
+      "com.google.code.gson:gson",
+      "com.google.errorprone:error_prone_annotations",
+      "com.google.googlejavaformat:google-java-format",
+      "com.google.guava:failureaccess",
+      "com.google.guava:guava",
+      "com.google.guava:listenablefuture",
+      "com.google.j2objc:j2objc-annotations",
+      "com.google.protobuf:protobuf-java",
+      "com.google.protobuf:protobuf-java-util",
+      "com.google.re2j:re2j",
+      "com.h2database:h2",
+      "dev.elide:truffledata-core",
+      "dev.elide:truffledata-jdbc",
+      "dev.elide:truffledata-protobuf",
+      "dev.elide:truffledata-protobuf-runtime",
+      "io.grpc:grpc-api",
+      "io.grpc:grpc-context",
+      "io.grpc:grpc-core",
+      "io.grpc:grpc-netty-shaded",
+      "io.grpc:grpc-protobuf",
+      "io.grpc:grpc-protobuf-lite",
+      "io.grpc:grpc-stub",
+      "io.grpc:grpc-util",
+      "io.perfmark:perfmark-api",
+      "junit:junit",
+      "org.checkerframework:checker-qual",
+      "org.codehaus.mojo:animal-sniffer-annotations",
+      "org.commonmark:commonmark",
+      "org.commonmark:commonmark-ext-gfm-tables",
+      "org.graalvm.nativeimage:truffle-checkpoint",
+      "org.graalvm.polyglot:polyglot",
+      "org.graalvm.regex:regex",
+      "org.graalvm.sdk:collections",
+      "org.graalvm.sdk:nativeimage",
+      "org.graalvm.sdk:word",
+      "org.graalvm.shadowed:icu4j",
+      "org.graalvm.shadowed:json",
+      "org.graalvm.shadowed:xz",
+      "org.graalvm.tools:dap-tool",
+      "org.graalvm.truffle:truffle-api",
+      "org.graalvm.truffle:truffle-compiler",
+      "org.graalvm.truffle:truffle-dsl-processor",
+      "org.graalvm.truffle:truffle-replay",
       "org.graalvm.truffle:truffle-runtime",
       "org.hamcrest:hamcrest-core",
       "org.jspecify:jspecify",
@@ -447,6 +526,12 @@
         "org.graalvm.nativeimage.Platform$WINDOWS_AMD64"
       ]
     },
+    "org.graalvm.tools:dap-tool": {
+      "com.oracle.truffle.api.instrumentation.provider.TruffleInstrumentProvider": [
+        "com.oracle.truffle.tools.dap.instrument.DAPInstrumentProvider",
+        "com.oracle.truffle.tools.dap.instrument.OutputConsumerInstrumentProvider"
+      ]
+    },
     "org.graalvm.truffle:truffle-api": {
       "com.oracle.truffle.api.instrumentation.provider.TruffleInstrumentProvider": [
         "com.oracle.truffle.api.debug.impl.DebuggerInstrumentProvider",
@@ -469,6 +554,11 @@
         "com.oracle.truffle.dsl.processor.TruffleProcessor",
         "com.oracle.truffle.dsl.processor.verify.VerifyCompilationFinalProcessor",
         "com.oracle.truffle.dsl.processor.verify.VerifyTruffleProcessor"
+      ]
+    },
+    "org.graalvm.truffle:truffle-replay": {
+      "com.oracle.truffle.api.instrumentation.provider.TruffleInstrumentProvider": [
+        "com.oracle.truffle.tools.replay.TimelineInstrumentProvider"
       ]
     },
     "org.graalvm.truffle:truffle-runtime": {

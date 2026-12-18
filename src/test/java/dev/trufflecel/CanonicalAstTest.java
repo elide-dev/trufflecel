@@ -414,6 +414,24 @@ public final class CanonicalAstTest {
     invalid(call("_?_:_", lit(true)));
     invalid(call("_?._", lit(1L), lit(1L)));
     invalid(call("_?._", lit(1L), expr("ident_expr", message("cel.expr.Expr.Ident", "name", "x"))));
+    invalid(call("proto.@getExt", lit(1L)));
+    invalid(call("proto.@hasExt", lit(1L), lit(2L)));
+    invalid(
+        call(
+            "proto.@getExt",
+            lit(1L),
+            expr("ident_expr", message("cel.expr.Expr.Ident", "name", "x"))));
+    invalid(
+        expr(
+            "call_expr",
+            message(
+                "cel.expr.Expr.Call",
+                "function",
+                "proto.@hasExt",
+                "target",
+                lit(1L),
+                "args",
+                List.of(lit("x")))));
     invalid(call("cel.block", lit(1L), lit(2L)));
     for (Message index :
         List.of(
