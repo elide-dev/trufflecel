@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.util.List;
@@ -23,9 +24,10 @@ public class Re2NestedPatternReproTest {
             .code());
     var program = env.compile("'a'.matches(p)");
     for (String input : List.of(pattern, "(a{400,}){1,300}", "(a{400})(?i){300}")) {
-      var error = assertThrows(CelException.class, () -> program.evaluate(Map.of("p", input)));
+      var bindings = Map.of("p", input);
+      var error = assertThrows(CelException.class, () -> program.evaluate(bindings));
       assertEquals(CelException.Code.RESOURCE_EXHAUSTED, error.code());
-      assertTrue(error.getMessage().contains("expansion limit"));
+      assertTrue(requireNonNull(error.getMessage()).contains("expansion limit"));
     }
   }
 
