@@ -21,7 +21,7 @@ public final class CelReplayTest {
     var values = new ArrayList<String>();
     try (var engine = Engine.create()) {
       var replay = new CelReplay(engine);
-      assertNotNull(engine.getInstruments().get("dap").lookup(ReplayController.Launcher.class));
+      assertNotNull(CelReplay.launcher(engine));
       try (var session =
           Debugger.find(engine)
               .startSession(event -> {
