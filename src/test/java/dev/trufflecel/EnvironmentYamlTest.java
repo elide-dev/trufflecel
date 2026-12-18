@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.util.*;
@@ -348,7 +349,7 @@ public class EnvironmentYamlTest {
 
           @Override
           public Object get(Object value, String field) {
-            return ((Map<?, ?>) value).get(field);
+            return requireNonNull(((Map<?, ?>) value).get(field));
           }
 
           @Override

@@ -1,11 +1,13 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
-import org.junit.Test;
+
+import com.oracle.truffle.api.interop.*;
 import java.math.BigInteger;
 import java.time.*;
 import java.util.*;
-import com.oracle.truffle.api.interop.*;
+import org.junit.Test;
 
 /** Boundary contracts shared by lowered execution, generic calls, and host adapters. */
 public class BoundaryTest {
@@ -414,7 +416,7 @@ public class BoundaryTest {
 
           @Override
           public Object get(Object value, String name) {
-            return ((Map<?, ?>) value).get(name);
+            return requireNonNull(((Map<?, ?>) value).get(name));
           }
 
           @Override

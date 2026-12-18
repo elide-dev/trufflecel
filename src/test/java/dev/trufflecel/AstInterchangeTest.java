@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import static dev.trufflecel.CanonicalAst.*;
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import com.google.protobuf.ByteString;
@@ -100,7 +101,8 @@ public final class AstInterchangeTest {
             events.stream()
                 .filter(event -> event.error() != null)
                 .allMatch(event ->
-                    event.error().offsetEncoding() == CelException.OffsetEncoding.CODE_POINT
+                    requireNonNull(event.error()).offsetEncoding()
+                            == CelException.OffsetEncoding.CODE_POINT
                         && event.offsetEncoding() == CelException.OffsetEncoding.CODE_POINT));
         if (source.contains("x +")) {
           assertCanonicalLocation(
@@ -567,7 +569,9 @@ public final class AstInterchangeTest {
     Ast imported = CanonicalAst.ast(wide, canonical);
     assertEquals(100_001, imported.nodes().size());
     // The same payload imports and evaluates through program(), which already honored the env.
-    assertEquals(100_000, ((List<?>) CanonicalAst.program(wide, canonical).evaluate()).size());
+    assertEquals(
+        100_000,
+        requireNonNull(((List<?>) CanonicalAst.program(wide, canonical).evaluate())).size());
   }
 
   @Test

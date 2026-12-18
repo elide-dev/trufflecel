@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.util.*;
@@ -27,7 +28,7 @@ public class LazyBindingTest {
             EvaluationOptions.newBuilder().budget(7).build(),
             EvaluationOptions.newBuilder().budget(7).trace(events::add).build())) {
       var result = program.evaluateWithDetails(Map.of("input", 1L), options);
-      assertEquals(CelException.Code.RESOURCE_EXHAUSTED, result.error().code());
+      assertEquals(CelException.Code.RESOURCE_EXHAUSTED, requireNonNull(result.error()).code());
       assertEquals(7L, result.actualCost());
     }
   }
@@ -109,7 +110,7 @@ public class LazyBindingTest {
     var input = Map.<String, Object>of("x", 1L);
     var failure = assertThrows(CelException.class, () -> program.evaluate(input));
     assertEquals(CelException.Code.UNDECLARED, failure.code());
-    assertTrue(failure.getMessage().contains("missing"));
+    assertTrue(requireNonNull(failure.getMessage()).contains("missing"));
     assertEquals(List.of(4L), program.evaluate(Map.of("x", 1L, "missing", 3L)));
     var snapshot = Activation.snapshot(input);
     assertEquals(
@@ -124,6 +125,7 @@ public class LazyBindingTest {
   }
 
   @Test
+  @SuppressWarnings("NullAway") // The cached local read fixture deliberately has no backing frame.
   public void explicitBlocksChargeCachedInitializersOnceAndMemoizeFailures() {
     var calls = new AtomicInteger();
     var env =

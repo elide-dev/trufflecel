@@ -8,6 +8,8 @@ import org.graalvm.nativeimage.*;
 import org.graalvm.nativeimage.c.CContext;
 import org.graalvm.nativeimage.c.function.*;
 import org.graalvm.nativeimage.c.type.*;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /** Benchmark-only region hooks. Exceptions never unwind through the C boundary. */
 @CContext(NativeHooks.Headers.class)
@@ -15,6 +17,7 @@ import org.graalvm.nativeimage.c.type.*;
 // live in static fields for one non-overlapping window. The failure is stored only to rethrow it
 // after the native call returns; changing this state would perturb the measured callback.
 @SuppressWarnings({"NonFinalStaticField", "StaticAssignmentOfThrowable"})
+@NullMarked
 final class NativeHooks {
   public static final class Headers implements CContext.Directives {
     @Override
@@ -25,8 +28,8 @@ final class NativeHooks {
 
   private static final CEntryPointLiteral<CFunctionPointer> ENTRY =
       CEntryPointLiteral.create(NativeHooks.class, "invoke", IsolateThread.class);
-  private static Runnable action;
-  private static Throwable failure;
+  private static @Nullable Runnable action;
+  private static @Nullable Throwable failure;
 
   @CEntryPoint(name = "cel_bench_invoke")
   static void invoke(IsolateThread thread) {

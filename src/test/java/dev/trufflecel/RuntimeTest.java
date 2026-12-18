@@ -1,13 +1,16 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+import static org.junit.Assert.*;
+
+import com.oracle.truffle.api.source.Source;
+import java.math.BigInteger;
+import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
-import java.time.*;
-import java.math.BigInteger;
-import org.junit.Test;
 import org.graalvm.polyglot.Context;
-import com.oracle.truffle.api.source.Source;
-import static org.junit.Assert.*;
+import org.jspecify.annotations.Nullable;
+import org.junit.Test;
 
 public class RuntimeTest {
   @Test
@@ -93,7 +96,7 @@ public class RuntimeTest {
                       "recur",
                       List.of(CelType.INT),
                       CelType.INT,
-                      args -> current[0].evaluate(Map.of("x", args.get(0))))
+                      args -> requireNonNull(current[0].evaluate(Map.of("x", args.get(0)))))
                   .build();
           String expression = "x == 0 ? 0 : recur(x - 1) + x";
           current[0] =
@@ -150,7 +153,7 @@ public class RuntimeTest {
                 "nested",
                 List.of(CelType.INT),
                 CelType.INT,
-                args -> programs[0].evaluate(Map.of("x", args.get(0))))
+                args -> requireNonNull(programs[0].evaluate(Map.of("x", args.get(0)))))
             .build()
             .compile("nested(x)");
     for (long x : new long[] {2, 0, 5}) {
@@ -180,7 +183,7 @@ public class RuntimeTest {
                 "recur",
                 List.of(CelType.INT),
                 CelType.INT,
-                args -> current[0].evaluate(Map.of("n", args.get(0))))
+                args -> requireNonNull(current[0].evaluate(Map.of("n", args.get(0)))))
             .build();
     var prepared = environment.prepare("n == 0 ? 0 : [n].map(x, recur(x - 1) + x)[0]");
     current[0] = prepared.instantiate();
@@ -605,7 +608,7 @@ public class RuntimeTest {
     }
   }
 
-  private static Object evaluationOutcome(Program program, Map<String, ?> input) {
+  private static @Nullable Object evaluationOutcome(Program program, Map<String, ?> input) {
     try {
       return program.evaluate(input);
     } catch (CelException e) {

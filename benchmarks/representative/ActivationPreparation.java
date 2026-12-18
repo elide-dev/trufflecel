@@ -16,9 +16,14 @@ import org.openjdk.jmh.infra.Blackhole;
 @State(Scope.Thread)
 public class ActivationPreparation {
   @Param({"scalar", "scalar-wide"})
+  // JMH injects this parameter before trial setup.
+  @SuppressWarnings("NullAway.Init")
   public String workload;
 
+  // JMH invokes setup before the first benchmark iteration.
+  @SuppressWarnings("NullAway.Init")
   private List<Map<String, Object>> inputs;
+
   private int cursor;
 
   @Setup(Level.Trial)

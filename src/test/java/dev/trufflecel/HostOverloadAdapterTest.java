@@ -5,6 +5,7 @@ import static org.junit.Assert.*;
 import com.oracle.truffle.api.source.Source;
 import java.util.*;
 import org.graalvm.polyglot.Context;
+import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 
 /**
@@ -147,11 +148,11 @@ public class HostOverloadAdapterTest {
     return template.instantiate(Source.newBuilder("cel", source, label).build());
   }
 
-  private static Object outcome(Program program) {
+  private static @Nullable Object outcome(Program program) {
     return outcome(program, Map.of());
   }
 
-  private static Object outcome(Program program, Map<String, ?> bindings) {
+  private static @Nullable Object outcome(Program program, Map<String, ?> bindings) {
     try {
       return program.evaluate(bindings);
     } catch (CelException e) {
@@ -160,9 +161,9 @@ public class HostOverloadAdapterTest {
   }
 
   @SuppressWarnings("unchecked")
-  private static CelException.Code codeOf(Object outcome) {
+  private static CelException.Code codeOf(@Nullable Object outcome) {
     assertTrue("expected a CEL error outcome, got " + outcome, outcome instanceof List);
-    return (CelException.Code) ((List<Object>) outcome).get(0);
+    return (CelException.Code) ((List<Object>) java.util.Objects.requireNonNull(outcome)).get(0);
   }
 
   @Test

@@ -1,6 +1,8 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -315,7 +317,8 @@ public class DeepPatternReproTest {
       var partial = Cel.compile(expr).partialEvaluate(activation);
       assertNotNull(expr + " should keep the missing-key error", partial.error());
       assertEquals(expr, CelException.Code.NO_SUCH_KEY, partial.error().code());
-      assertTrue(expr, partial.error().getMessage().contains("no such key: secret"));
+      assertTrue(
+          expr, requireNonNull(partial.error().getMessage()).contains("no such key: secret"));
       assertEquals(expr, Set.of(), partial.unknownAttributes());
     }
   }

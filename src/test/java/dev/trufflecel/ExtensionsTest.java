@@ -1,6 +1,8 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
+
 import java.util.*;
 import org.junit.Test;
 
@@ -316,25 +318,40 @@ public class ExtensionsTest {
     yes("math.round(-1.6) == -2.0 && math.round(0.6) == 1.0 && math.round(-0.6) == -1.0");
     yes("math.isNaN(math.round(0.0/0.0))");
     yes("math.round(1.0/0.0) == 1.0/0.0 && math.round(-1.0/0.0) == -1.0/0.0");
-    assertEquals(0.0, (Double) Cel.compile("math.round(0.49999999999999994)").evaluate(), 0.0);
+    assertEquals(
+        0.0,
+        requireNonNull((Double) Cel.compile("math.round(0.49999999999999994)").evaluate()),
+        0.0);
     assertEquals(
         1L,
         Double.doubleToRawLongBits(
-                (Double) Cel.compile("math.round(-0.49999999999999994)").evaluate())
+                requireNonNull((Double) Cel.compile("math.round(-0.49999999999999994)").evaluate()))
             >>> 63);
     var env = Cel.newBuilder().variable("x", CelType.DOUBLE).build();
     assertEquals(
-        0.0, (Double) env.compile("math.round(x)").evaluate(Map.of("x", 0.49999999999999994)), 0.0);
+        0.0,
+        requireNonNull(
+            (Double) env.compile("math.round(x)").evaluate(Map.of("x", 0.49999999999999994))),
+        0.0);
     assertEquals(
         1L,
         Double.doubleToRawLongBits(
-                (Double) env.compile("math.round(x)").evaluate(Map.of("x", -0.49999999999999994)))
+                requireNonNull(
+                    (Double)
+                        env.compile("math.round(x)").evaluate(Map.of("x", -0.49999999999999994))))
             >>> 63);
-    assertEquals(2.0, (Double) env.compile("math.round(x)").evaluate(Map.of("x", 1.6)), 0.0);
-    assertEquals(-2.0, (Double) env.compile("math.round(x)").evaluate(Map.of("x", -1.6)), 0.0);
+    assertEquals(
+        2.0, requireNonNull((Double) env.compile("math.round(x)").evaluate(Map.of("x", 1.6))), 0.0);
+    assertEquals(
+        -2.0,
+        requireNonNull((Double) env.compile("math.round(x)").evaluate(Map.of("x", -1.6))),
+        0.0);
     // Edge cases / passthrough (plan §1.5): signed zero and the 0x1p52 guard boundary.
     assertEquals(
-        1L, Double.doubleToRawLongBits((Double) Cel.compile("math.round(-0.0)").evaluate()) >>> 63);
+        1L,
+        Double.doubleToRawLongBits(
+                requireNonNull((Double) Cel.compile("math.round(-0.0)").evaluate()))
+            >>> 63);
     yes("math.round(0.0) == 0.0");
     yes("math.round(4503599627370496.0) == 4503599627370496.0");
     yes("math.round(4503599627370495.5) == 4503599627370496.0");

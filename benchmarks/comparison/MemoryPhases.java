@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import com.oracle.truffle.runtime.OptimizedCallTarget;
 import com.oracle.truffle.runtime.OptimizedRuntimeOptions;
 import dev.cel.runtime.CelRuntime;
@@ -9,6 +11,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.function.Supplier;
 import org.graalvm.polyglot.Context;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Diagnostic phase checkpoints; the parent samples Linux process mappings while execution pauses.
@@ -16,7 +19,7 @@ import org.graalvm.polyglot.Context;
 public final class MemoryPhases {
   // Write-only blackhole: volatile stores keep benchmark results live.
   @SuppressWarnings("UnusedVariable")
-  private static volatile Object sink;
+  private static volatile @Nullable Object sink;
 
   // Single-threaded diagnostic main: each checkpoint resets the phase clock. Kept as a primitive
   // so phase bookkeeping does not allocate between memory checkpoints.
@@ -24,7 +27,7 @@ public final class MemoryPhases {
   private static long phaseStart = System.nanoTime();
 
   private interface Operation {
-    Object run(int index) throws Exception;
+    @Nullable Object run(int index) throws Exception;
   }
 
   public static void main(String[] args) throws Exception {
@@ -103,7 +106,7 @@ public final class MemoryPhases {
       if (ours) {
         for (int i = 0; i < 2000; i++) sink = operation.run(i);
         checkpoint("warmup", target, checkpoints);
-        target.compile(true);
+        requireNonNull(target).compile(true);
         target.waitForCompilation();
         if (!target.isValidLastTier()) throw new AssertionError("last-tier compilation required");
       } else {
@@ -121,8 +124,10 @@ public final class MemoryPhases {
         System.gc();
         checkpoint("idle_application_gc", target, true);
       }
-      if (ours && !target.isValidLastTier()) throw new AssertionError("guest code invalidated");
-      if (interpreter && target.isValid()) throw new AssertionError("interpreter compiled");
+      if (ours && !requireNonNull(target).isValidLastTier())
+        throw new AssertionError("guest code invalidated");
+      if (interpreter && requireNonNull(target).isValid())
+        throw new AssertionError("interpreter compiled");
       if (!checkpoints) {
         double[] samples = new double[7];
         for (int sample = 0; sample < samples.length; sample++) {
@@ -134,7 +139,8 @@ public final class MemoryPhases {
           } while (elapsed < 150_000_000L);
           samples[sample] = (double) elapsed / count;
         }
-        if (ours && !target.isValidLastTier()) throw new AssertionError("guest code invalidated");
+        if (ours && !requireNonNull(target).isValidLastTier())
+          throw new AssertionError("guest code invalidated");
         System.out.println("{\"samples_ns\":" + Arrays.toString(samples) + "}");
       }
     } finally {
@@ -149,8 +155,8 @@ public final class MemoryPhases {
     }
   }
 
-  private static void checkpoint(String phase, OptimizedCallTarget target, boolean enabled)
-      throws Exception {
+  private static void checkpoint(
+      String phase, @Nullable OptimizedCallTarget target, boolean enabled) throws Exception {
     if (!enabled) return;
     long now = System.nanoTime();
     var heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
@@ -173,7 +179,7 @@ public final class MemoryPhases {
     phaseStart = System.nanoTime();
   }
 
-  record NonHeapMeasurement(Long used, String error) {}
+  record NonHeapMeasurement(@Nullable Long used, @Nullable String error) {}
 
   static NonHeapMeasurement nonHeapMeasurement(Supplier<MemoryUsage> read) {
     try {
@@ -185,7 +191,7 @@ public final class MemoryPhases {
     }
   }
 
-  private static String quote(String value) {
+  private static String quote(@Nullable String value) {
     if (value == null) return "null";
     return "\""
         + value
@@ -197,7 +203,7 @@ public final class MemoryPhases {
         + "\"";
   }
 
-  private static String effectiveOptions(OptimizedCallTarget target) {
+  private static String effectiveOptions(@Nullable OptimizedCallTarget target) {
     if (target == null) return "null";
     return "{\"compilation\":"
         + target.getOptionValue(OptimizedRuntimeOptions.Compilation)
@@ -216,7 +222,7 @@ public final class MemoryPhases {
     long checksum = 0;
     for (int i = 0; i < count; i++) {
       Object value = operation.run(i);
-      checksum += value instanceof Boolean b ? b ? 1 : 0 : (Long) value;
+      checksum += value instanceof Boolean b ? b ? 1 : 0 : (Long) requireNonNull(value);
     }
     long expected = 0;
     for (Object value : Fixtures.EXPECTED[fixture])

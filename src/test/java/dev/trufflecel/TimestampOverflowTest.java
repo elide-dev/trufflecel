@@ -7,6 +7,7 @@ import com.google.protobuf.Descriptors.*;
 import com.google.protobuf.Duration;
 import com.google.protobuf.Timestamp;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 
 /**
@@ -24,7 +25,7 @@ public final class TimestampOverflowTest {
     MAX_SECONDS + 1, MIN_SECONDS - 1, 1_000_000_000_000L, Long.MAX_VALUE
   };
 
-  private static Object outcome(Runnable evaluation) {
+  private static @Nullable Object outcome(Runnable evaluation) {
     try {
       evaluation.run();
       return null;

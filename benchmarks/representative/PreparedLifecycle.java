@@ -1,15 +1,18 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import com.google.gson.Gson;
 import com.oracle.truffle.runtime.OptimizedCallTarget;
 import java.util.*;
 import org.graalvm.nativeimage.ImageInfo;
+import org.jspecify.annotations.Nullable;
 
 /** Full-input entry paths, natural cold compilation, and separately forced native steady state. */
 public final class PreparedLifecycle {
   // Write-only blackhole: volatile stores keep benchmark results live.
   @SuppressWarnings("UnusedVariable")
-  private static volatile Object sink;
+  private static volatile @Nullable Object sink;
 
   public static void main(String[] args) throws Exception {
     if (args.length < 4 || args.length > 5)
@@ -33,7 +36,8 @@ public final class PreparedLifecycle {
       long configured = System.nanoTime();
       Object ast =
           image
-              ? ImagePrepared.AST.get(engine)[Arrays.asList(Workloads.NAMES).indexOf(workload)]
+              ? requireNonNull(ImagePrepared.AST.get(engine))[
+                  Arrays.asList(Workloads.NAMES).indexOf(workload)]
               : e.prepare(Workloads.source(workload));
       long prepared = System.nanoTime();
       e.truffle = ((PreparedProgram) ast).instantiate();
@@ -45,10 +49,13 @@ public final class PreparedLifecycle {
       long inputsPrepared = System.nanoTime();
       Engines.Evaluation evaluation =
           switch (entry) {
-            case "map" -> i -> e.truffle.evaluate(Workloads.input(workload, true, i));
-            case "snapshot" -> i -> e.truffle.evaluate(snapshots[i & 3]);
+            case "map" ->
+                i -> requireNonNull(e.truffle).evaluate(Workloads.input(workload, true, i));
+            case "snapshot" -> i -> requireNonNull(e.truffle).evaluate(snapshots[i & 3]);
             default ->
-                i -> e.truffle.evaluate(Activation.snapshot(Workloads.input(workload, true, i)));
+                i ->
+                    requireNonNull(e.truffle)
+                        .evaluate(Activation.snapshot(Workloads.input(workload, true, i)));
           };
       var out = new LinkedHashMap<String, Object>();
       out.put("engine", engine);
@@ -98,7 +105,7 @@ public final class PreparedLifecycle {
   }
 
   private static boolean compiled(Engines engine) {
-    return engine.truffle.callTarget() instanceof OptimizedCallTarget target
+    return requireNonNull(engine.truffle).callTarget() instanceof OptimizedCallTarget target
         && target.isValidLastTier();
   }
 

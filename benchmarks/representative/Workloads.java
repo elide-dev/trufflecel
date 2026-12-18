@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import com.google.protobuf.*;
 import dev.trufflecel.bench.proto.PolicySchema.Request;
 import java.util.*;
@@ -78,7 +80,7 @@ final class Workloads {
       case "scalar", "scalar-wide" -> 2L * (i + 1) + 1;
       case "proto-policy" -> i == 0;
       case "proto-repeated" ->
-          ((List<?>) Raw.INPUTS.get(i).get("xs"))
+          ((List<?>) requireNonNull(Raw.INPUTS.get(i).get("xs")))
               .stream().map(v -> (Long) v).filter(v -> v > 50).map(v -> v * 2).toList();
       case "map-regex" -> i == 0;
       case "map-regex-dynamic" -> i < 2;

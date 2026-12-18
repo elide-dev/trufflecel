@@ -8,8 +8,8 @@
 
 Two sequential builds:
   1. the configured profile (Error Prone defaults + trufflecheck + NullAway), errors downgraded to warnings;
-  2. unless --no-probe, a NullAway probe treating dev.trufflecel as annotated, which sizes the nullness work before
-     any @NullMarked lands. Probe findings are hypothetical, so they appear only in the Markdown, never in SARIF.
+  2. unless --no-probe, a NullAway probe treating all dev.trufflecel packages as annotated.
+     Probe findings overlap the profile and appear only in the Markdown, never in SARIF.
 Each build passes a unique, inert -XepOpt so compile actions rerun: Bazel does not replay cached actions' warnings.
 Builds keep the configured execution (RBE by default, per .bazelrc); --local adds --config=local for machines without
 BuildBuddy credentials. --remote is accepted for compatibility and changes nothing.
@@ -167,8 +167,9 @@ def render(findings, probe, severity, meta):
          "`tools/trufflecheck/trufflecheck.properties` |")
     emit("| Scope | %d Java targets (`%s`); Bazel-generated sources excluded |" % (meta["targets"], TARGETS))
     emit("| Findings | **%d** (%s) |" % (len(findings), ", ".join("%s %d" % (a, totals[a]) for a in areas if totals[a])))
+    emit("| NullAway in profile | **%d** findings in `@NullMarked` code |" % len(by_check.get("NullAway", [])))
     if meta.get("probe", True):
-        emit("| NullAway probe | **%d** findings if `dev.trufflecel` were `@NullMarked` today |" % len(probe))
+        emit("| NullAway probe | **%d** findings across `dev.trufflecel` (may overlap with the profile) |" % len(probe))
     else:
         emit("| NullAway probe | not run (`--no-probe`) |")
     if meta["failures"]:
@@ -192,11 +193,13 @@ def render(findings, probe, severity, meta):
 
     emit("## NullAway probe")
     emit("")
-    emit("NullAway runs in JSpecify mode on `@NullMarked` code only, and nothing is `@NullMarked` yet, so the profile")
-    emit("reports no `NullAway` findings. This probe reruns it with `AnnotatedPackages=dev.trufflecel` to size the work.")
-    emit("Adopting it means adding `org.jspecify:jspecify` as a dependency, then `@NullMarked` package by package.")
+    emit("The profile checks `@NullMarked` code, including the production packages. The optional probe")
+    emit("sets `AnnotatedPackages=dev.trufflecel` to include unmarked packages too. Counts may overlap with")
+    emit("the profile. Do not add them together.")
     emit("")
-    if probe:
+    if not meta.get("probe", True):
+        emit("Probe not run.")
+    elif probe:
         emit("| File | Area | Findings |")
         emit("| :--- | :--- | ---: |")
         for path, count in sorted(collections.Counter(item["path"] for item in probe).items(),

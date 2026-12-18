@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import com.google.protobuf.DescriptorProtos.DescriptorProto;
 import com.google.protobuf.DescriptorProtos.FieldDescriptorProto;
 import com.google.protobuf.DescriptorProtos.FileDescriptorProto;
@@ -16,8 +18,9 @@ import org.graalvm.polyglot.Context;
 /** Native Image must include a working guest compiler, not just build successfully. */
 public final class JitSmoke {
   private static java.lang.ref.WeakReference<Regex.Handle> evictRegexHandle() {
-    var scope = CelLanguage.currentScope();
-    var weak = new java.lang.ref.WeakReference<>(scope.regex("^[a-z]+@[a-z]+[.]com$"));
+    var scope = requireNonNull(CelLanguage.currentScope());
+    java.lang.ref.WeakReference<Regex.Handle> weak =
+        new java.lang.ref.WeakReference<>(requireNonNull(scope.regex("^[a-z]+@[a-z]+[.]com$")));
     scope.clearRegexes();
     return weak;
   }
@@ -74,7 +77,7 @@ public final class JitSmoke {
             sortTarget.waitForCompilation();
           }
           for (int i = 0; i < 1000; i++) {
-            if (!sorting.evaluate(listReceiver).equals(List.of(1L, 2L)))
+            if (!List.of(1L, 2L).equals(sorting.evaluate(listReceiver)))
               throw new AssertionError("Native sortBy list result");
             try {
               sorting.evaluate(mapReceiver);
@@ -230,23 +233,27 @@ public final class JitSmoke {
           var pending = partialProgram.partialEvaluate(partialInput);
           if (!pending.unknownAttributes().equals(java.util.Set.of("data.secret")))
             throw new AssertionError("partial unknown");
-          if (!pending
-              .advanceEvaluation(Map.of(Attribute.of("data").qualify("secret"), 3L))
-              .value()
-              .equals(5L)) throw new AssertionError("partial advance");
+          if (!Long.valueOf(5)
+              .equals(
+                  pending
+                      .advanceEvaluation(Map.of(Attribute.of("data").qualify("secret"), 3L))
+                      .value())) throw new AssertionError("partial advance");
         }
         var partialTarget = (OptimizedCallTarget) partialProgram.traceTarget();
         partialTarget.compile(true);
         partialTarget.waitForCompilation();
-        if (!partialProgram
-                .partialEvaluate(partialInput)
-                .advanceEvaluation(Map.of(Attribute.of("data").qualify("secret"), 4L))
-                .value()
-                .equals(6L)
+        if (!Long.valueOf(6)
+                .equals(
+                    partialProgram
+                        .partialEvaluate(partialInput)
+                        .advanceEvaluation(Map.of(Attribute.of("data").qualify("secret"), 4L))
+                        .value())
             || !partialTarget.isValidLastTier())
           throw new AssertionError("compiled partial target");
         var traceCount = new java.util.concurrent.atomic.AtomicInteger();
-        if (!Cel.compile("1 + 2").trace(event -> traceCount.incrementAndGet()).evaluate().equals(3L)
+        if (!Long.valueOf(3)
+                .equals(
+                    Cel.compile("1 + 2").trace(event -> traceCount.incrementAndGet()).evaluate())
             || traceCount.get() != 3) throw new AssertionError("native source trace");
         var late =
             Cel.newBuilder()
@@ -276,9 +283,9 @@ public final class JitSmoke {
           cancelled.set(i % 2 == 0);
           var result = controlled.evaluateWithDetails(input, controls);
           if (cancelled.get()) {
-            if (result.error().code() != CelException.Code.RESOURCE_EXHAUSTED)
+            if (requireNonNull(result.error()).code() != CelException.Code.RESOURCE_EXHAUSTED)
               throw new AssertionError("cancel code");
-          } else if (!result.value().equals(3L) || result.actualCost() != 3)
+          } else if (!Long.valueOf(3).equals(result.value()) || result.actualCost() != 3)
             throw new AssertionError("controlled result/cost");
         }
         if (!controlledTarget.isValidLastTier())

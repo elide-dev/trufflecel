@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.util.*;
@@ -159,15 +160,18 @@ public class MapSnapshotTest {
     input.put("nested", nested);
     var activation = Activation.snapshot(Map.of("input", input));
     var program = Cel.compile("input");
-    Map<?, ?> result = (Map<?, ?>) program.evaluate(activation);
+    Map<?, ?> result = (Map<?, ?>) requireNonNull(program.evaluate(activation));
     nested.clear();
     bytes[0] = 9;
     input.clear();
-    Map<?, ?> outputNested = (Map<?, ?>) result.get("nested");
+    Map<?, ?> outputNested = (Map<?, ?>) requireNonNull(result.get("nested"));
     assertEquals(List.of(1L, 2L), outputNested.get("items"));
-    assertArrayEquals(new byte[] {1}, (byte[]) outputNested.get("bytes"));
-    ((byte[]) outputNested.get("bytes"))[0] = 7;
-    Map<?, ?> again = (Map<?, ?>) ((Map<?, ?>) program.evaluate(activation)).get("nested");
+    assertArrayEquals(new byte[] {1}, (byte[]) requireNonNull(outputNested.get("bytes")));
+    ((byte[]) requireNonNull(outputNested.get("bytes")))[0] = 7;
+    Map<?, ?> again =
+        (Map<?, ?>)
+            requireNonNull(
+                ((Map<?, ?>) requireNonNull(program.evaluate(activation))).get("nested"));
     assertArrayEquals(new byte[] {1}, (byte[]) again.get("bytes"));
     assertThrows(UnsupportedOperationException.class, outputNested::clear);
     Map.Entry<?, ?> entry = outputNested.entrySet().iterator().next();
@@ -187,7 +191,7 @@ public class MapSnapshotTest {
     var program = Cel.compile("input.items.map(v, v * 2)");
     try (var executor = Executors.newFixedThreadPool(4)) {
       var calls = new ArrayList<Callable<Object>>();
-      for (int i = 0; i < 200; i++) calls.add(() -> program.evaluate(activation));
+      for (int i = 0; i < 200; i++) calls.add(() -> requireNonNull(program.evaluate(activation)));
       for (var result : executor.invokeAll(calls)) assertEquals(List.of(2L, 4L), result.get());
     }
     assertEquals(1, iterations.get());

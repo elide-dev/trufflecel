@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import com.google.gson.Gson;
 import com.oracle.truffle.runtime.OptimizedCallTarget;
 import com.oracle.truffle.runtime.OptimizedRuntimeOptions;
@@ -7,17 +9,18 @@ import com.sun.management.ThreadMXBean;
 import java.lang.management.ManagementFactory;
 import java.util.*;
 import org.graalvm.nativeimage.ImageInfo;
+import org.jspecify.annotations.Nullable;
 
 /** Fixed-work allocation diagnostic; the parent samples Linux RSS after the result checkpoint. */
 public final class EvaluationMemory {
-  private static volatile Object sink;
+  private static volatile @Nullable Object sink;
 
   // Write-only roots: keep the engine and evaluation reachable while the parent samples RSS.
   @SuppressWarnings("UnusedVariable")
-  private static volatile Engines liveEngine;
+  private static volatile @Nullable Engines liveEngine;
 
   @SuppressWarnings("UnusedVariable")
-  private static volatile Engines.Evaluation liveEvaluation;
+  private static volatile Engines.@Nullable Evaluation liveEvaluation;
 
   public static void main(String[] args) throws Exception {
     if (args.length != 3 || !Set.of("measure", "smoke").contains(args[2]))
@@ -69,7 +72,7 @@ public final class EvaluationMemory {
       out.put("allocated_bytes_per_op", allocated);
       out.put("regex_path", e.qualifyRegex(workload));
       if (e.truffle != null) {
-        var target = (OptimizedCallTarget) e.truffle.callTarget();
+        var target = (OptimizedCallTarget) requireNonNull(e.truffle).callTarget();
         out.put("guest_last_tier", target.isValidLastTier());
         out.put("compilation_enabled", target.getOptionValue(OptimizedRuntimeOptions.Compilation));
         out.put(

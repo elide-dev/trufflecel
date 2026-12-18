@@ -5,8 +5,10 @@ import com.google.protobuf.Timestamp;
 import dev.trufflecel.bench.proto.PolicySchema.Request;
 import org.graalvm.nativeimage.hosted.Feature;
 import org.graalvm.nativeimage.hosted.RuntimeReflection;
+import org.jspecify.annotations.NullMarked;
 
 /** Build-time-only configuration for cel-java's protobuf-java generated field accessors. */
+@NullMarked
 public final class UpstreamProtobufFeature implements Feature {
   @Override
   public void beforeAnalysis(BeforeAnalysisAccess access) {

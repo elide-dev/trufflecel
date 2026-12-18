@@ -1,6 +1,8 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
+
 import com.oracle.truffle.api.frame.VirtualFrame;
 import com.oracle.truffle.api.instrumentation.*;
 import com.oracle.truffle.api.interop.*;
@@ -89,10 +91,7 @@ public class ReproLeakTest {
   }
 
   private static ReenterControl control(Context context) {
-    return context
-        .getEngine()
-        .getInstruments()
-        .get("cel-reenter-write")
+    return requireNonNull(context.getEngine().getInstruments().get("cel-reenter-write"))
         .lookup(ReenterControl.class);
   }
 

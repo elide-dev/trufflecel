@@ -1,15 +1,17 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
+
 import com.google.protobuf.Message;
 import com.oracle.truffle.api.frame.VirtualFrame;
 import com.oracle.truffle.api.instrumentation.*;
 import com.oracle.truffle.api.interop.*;
+import com.oracle.truffle.runtime.OptimizedCallTarget;
 import java.util.*;
 import org.graalvm.polyglot.Context;
 import org.graalvm.polyglot.Source;
 import org.junit.Test;
-import com.oracle.truffle.runtime.OptimizedCallTarget;
 
 public class InstrumentationTest {
   public static final class Events {
@@ -18,6 +20,11 @@ public class InstrumentationTest {
     final List<Long> localValues = new ArrayList<>();
     final List<Long> returnedValues = new ArrayList<>();
     int failures;
+  }
+
+  private static Events events(Context context) {
+    var instrument = requireNonNull(context.getEngine().getInstruments().get("cel-test-events"));
+    return requireNonNull(instrument.lookup(Events.class));
   }
 
   @TruffleInstrument.Registration(
@@ -100,8 +107,7 @@ public class InstrumentationTest {
   @Test
   public void repeatedScopeInspectionCachesUnusedDeclaredBindings() {
     try (Context context = Context.newBuilder("cel").build()) {
-      Events events =
-          context.getEngine().getInstruments().get("cel-test-events").lookup(Events.class);
+      Events events = events(context);
       context.initialize("cel");
       context.enter();
       try {
@@ -134,7 +140,7 @@ public class InstrumentationTest {
     Program program;
     var trace = new ArrayList<TraceEvent>();
     try (Context context = Context.newBuilder("cel").build()) {
-      context.getEngine().getInstruments().get("cel-test-events").lookup(Events.class);
+      events(context);
       context.initialize("cel");
       context.enter();
       try {
@@ -165,8 +171,7 @@ public class InstrumentationTest {
   @Test
   public void instrumentsSourceSpansBindingsAndErrors() throws Exception {
     try (Context context = Context.newBuilder("cel").build()) {
-      Events events =
-          context.getEngine().getInstruments().get("cel-test-events").lookup(Events.class);
+      Events events = events(context);
       String expression = "[1,2].map(x,\n x + 1).size()";
       assertEquals(
           2L,
@@ -223,8 +228,7 @@ public class InstrumentationTest {
     var env = Cel.newBuilder().variable("x", CelType.INT).build();
     assertThrows(IllegalStateException.class, () -> env.compile(source));
     try (Context context = Context.newBuilder("cel").build()) {
-      Events events =
-          context.getEngine().getInstruments().get("cel-test-events").lookup(Events.class);
+      Events events = events(context);
       context.initialize("cel");
       context.enter();
       try {
@@ -255,8 +259,7 @@ public class InstrumentationTest {
   @Test
   public void multipleInputsExposeScopesAndSurvivePreparedCloning() throws Exception {
     try (Context context = Context.newBuilder("cel").build()) {
-      Events events =
-          context.getEngine().getInstruments().get("cel-test-events").lookup(Events.class);
+      Events events = events(context);
       context.enter();
       try {
         String text = "[1].all(x, x < y) && x >= y";
@@ -291,7 +294,7 @@ public class InstrumentationTest {
             .option("engine.CompilationFailureAction", "Throw")
             .option("compiler.TreatPerformanceWarningsAsErrors", "all")
             .build()) {
-      context.getEngine().getInstruments().get("cel-test-events").lookup(Events.class);
+      events(context);
       context.enter();
       try {
         var source =
@@ -315,8 +318,7 @@ public class InstrumentationTest {
   @Test
   public void blockAndBindingScopesRemainObservable() throws Exception {
     try (Context context = Context.newBuilder("cel").build()) {
-      Events events =
-          context.getEngine().getInstruments().get("cel-test-events").lookup(Events.class);
+      Events events = events(context);
       String source = "cel.bind(x, 5, cel.block([x + 1], [2].map(x, cel.index(0) + x)))";
       assertEquals(8L, context.eval("cel", source).getArrayElement(0).asLong());
       assertTrue(events.tags.contains(StandardTags.CallTag.class));
@@ -338,8 +340,7 @@ public class InstrumentationTest {
     // Ast.prepare lowers every canonical binding with the -1 sentinel (code-point offsets cannot
     // convert to UTF-16); instrumenting such a template must degrade gracefully, not crash.
     try (Context context = Context.newBuilder("cel").build()) {
-      Events events =
-          context.getEngine().getInstruments().get("cel-test-events").lookup(Events.class);
+      Events events = events(context);
       context.initialize("cel");
       context.enter();
       try {
@@ -369,8 +370,7 @@ public class InstrumentationTest {
             + "      output: '[1, 2, 3].map(i, i * 2)'\n";
     var prepared = PolicyCompiler.prepare(env, yaml);
     try (Context context = Context.newBuilder("cel").build()) {
-      Events events =
-          context.getEngine().getInstruments().get("cel-test-events").lookup(Events.class);
+      Events events = events(context);
       context.initialize("cel");
       context.enter();
       try {

@@ -1,8 +1,11 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import dev.trufflecel.bench.proto.PolicySchema.Request;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
 import org.openjdk.jmh.annotations.*;
 
 /**
@@ -18,6 +21,8 @@ import org.openjdk.jmh.annotations.*;
 @State(Scope.Thread)
 public class StructuredAccess {
   @Param({"truffle-interpreter", "truffle-jit"})
+  // JMH injects this parameter before trial setup.
+  @SuppressWarnings("NullAway.Init")
   public String engine;
 
   @Param({"0", "1", "16", "128", "1024"})
@@ -26,9 +31,20 @@ public class StructuredAccess {
   @Param({"0", "50", "100"})
   public int selectedPercent;
 
+  // JMH invokes setup before the first benchmark iteration.
+  @SuppressWarnings("NullAway.Init")
   private Engines engines;
+
+  // JMH invokes setup before the first benchmark iteration.
+  @SuppressWarnings("NullAway.Init")
   private String source;
+
+  // JMH invokes setup before the first benchmark iteration.
+  @SuppressWarnings("NullAway.Init")
   private PreparedProgram template;
+
+  // JMH invokes setup before the first benchmark iteration.
+  @SuppressWarnings("NullAway.Init")
   private Activation input;
 
   @Setup(Level.Trial)
@@ -43,20 +59,21 @@ public class StructuredAccess {
       if (i >= cutoff) expected.add(i * 2);
     }
     input = Activation.snapshot(Map.of("request", Workloads.Native.ADAPTER.input(request.build())));
-    template = engines.environment.prepare(source);
+    template = requireNonNull(engines.environment).prepare(source);
     engines.truffle = template.instantiate();
-    if (!expected.equals(engines.truffle.evaluate(input))) throw new AssertionError(source);
-    engines.peak(i -> engines.truffle.evaluate(input));
+    if (!expected.equals(requireNonNull(engines.truffle).evaluate(input)))
+      throw new AssertionError(source);
+    engines.peak(i -> requireNonNull(engines.truffle).evaluate(input));
   }
 
   @Benchmark
-  public Object evaluate() {
-    return engines.truffle.evaluate(input);
+  public @Nullable Object evaluate() {
+    return requireNonNull(engines.truffle).evaluate(input);
   }
 
   @Benchmark
   public Object prepare() {
-    return engines.environment.prepare(source);
+    return requireNonNull(engines.environment).prepare(source);
   }
 
   @Benchmark

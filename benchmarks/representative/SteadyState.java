@@ -1,6 +1,7 @@
 package dev.trufflecel;
 
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
 import org.openjdk.jmh.annotations.*;
 
 /** JMH owns forks, warmup, measurement, and result consumption. */
@@ -20,6 +21,8 @@ public class SteadyState {
     "cel-java-optimized",
     "cel-java-pratt-optimized"
   })
+  // JMH injects this parameter before trial setup.
+  @SuppressWarnings("NullAway.Init")
   public String engine;
 
   @Param({
@@ -30,10 +33,18 @@ public class SteadyState {
     "map-regex",
     "optimizer-policy"
   })
+  // JMH injects this parameter before trial setup.
+  @SuppressWarnings("NullAway.Init")
   public String workload;
 
+  // JMH invokes setup before the first benchmark iteration.
+  @SuppressWarnings("NullAway.Init")
   private Engines engines;
+
+  // JMH invokes setup before the first benchmark iteration.
+  @SuppressWarnings("NullAway.Init")
   private Engines.Evaluation evaluation;
+
   private int cursor;
 
   @Setup(Level.Trial)
@@ -48,7 +59,7 @@ public class SteadyState {
   }
 
   @Benchmark
-  public Object evaluate() throws Exception {
+  public @Nullable Object evaluate() throws Exception {
     return evaluation.run(cursor++);
   }
 

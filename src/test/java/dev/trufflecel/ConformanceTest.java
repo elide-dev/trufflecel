@@ -1,12 +1,15 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+import static org.junit.Assert.*;
+
 import com.google.gson.*;
 import java.nio.file.*;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 import org.junit.*;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
-import static org.junit.Assert.*;
 
 /** Every case in the pinned upstream corpus executes; no per-case skips. */
 @RunWith(Parameterized.class)
@@ -206,7 +209,9 @@ public class ConformanceTest {
     return test.has(name) && test.get(name).getAsBoolean();
   }
 
-  static boolean same(Object a, Object b) {
+  static boolean same(@Nullable Object a, @Nullable Object b) {
+    if (a == null) return b == null;
+    if (b == null) return false;
     if (Values.numeric(a) && Values.numeric(b) && !a.getClass().equals(b.getClass())) return false;
     if (a instanceof List<?> x && b instanceof List<?> y) {
       if (x.size() != y.size()) return false;
@@ -261,7 +266,7 @@ public class ConformanceTest {
     throw new AssertionError("unhandled conformance value " + v);
   }
 
-  static CelType type(JsonObject v) {
+  static CelType type(@Nullable JsonObject v) {
     if (v == null || v.has("dyn")) return CelType.DYN;
     if (v.has("type_param")) return CelType.parameter(v.get("type_param").getAsString());
     if (v.has("abstract_type")) {

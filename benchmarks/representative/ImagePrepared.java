@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import java.util.*;
 import org.graalvm.nativeimage.ImageInfo;
 
@@ -33,9 +35,9 @@ final class ImagePrepared {
         i -> {
           Object result =
               switch (i % 3) {
-                case 0 -> engine.truffle.evaluate(ACTIVATION);
-                case 1 -> engine.truffle.evaluate(MUTABLE_INPUT);
-                default -> engine.truffle.evaluate(changed);
+                case 0 -> requireNonNull(engine.truffle).evaluate(ACTIVATION);
+                case 1 -> requireNonNull(engine.truffle).evaluate(MUTABLE_INPUT);
+                default -> requireNonNull(engine.truffle).evaluate(changed);
               };
           if (!Long.valueOf(i % 3 == 0 ? 103 : 30).equals(result))
             throw new AssertionError("Build-time activation ownership changed at runtime");

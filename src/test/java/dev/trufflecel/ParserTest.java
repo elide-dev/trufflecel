@@ -1,9 +1,11 @@
 package dev.trufflecel;
 
-import org.junit.Test;
-import java.util.*;
-import java.time.Instant;
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
+
+import java.time.Instant;
+import java.util.*;
+import org.junit.Test;
 
 public class ParserTest {
   @Test
@@ -55,7 +57,7 @@ public class ParserTest {
     CelException e = assertThrows(CelException.class, () -> Cel.compile("1 +"));
     assertEquals(CelException.Code.SYNTAX, e.code());
     assertTrue(e.offset() >= 0);
-    assertTrue(e.getMessage().contains("offset"));
+    assertTrue(requireNonNull(e.getMessage()).contains("offset"));
   }
 
   @Test

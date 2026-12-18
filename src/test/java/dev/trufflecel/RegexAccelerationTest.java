@@ -1,13 +1,13 @@
 package dev.trufflecel;
 
-import java.util.Objects;
-
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import com.oracle.truffle.api.nodes.NodeUtil;
 import com.oracle.truffle.api.utilities.TruffleWeakReference;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -52,7 +52,7 @@ public class RegexAccelerationTest {
       try {
         assertEquals(false, standalone.evaluate(Map.of("s", "alice@other.com")));
         assertFalse(matcher(standalone).isAccelerated());
-        assertEquals(0, CelLanguage.currentScope().regexCount());
+        assertEquals(0, requireNonNull(CelLanguage.currentScope()).regexCount());
       } finally {
         context.leave();
       }
@@ -90,7 +90,7 @@ public class RegexAccelerationTest {
           try {
             assertEquals(false, program.evaluate(Map.of("s", "alice@other.com")));
             assertFalse(matcher(program).isAccelerated());
-            assertEquals(0, CelLanguage.currentScope().regexCount());
+            assertEquals(0, requireNonNull(CelLanguage.currentScope()).regexCount());
           } finally {
             other.leave();
           }
@@ -121,12 +121,12 @@ public class RegexAccelerationTest {
             assertEquals(fallback.find(input), matcher.find(input));
           assertFalse(matcher.isAccelerated());
         }
-        assertEquals(0, CelLanguage.currentScope().regexCount());
+        assertEquals(0, requireNonNull(CelLanguage.currentScope()).regexCount());
         Program unsupported = program(".{0,1000}x");
         assertEquals(true, unsupported.evaluate(Map.of("s", "abcx")));
         assertFalse(matcher(unsupported).isAccelerated());
-        assertNull(CelLanguage.currentScope().regex(".{0,1000}x"));
-        assertEquals(1, CelLanguage.currentScope().regexCount());
+        assertNull(requireNonNull(CelLanguage.currentScope()).regex(".{0,1000}x"));
+        assertEquals(1, requireNonNull(CelLanguage.currentScope()).regexCount());
         assertEquals(
             CelException.Code.RESOURCE_EXHAUSTED,
             assertThrows(
@@ -141,12 +141,12 @@ public class RegexAccelerationTest {
         assertEquals(
             CelException.Code.INVALID_ARGUMENT,
             assertThrows(CelException.class, () -> Regex.compile("[", 10000)).code());
-        assertEquals(1, CelLanguage.currentScope().regexCount());
+        assertEquals(1, requireNonNull(CelLanguage.currentScope()).regexCount());
         // Backend parser failures disable acceleration; the public preflight above still rejects
         // invalid CEL patterns. Cache the backend rejection rather than retrying compilation.
-        assertNull(CelLanguage.currentScope().regex("["));
-        assertNull(CelLanguage.currentScope().regex("["));
-        assertEquals(2, CelLanguage.currentScope().regexCount());
+        assertNull(requireNonNull(CelLanguage.currentScope()).regex("["));
+        assertNull(requireNonNull(CelLanguage.currentScope()).regex("["));
+        assertEquals(2, requireNonNull(CelLanguage.currentScope()).regexCount());
       } finally {
         context.leave();
       }
@@ -200,7 +200,7 @@ public class RegexAccelerationTest {
             environment.compile("regex.extractAll(s, '(?:|a)*')").evaluate(input));
         assertEquals(
             "XaXaXaX", environment.compile("regex.replace(s, '(?:|a)*', 'X')").evaluate(input));
-        assertEquals(0, CelLanguage.currentScope().regexCount());
+        assertEquals(0, requireNonNull(CelLanguage.currentScope()).regexCount());
       } finally {
         context.leave();
       }
@@ -217,7 +217,7 @@ public class RegexAccelerationTest {
         assertEquals(true, program.evaluate(Map.of("s", "alice@example.com")));
         var matcher = matcher(program);
         assertTrue(matcher.isAccelerated());
-        var scope = CelLanguage.currentScope();
+        var scope = requireNonNull(CelLanguage.currentScope());
         for (int i = 0; i < 257; i++) assertNotNull(scope.regex("literal" + i));
         assertTrue(scope.regexCount() <= 256);
         scope.clearRegexes();
@@ -241,7 +241,7 @@ public class RegexAccelerationTest {
           try {
             assertEquals(true, program.evaluate(Map.of("s", "alice@example.com")));
             assertFalse(matcher.isAccelerated());
-            assertEquals(0, CelLanguage.currentScope().regexCount());
+            assertEquals(0, requireNonNull(CelLanguage.currentScope()).regexCount());
           } finally {
             other.leave();
           }
@@ -301,7 +301,7 @@ public class RegexAccelerationTest {
     try (var context = context()) {
       context.enter();
       try {
-        var scope = CelLanguage.currentScope();
+        var scope = requireNonNull(CelLanguage.currentScope());
         scope.regex("first");
         var survivor = scope.regex("second");
         for (int i = 0; i < 255; i++) scope.regex("cache" + i);
@@ -313,7 +313,7 @@ public class RegexAccelerationTest {
         assertNotSame(first, second);
         assertEquals(first.code(), second.code());
         assertEquals(1, scope.regexCount());
-        assertTrue(scope.regex("a", 10000, true).find("a"));
+        assertTrue(requireNonNull(scope.regex("a", 10000, true)).find("a"));
         assertNull(scope.regex("(a|b)+c", 1, true));
         assertNotNull(scope.regex("(a|b)+c", 10000, true));
       } finally {
@@ -350,7 +350,7 @@ public class RegexAccelerationTest {
         assertEquals(true, program.evaluate(input));
         var node = matcher(program);
         assertTrue(node.isAccelerated());
-        var scope = CelLanguage.currentScope();
+        var scope = requireNonNull(CelLanguage.currentScope());
         scope.clearRegexes();
         var entryField = Regex.MatchNode.class.getDeclaredField("entry");
         entryField.setAccessible(true);

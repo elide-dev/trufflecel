@@ -5,8 +5,8 @@ import dev.elide.truffledata.Batch;
 import dev.elide.truffledata.Field;
 import dev.elide.truffledata.Limits;
 import dev.elide.truffledata.Schema;
-import dev.trufflecel.Cel;
 import dev.trufflecel.CanonicalAst;
+import dev.trufflecel.Cel;
 import dev.trufflecel.CelType;
 import dev.trufflecel.DataType;
 import dev.trufflecel.JsonValues;
@@ -15,8 +15,10 @@ import java.util.List;
 import java.util.Map;
 import org.graalvm.polyglot.Context;
 import org.graalvm.shadowed.org.json.JSONObject;
+import org.jspecify.annotations.NullMarked;
 
 /** JVM consumption test against publication jars, with no source-library dependencies. */
+@NullMarked
 public final class Consumer {
   @dev.trufflecel.CelPojo("PublishedRecord")
   public record PublishedRecord(long id) {}
@@ -40,7 +42,7 @@ public final class Consumer {
     var astEnv = Cel.newBuilder().variable("x", CelType.INT).build();
     var parsed = CanonicalAst.parse(astEnv, "x + 1");
     var checked = CanonicalAst.check(astEnv, parsed);
-    if (!CanonicalAst.program(astEnv, checked).evaluate(Map.of("x", 41L)).equals(42L))
+    if (!Long.valueOf(42L).equals(CanonicalAst.program(astEnv, checked).evaluate(Map.of("x", 41L))))
       throw new AssertionError("canonical AST publication");
     if (!Cel.compile("yaml.parse('a: 42').value().a == 42 && json.parse('[1]').value() == [1]")
         .test()) throw new AssertionError("structured encoder publications");

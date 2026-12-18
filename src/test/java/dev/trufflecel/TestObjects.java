@@ -27,7 +27,7 @@ final class TestObjects {
       var fields = new LinkedHashMap<String, ProtoSchema.Field>();
       for (var entry : m.getValue().getAsJsonObject().entrySet()) {
         JsonObject f = entry.getValue().getAsJsonObject();
-        Object d = f.has("default") ? scalar(f, f.get("default")) : null;
+        Object d = f.has("default") ? scalar(f, f.get("default")) : CelNull.INSTANCE;
         fields.put(
             entry.getKey(),
             new ProtoSchema.Field(

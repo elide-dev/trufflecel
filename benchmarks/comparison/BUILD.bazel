@@ -6,7 +6,7 @@ java_library(
     name = "comparison",
     testonly = True,
     srcs = ["Comparison.java", "Fixtures.java", "ImageExpressions.java"],
-    deps = [
+    deps = ["@maven//:org_jspecify_jspecify",
         "//:trufflecel",
         "@cel_java//:dev_cel_common", "@cel_java//:dev_cel_compiler", "@cel_java//:dev_cel_runtime",
         "@maven//:org_graalvm_truffle_truffle_runtime", "@maven//:org_graalvm_polyglot_polyglot",
@@ -77,7 +77,7 @@ java_test(
 
 java_library(
     name = "memory_phases_lib", testonly = True, srcs = ["MemoryPhases.java"],
-    deps = [":comparison", "//:trufflecel", "@cel_java//:dev_cel_common", "@cel_java//:dev_cel_compiler", "@cel_java//:dev_cel_runtime", "@maven//:org_graalvm_truffle_truffle_runtime", "@maven//:org_graalvm_polyglot_polyglot"],
+    deps = ["@maven//:org_jspecify_jspecify", ":comparison", "//:trufflecel", "@cel_java//:dev_cel_common", "@cel_java//:dev_cel_compiler", "@cel_java//:dev_cel_runtime", "@maven//:org_graalvm_truffle_truffle_runtime", "@maven//:org_graalvm_polyglot_polyglot"],
 )
 
 java_test(

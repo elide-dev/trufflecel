@@ -1,10 +1,11 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
-import com.oracle.truffle.api.source.Source;
 import com.oracle.truffle.api.debug.Breakpoint;
 import com.oracle.truffle.api.debug.Debugger;
+import com.oracle.truffle.api.source.Source;
 import java.util.*;
 import java.util.concurrent.*;
 import org.graalvm.polyglot.Context;
@@ -41,6 +42,8 @@ public class ActivationTest {
   }
 
   @Test
+  // Deliberately pass null to verify rejection by the public API.
+  @SuppressWarnings("NullAway")
   public void singleEmptyMissingNullAndUnknownBindings() {
     assertEquals(3L, Cel.compile("1 + 2").evaluate(Activation.snapshot(Map.of())));
     var input = new HashMap<String, Object>();
@@ -132,7 +135,11 @@ public class ActivationTest {
         Cel.newBuilder()
             .inferVariables(true)
             .evaluationBudget(10)
-            .function("inner", List.of(), CelType.INT, ignored -> inner.evaluate(activation))
+            .function(
+                "inner",
+                List.of(),
+                CelType.INT,
+                ignored -> requireNonNull(inner.evaluate(activation)))
             .build()
             .compile("inner() + x");
     for (int i = 0; i < 10; i++) assertEquals(15L, outer.evaluate(activation));

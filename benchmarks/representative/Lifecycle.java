@@ -1,15 +1,18 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import com.google.gson.Gson;
 import com.oracle.truffle.runtime.OptimizedCallTarget;
 import java.util.*;
 import org.graalvm.nativeimage.ImageInfo;
+import org.jspecify.annotations.Nullable;
 
 /** Fresh-process cold curves and native steady-state timing; JVM peak results use JMH. */
 public final class Lifecycle {
   // Write-only blackhole: volatile stores keep benchmark results live.
   @SuppressWarnings("UnusedVariable")
-  private static volatile Object sink;
+  private static volatile @Nullable Object sink;
 
   public static void main(String[] args) throws Exception {
     if (args.length != 3)
@@ -30,7 +33,8 @@ public final class Lifecycle {
       long configured = System.nanoTime();
       Object ast =
           image
-              ? ImagePrepared.AST.get(engine)[Arrays.asList(Workloads.NAMES).indexOf(workload)]
+              ? requireNonNull(ImagePrepared.AST.get(engine))[
+                  Arrays.asList(Workloads.NAMES).indexOf(workload)]
               : e.prepare(Workloads.source(workload));
       long prepared = System.nanoTime();
       if (image && mode.endsWith("smoke") && e.ours) ImagePrepared.verifySnapshot(e);
@@ -58,7 +62,7 @@ public final class Lifecycle {
           compiled.put(
               Integer.toString(n),
               e.truffle != null
-                  && e.truffle.callTarget() instanceof OptimizedCallTarget target
+                  && requireNonNull(e.truffle).callTarget() instanceof OptimizedCallTarget target
                   && target.isValidLastTier());
           previous = n;
         }
@@ -71,7 +75,8 @@ public final class Lifecycle {
           byte[][] wire = new byte[4][];
           for (int i = 0; i < 4; i++)
             wire[i] =
-                ((com.google.protobuf.Message) Workloads.Raw.INPUTS.get(i).get("request"))
+                ((com.google.protobuf.Message)
+                        requireNonNull(Workloads.Raw.INPUTS.get(i).get("request")))
                     .toByteArray();
           operation =
               e.ours
@@ -93,7 +98,7 @@ public final class Lifecycle {
           for (int i = 0; i < 4; i++) {
             Object decoded = operation.run(i);
             if (decoded instanceof ProtobufType.Value value) decoded = value.message();
-            if (!Workloads.Raw.INPUTS.get(i).get("request").equals(decoded))
+            if (!requireNonNull(Workloads.Raw.INPUTS.get(i).get("request")).equals(decoded))
               throw new AssertionError("Ingestion changed protobuf content");
           }
       }

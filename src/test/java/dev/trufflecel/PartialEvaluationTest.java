@@ -1,6 +1,8 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
+
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.Test;
@@ -47,10 +49,10 @@ public class PartialEvaluationTest {
         Unknown.of("data.secret"), Cel.compile("data.secret").partialEvaluate(activation).value());
     assertEquals(
         CelException.Code.UNDECLARED,
-        Cel.compile("data.known").partialEvaluate(activation).error().code());
+        requireNonNull(Cel.compile("data.known").partialEvaluate(activation).error()).code());
     assertEquals(
         CelException.Code.UNDECLARED,
-        Cel.compile("other").partialEvaluate(activation).error().code());
+        requireNonNull(Cel.compile("other").partialEvaluate(activation).error()).code());
     assertEquals(true, Cel.compile("has(data.known)").partialEvaluate(data()).value());
     assertEquals(false, Cel.compile("has(data.other)").partialEvaluate(data()).value());
     assertEquals(
@@ -65,7 +67,7 @@ public class PartialEvaluationTest {
     assertEquals(false, Cel.compile("has(data.secret)").partialEvaluate(root).value());
     assertEquals(
         CelException.Code.NO_SUCH_KEY,
-        Cel.compile("data.secret").partialEvaluate(root).error().code());
+        requireNonNull(Cel.compile("data.secret").partialEvaluate(root).error()).code());
   }
 
   @Test
@@ -153,15 +155,18 @@ public class PartialEvaluationTest {
     assertThrows(CelException.class, error::value);
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
-        Cel.compile("data.secret")
-            .partialEvaluate(data(), EvaluationOptions.newBuilder().budget(1).build())
-            .error()
+        requireNonNull(
+                Cel.compile("data.secret")
+                    .partialEvaluate(data(), EvaluationOptions.newBuilder().budget(1).build())
+                    .error())
             .code());
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
-        Cel.compile("data.secret")
-            .partialEvaluate(data(), EvaluationOptions.newBuilder().cancelled(() -> true).build())
-            .error()
+        requireNonNull(
+                Cel.compile("data.secret")
+                    .partialEvaluate(
+                        data(), EvaluationOptions.newBuilder().cancelled(() -> true).build())
+                    .error())
             .code());
   }
 
@@ -370,9 +375,11 @@ public class PartialEvaluationTest {
             .value());
     assertEquals(
         CelException.Code.UNDECLARED,
-        Cel.compile("rows[1]")
-            .partialEvaluate(PartialActivation.of(Map.of(), AttributePattern.of("rows").qualify(0)))
-            .error()
+        requireNonNull(
+                Cel.compile("rows[1]")
+                    .partialEvaluate(
+                        PartialActivation.of(Map.of(), AttributePattern.of("rows").qualify(0)))
+                    .error())
             .code());
     var overlap = PartialActivation.of(Map.of(), SECRET, SECRET.qualify("deep"));
     assertEquals(
@@ -484,7 +491,7 @@ public class PartialEvaluationTest {
 
           @Override
           public Object get(Object value, String field) {
-            return ((Map<?, ?>) value).get(field);
+            return requireNonNull(((Map<?, ?>) value).get(field));
           }
 
           @Override
@@ -588,9 +595,10 @@ public class PartialEvaluationTest {
     for (String expr : List.of("[data.secret, 1]", "Msg{a: data.secret}", "{'a': data.secret}")) {
       assertEquals(
           CelException.Code.RESOURCE_EXHAUSTED,
-          env.compile(expr)
-              .partialEvaluate(activation, EvaluationOptions.newBuilder().budget(1).build())
-              .error()
+          requireNonNull(
+                  env.compile(expr)
+                      .partialEvaluate(activation, EvaluationOptions.newBuilder().budget(1).build())
+                      .error())
               .code());
     }
   }

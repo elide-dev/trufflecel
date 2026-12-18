@@ -4,7 +4,7 @@ java_library(
     name = "harness",
     testonly = True,
     srcs = ["RetainedHeap.java"],
-    deps = ["//:trufflecel", "@maven//:org_graalvm_polyglot_polyglot"],
+    deps = ["@maven//:org_jspecify_jspecify", "//:trufflecel", "@maven//:org_graalvm_polyglot_polyglot"],
     runtime_deps = ["@maven//:org_graalvm_truffle_truffle_runtime"],
 )
 

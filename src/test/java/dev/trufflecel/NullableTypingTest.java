@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import dev.elide.truffledata.*;
@@ -58,7 +59,7 @@ public class NullableTypingTest {
   @Test
   public void nullableFieldTypesArePreciseWrappers() {
     var env = dataTypeEnv();
-    var fields = env.objectTypes.get("Native").fields();
+    var fields = requireNonNull(env.objectTypes.get("Native")).fields();
     assertEquals(CelType.wrapper(CelType.INT), fields.get("age"));
     assertEquals(CelType.wrapper(CelType.STRING), fields.get("name"));
     assertEquals(CelType.wrapper(CelType.BOOL), fields.get("flag"));
@@ -74,7 +75,7 @@ public class NullableTypingTest {
   @Test
   public void runtimeBehaviorUnchangedForNullableFields() {
     var env = dataTypeEnv();
-    var type = env.objectTypes.get("Native");
+    var type = requireNonNull(env.objectTypes.get("Native"));
     Object nullRow =
         type.construct(
             Map.of(

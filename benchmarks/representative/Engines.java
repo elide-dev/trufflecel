@@ -1,36 +1,39 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import com.google.common.collect.ImmutableMap;
 import com.oracle.truffle.runtime.OptimizedCallTarget;
 import com.oracle.truffle.runtime.OptimizedRuntimeOptions;
-import dev.cel.common.CelOptions;
 import dev.cel.common.CelAbstractSyntaxTree;
+import dev.cel.common.CelOptions;
 import dev.cel.common.types.*;
 import dev.cel.compiler.*;
-import dev.cel.runtime.*;
-import dev.cel.parser.CelStandardMacro;
+import dev.cel.extensions.CelExtensions;
 import dev.cel.optimizer.*;
 import dev.cel.optimizer.optimizers.*;
-import dev.cel.extensions.CelExtensions;
+import dev.cel.parser.CelStandardMacro;
+import dev.cel.runtime.*;
 import dev.trufflecel.bench.proto.PolicySchema.Request;
 import java.util.*;
 import org.graalvm.polyglot.Context;
+import org.jspecify.annotations.Nullable;
 
 /** Runtime configurations are explicit; compiler/runtime objects are reused between expressions. */
 final class Engines implements AutoCloseable {
   interface Evaluation {
-    Object run(int input) throws Exception;
+    @Nullable Object run(int input) throws Exception;
   }
 
   final String engine;
   final boolean ours;
   final boolean optimized;
-  final Environment environment;
-  final CelCompiler compiler;
-  final CelRuntime runtime;
-  final CelOptimizer optimizer;
-  final Context context;
-  Program truffle;
+  final @Nullable Environment environment;
+  final @Nullable CelCompiler compiler;
+  final @Nullable CelRuntime runtime;
+  final @Nullable CelOptimizer optimizer;
+  final @Nullable Context context;
+  @Nullable Program truffle;
 
   Engines(String engine) {
     this(engine, true);
@@ -44,7 +47,8 @@ final class Engines implements AutoCloseable {
     this(engine, enterContext, imagePrepared, null);
   }
 
-  Engines(String engine, boolean enterContext, boolean imagePrepared, ProtobufType adapter) {
+  Engines(
+      String engine, boolean enterContext, boolean imagePrepared, @Nullable ProtobufType adapter) {
     this.engine = engine;
     ours = engine.startsWith("truffle-");
     optimized = engine.contains("optimized");
@@ -117,7 +121,7 @@ final class Engines implements AutoCloseable {
       optimizer =
           imagePrepared
               ? null
-              : CelOptimizerFactory.standardCelOptimizerBuilder(compiler, runtime)
+              : CelOptimizerFactory.standardCelOptimizerBuilder(requireNonNull(compiler), runtime)
                   .addAstOptimizers(
                       ConstantFoldingOptimizer.getInstance(), SubexpressionOptimizer.getInstance())
                   .build();
@@ -130,24 +134,24 @@ final class Engines implements AutoCloseable {
   }
 
   Object prepare(String source) throws Exception {
-    if (ours) return environment.prepare(source);
-    var ast = compiler.compile(source).getAst();
-    return optimized ? optimizer.optimize(ast) : ast;
+    if (ours) return requireNonNull(environment).prepare(source);
+    var ast = requireNonNull(compiler).compile(source).getAst();
+    return optimized ? requireNonNull(optimizer).optimize(ast) : ast;
   }
 
   Object compile(String source) throws Exception {
     Object ast = prepare(source);
     return ours
         ? ((PreparedProgram) ast).instantiate()
-        : runtime.createProgram((CelAbstractSyntaxTree) ast);
+        : requireNonNull(runtime).createProgram((CelAbstractSyntaxTree) ast);
   }
 
   Evaluation evaluation(String workload, Object ast) throws Exception {
     if (ours) {
       truffle = ((PreparedProgram) ast).instantiate();
-      return i -> truffle.evaluate(Workloads.input(workload, true, i));
+      return i -> requireNonNull(truffle).evaluate(Workloads.input(workload, true, i));
     }
-    var program = runtime.createProgram((CelAbstractSyntaxTree) ast);
+    var program = requireNonNull(runtime).createProgram((CelAbstractSyntaxTree) ast);
     if (engine.endsWith("-immutable") || engine.endsWith("-prepared-map")) {
       // Caller input preparation is outside steady-state timing and allocation intervals.
       // Preserve every binding and value; do not trim inputs to referenced variables.
@@ -176,7 +180,7 @@ final class Engines implements AutoCloseable {
   void peak(Evaluation evaluation) throws Exception {
     if (!engine.equals("truffle-jit")) return;
     for (int i = 0; i < 2000; i++) evaluation.run(i);
-    var target = (OptimizedCallTarget) truffle.callTarget();
+    var target = (OptimizedCallTarget) requireNonNull(truffle).callTarget();
     target.compile(true);
     target.waitForCompilation();
     if (!target.isValidLastTier()) throw new AssertionError("Guest compilation failed");
@@ -199,13 +203,13 @@ final class Engines implements AutoCloseable {
 
   Map<String, Object> qualifyRegex(String workload) {
     if (!ours) return Map.of("backend", "cel-java");
-    var result = RegexQualification.verify(truffle, workload);
+    var result = RegexQualification.verify(requireNonNull(truffle), workload);
     boolean only = regexOnlyPolicy();
     if (only != Boolean.getBoolean("trufflecel.benchmark.regexOnly"))
       throw new AssertionError("Incorrect regex policy");
     result.put("regex_policy", only ? "truffle-only" : "compatibility");
     boolean dynamic = workload.equals("map-regex-dynamic");
-    int cached = CelLanguage.currentScope().regexCount();
+    int cached = requireNonNull(CelLanguage.currentScope()).regexCount();
     int expected = workload.equals("map-regex") ? 1 : dynamic && only ? 2 : 0;
     if (cached != expected) throw new AssertionError("Incorrect scoped regex inventory: " + cached);
     result.put("scoped_regexes", cached);

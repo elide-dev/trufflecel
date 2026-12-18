@@ -13,13 +13,14 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.*;
 import java.util.concurrent.*;
+import org.jspecify.annotations.Nullable;
 
 /** Standalone implementation of the pinned cel.expr.conformance.ConformanceService gRPC API. */
 public final class ConformanceServer implements BindableService {
   private static final String SERVICE = "cel.expr.conformance.ConformanceService";
   private static final String PREFIX = "cel.expr.conformance.";
   private final Map<String, ProtobufType> objectTypes;
-  private final ProtobufType registry;
+  private final @Nullable ProtobufType registry;
 
   public ConformanceServer() {
     this(List.of(), List.of());
@@ -89,9 +90,7 @@ public final class ConformanceServer implements BindableService {
             boolean instance = (Boolean) field(overload, "is_instance_function");
             builder.function(
                 name,
-                overloadId == null || overloadId.isEmpty()
-                    ? name + "#" + generatedIds++
-                    : overloadId,
+                overloadId.isEmpty() ? name + "#" + generatedIds++ : overloadId,
                 instance,
                 args,
                 CanonicalAst.type(nested(overload, "result_type")),
