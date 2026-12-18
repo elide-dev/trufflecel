@@ -7,7 +7,8 @@ directly in the same dependency chain. This avoids relying on a second workflow 
 GitHub release event. Failed correctness, guest-JIT, allocation, or simulation checks block
 release creation. `check.bazel.yml` runs both the JVM suite (including `//benchmarks:compiled`)
 and `//benchmarks:jit_smoke`, which builds with Truffle blocklist checks enabled and verifies
-actual native guest compilation.
+actual native guest compilation. The native job also checks independent restores of a
+[suspended CEL call](INSTRUMENTATION.md#checkpoint-a-running-evaluation).
 
 Jobs use Ubuntu 24.04, commit-pinned actions, StepSecurity harden-runner in audit mode,
 explicit permissions, timeouts and non-persistent checkout credentials. Codecov reporting and CodSpeed
@@ -146,6 +147,7 @@ The 0.14.0 release wave requires TruffleData 0.15.0 and uses Elide GraalVM 25.5.
 The 0.15.0 release wave requires TruffleData 0.18.0 (built with Myna 0.23.0) and uses
 Elide GraalVM 25.5.5-elide.33. TruffleData 0.16.0 and 0.17.0 were not adopted separately.
 
-The next release after 0.17.0 requires stable [TruffleData 0.24.0](https://github.com/elide-dev/truffledata/releases/tag/v0.24.0).
+TruffleCEL 0.18.0 requires stable [TruffleData 0.24.0](https://github.com/elide-dev/truffledata/releases/tag/v0.24.0).
+For the next release we require stable [TruffleData 0.28.0](https://github.com/elide-dev/truffledata/releases/tag/v0.28.0).
 Its build uses Myna 0.28.0 and Elide Toolchain 2026.12.3. TruffleCEL directly pins the
-same GraalVM 25.7.0-elide.7 distribution and keeps its own Bazel execution platforms.
+same GraalVM 25.7.0-elide.8 distribution and keeps its own Bazel execution platforms.

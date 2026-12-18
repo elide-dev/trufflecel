@@ -1,0 +1,86 @@
+load("@rules_graalvm//graalvm:defs.bzl", "native_image")
+load("@rules_java//java:defs.bzl", "java_binary", "java_library", "java_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+java_library(
+    name = "controller",
+    srcs = ["CelReplay.java"],
+    deps = [
+        "@maven//:org_graalvm_polyglot_polyglot",
+        "@maven//:org_graalvm_tools_dap_tool",
+        "@maven//:org_graalvm_truffle_truffle_api",
+        "@maven//:org_graalvm_truffle_truffle_replay",
+    ],
+    runtime_deps = ["//:trufflecel", "@maven//:org_graalvm_truffle_truffle_runtime"],
+)
+
+java_binary(
+    name = "replay",
+    main_class = "dev.trufflecel.tools.debug.CelReplay",
+    runtime_deps = [":controller"],
+)
+
+java_test(
+    name = "replay_test",
+    srcs = ["CelReplayTest.java"],
+    test_class = "dev.trufflecel.tools.debug.CelReplayTest",
+    deps = [
+        ":controller",
+        "@maven//:junit_junit",
+        "@maven//:org_graalvm_polyglot_polyglot",
+        "@maven//:org_graalvm_tools_dap_tool",
+        "@maven//:org_graalvm_truffle_truffle_api",
+        "@maven//:org_graalvm_truffle_truffle_replay",
+    ],
+)
+
+LINUX = ["@platforms//os:linux", "@platforms//cpu:x86_64"]
+
+java_library(
+    name = "fixture",
+    testonly = True,
+    srcs = ["CelCheckpoint.java"],
+    deps = [
+        "//:trufflecel",
+        "@maven//:org_graalvm_nativeimage_truffle_checkpoint",
+        "@maven//:org_graalvm_polyglot_polyglot",
+    ],
+)
+
+native_image(
+    name = "checkpoint_image",
+    testonly = True,
+    exec_properties = {"EstimatedCPU": "8", "EstimatedMemory": "24GB", "EstimatedFreeDiskBytes": "16GB"},
+    executable_name = "cel-checkpoint",
+    extra_args = [
+        "--gc=serial",
+        "-J-Xmx4g",
+        "--parallelism=4",
+        "-march=compatibility",
+        "--add-exports=java.base/jdk.internal.vm=ALL-UNNAMED",
+        "--add-exports=org.graalvm.nativeimage.builder/com.oracle.svm.core.auximage=ALL-UNNAMED",
+        "--add-exports=org.graalvm.nativeimage.builder/com.oracle.svm.core.os=ALL-UNNAMED",
+        "-H:+UnlockExperimentalVMOptions",
+        "-H:+LazyDeoptimization",
+        "-H:+VMContinuationsWithRuntimeCompilation",
+        "-H:ReservedAuxiliaryImageBytes=128m",
+        "-H:-UnlockExperimentalVMOptions",
+    ],
+    graalvm_sdk = "@graalvm_linux_amd64//:gvm",
+    main_class = "dev.trufflecel.tools.debug.CelCheckpoint",
+    optimization_mode = "b",
+    tags = ["manual"],
+    target_compatible_with = LINUX,
+    workspace_tmp = True,
+    deps = [":fixture", "@maven//:org_graalvm_truffle_truffle_runtime"],
+)
+
+sh_test(
+    name = "checkpoint_smoke",
+    size = "large",
+    srcs = ["checkpoint.sh"],
+    args = ["$(rootpath :checkpoint_image)"],
+    data = [":checkpoint_image"],
+    tags = ["manual"],
+    target_compatible_with = LINUX,
+)

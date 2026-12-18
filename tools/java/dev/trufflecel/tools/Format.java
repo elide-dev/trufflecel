@@ -16,6 +16,7 @@ public final class Format {
             "src/main/java",
             "src/test/java",
             "tools/java",
+            "tools/debug",
             "tools/release",
             "tools/conformance",
             "tools/fuzz",

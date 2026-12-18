@@ -9,7 +9,7 @@ release_version(
     visibility = ["//visibility:public"],
 )
 
-GRAALVM_VERSION = "25.7.0-elide.7"
+GRAALVM_VERSION = "25.7.0-elide.8"
 
 DEPENDENCIES = {
     "processor": ["org.jspecify:jspecify:1.0.1"],
@@ -17,7 +17,7 @@ DEPENDENCIES = {
         "org.graalvm.polyglot:polyglot:" + GRAALVM_VERSION,
         "org.graalvm.truffle:truffle-api:" + GRAALVM_VERSION,
         "org.graalvm.regex:regex:" + GRAALVM_VERSION,
-        "dev.elide:truffledata-core:0.24.0",
+        "dev.elide:truffledata-core:0.28.0",
         "com.google.re2j:re2j:1.9",
         "com.google.code.gson:gson:2.15.0",
         "org.snakeyaml:snakeyaml-engine:3.2",
@@ -26,9 +26,9 @@ DEPENDENCIES = {
     "protobuf": [
         "dev.elide:trufflecel-core:{version}",
         "org.graalvm.truffle:truffle-api:" + GRAALVM_VERSION,
-        "dev.elide:truffledata-core:0.24.0",
-        "dev.elide:truffledata-protobuf:0.24.0",
-        "dev.elide:truffledata-protobuf-runtime:0.24.0",
+        "dev.elide:truffledata-core:0.28.0",
+        "dev.elide:truffledata-protobuf:0.28.0",
+        "dev.elide:truffledata-protobuf-runtime:0.28.0",
         "com.google.protobuf:protobuf-java:4.37.0",
     ],
     "json": [

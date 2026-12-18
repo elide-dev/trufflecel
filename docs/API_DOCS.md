@@ -54,11 +54,11 @@ See [CI](CI.md#api-reference-on-github-pages) for its trigger, permissions and m
 
 | Tool | Pin | Verification |
 | --- | --- | --- |
-| `dev.elide:elide-doclet` 0.8.0 | `http_file` `@elide_doclet`, SHA-256 `50baadd85ac173c265f625f8289bb7920ff9a4a99b3f9ec1f7a1a2fa21430908` | See below |
+| `dev.elide:elide-doclet` 0.10.0 | `http_file` `@elide_doclet`, SHA-256 `b1307bf3e167296970cc68afde342c42b7d4437278ebdb57f610d82cb410144b` | See below |
 | Node.js 26.15.0 LTS | `http_archive` `@nodejs_linux_amd64` / `@nodejs_macos_aarch64` (`.tar.xz`) | SHA-256 from the release's `SHASUMS256.txt`, whose signature verified against the [nodejs/release-keys](https://github.com/nodejs/release-keys) keyring (signer Antoine du Hamel, `5BE8A3F6C8A5C01D106C0AD820B1A390B168D356`); both archives matched |
 | GraalVM 25 `javadoc` | Existing `graalvm_*` toolchains in `MODULE.bazel` | Unchanged |
 
-On 2026-12-16 the [v0.8.0 release JAR](https://github.com/elide-dev/doclet/releases/tag/v0.8.0)
+On 2026-12-18 the [v0.10.0 release JAR](https://github.com/elide-dev/doclet/releases/tag/v0.10.0)
 and the Maven copy were byte-identical and matched GitHub's asset digest.
 GitHub returned HTTP 404 for the provenance attestation lookup. The SHA-256
 pin verifies artifact integrity. Build provenance remains unverified.

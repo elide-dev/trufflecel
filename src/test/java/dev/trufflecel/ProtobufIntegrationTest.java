@@ -5,11 +5,23 @@ import com.google.protobuf.*;
 import com.google.protobuf.DescriptorProtos.*;
 import com.google.protobuf.Descriptors.*;
 import dev.elide.truffledata.*;
+import dev.elide.truffledata.protobuf.ProtoCompiler;
 import dev.elide.truffledata.protobuf.ProtoRow;
 import java.util.*;
 import org.junit.Test;
 
 public class ProtobufIntegrationTest {
+  @Test
+  public void boundPlanPreservesDefaultMapKeysAndValues() throws Exception {
+    var descriptor = descriptor();
+    var plan = new ProtobufType(descriptor).plan();
+    var bound = ProtoCompiler.bind(plan, descriptor);
+    // Record.labels (31) contains an empty string key and a zero int64 value.
+    byte[] wire = {(byte) 0xfa, 1, 4, 10, 0, 16, 0};
+    var message = DynamicMessage.parseFrom(descriptor, wire);
+    assertArrayEquals(wire, plan.encode(bound.snapshot(message)));
+  }
+
   @Test
   public void messageEqualityUsesCelNumbersAndProtobufFieldStructure() throws Exception {
     var type = new ProtobufType(descriptor());
