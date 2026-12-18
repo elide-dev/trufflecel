@@ -242,7 +242,7 @@ sealed class EvalContext {
   @SuppressWarnings("NullAway") // Only called by trace, once it has checked evaluation.trace.
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   private void reportTrace(ExprNode node, @Nullable Object value, @Nullable CelException error) {
-    evaluation.trace.onEvent(
+    var event =
         new TraceEvent(
             node.canonicalId,
             node.errorOffset,
@@ -251,7 +251,22 @@ sealed class EvalContext {
             node.kind.name(),
             error == null ? Values.out(consume(value)) : null,
             error,
-            node.errorOffsetEncoding));
+            node.errorOffsetEncoding);
+    try {
+      evaluation.trace.onEvent(event);
+    } catch (CelException failure) {
+      // Listener failures must cross CEL error-absorbing operators without being evaluated.
+      throw new TraceFailure(failure);
+    }
+  }
+
+  static final class TraceFailure extends RuntimeException {
+    final CelException original;
+
+    TraceFailure(CelException original) {
+      super(null, null, false, false);
+      this.original = original;
+    }
   }
 
   void checkControl() {

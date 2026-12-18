@@ -13,6 +13,24 @@ import org.junit.Test;
 
 public class TraceAsyncTest {
   @Test
+  public void listenerFailureCannotBeAbsorbedByLogicalOr() {
+    var failure = new CelException(CelException.Code.INVALID_ARGUMENT, "listener");
+    var calls = new AtomicInteger();
+    var program =
+        Cel.compile("false || true")
+            .trace(event -> {
+              calls.incrementAndGet();
+              throw failure;
+            });
+    assertSame(
+        failure,
+        assertThrows(
+            CelException.class,
+            () -> program.evaluateWithDetails(Map.of(), EvaluationOptions.newBuilder().build())));
+    assertEquals(1, calls.get());
+  }
+
+  @Test
   public void manuallyConstructedTraceEventsDefaultToSourceOffsets() {
     var event = new TraceEvent(1, 2, 1, 3, "CONSTANT", 42L, null);
     assertEquals(CelException.OffsetEncoding.UTF16, event.offsetEncoding());
