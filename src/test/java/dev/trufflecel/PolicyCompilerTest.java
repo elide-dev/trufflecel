@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.util.*;
@@ -23,7 +24,7 @@ public class PolicyCompilerTest {
       var failure =
           assertThrows(
               IllegalArgumentException.class, () -> PolicyCompiler.compile(environment, malformed));
-      assertTrue(failure.getMessage().contains("string"));
+      assertTrue(requireNonNull(failure.getMessage()).contains("string"));
     }
   }
 
@@ -709,7 +710,7 @@ public class PolicyCompilerTest {
                     "name: repro\nrule: {variables: [{name: v, expression: '1 + 1'}],"
                         + " match: [{condition: 'has(variables.v)', output: \"'yes'\"},"
                         + " {output: \"'no'\"}]}"));
-    assertTrue(foldable.getMessage().contains("has requires a field selection"));
+    assertTrue(requireNonNull(foldable.getMessage()).contains("has requires a field selection"));
     // Variant B: non-foldable condition previously crashed at evaluate time.
     var deferred =
         assertThrows(
@@ -720,7 +721,7 @@ public class PolicyCompilerTest {
                     "name: deferred\nrule: {variables: [{name: v, expression: '1'}],"
                         + " match: [{condition: 'x > 0 && has(variables.v)', output: \"'yes'\"},"
                         + " {output: \"'no'\"}]}"));
-    assertTrue(deferred.getMessage().contains("has requires a field selection"));
+    assertTrue(requireNonNull(deferred.getMessage()).contains("has requires a field selection"));
     // The diagnostic is located, not a raw unlocated RuntimeException.
     assertTrue(foldable.offset() >= 0);
     assertTrue(deferred.offset() >= 0);

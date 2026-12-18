@@ -1,6 +1,8 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
+
 import org.junit.Test;
 
 public final class ParserRecoveryTest {
@@ -32,7 +34,9 @@ public final class ParserRecoveryTest {
       assertEquals(left.get(i).offset() + 17, right.get(i).offset());
     assertEquals(17, embedded.sourceStart);
     assertEquals(17 + expression.length(), embedded.sourceEnd);
-    assertEquals(plain.bindings[0].sourceStart + 17, embedded.bindings[0].sourceStart);
+    assertEquals(
+        requireNonNull(plain.bindings)[0].sourceStart + 17,
+        requireNonNull(embedded.bindings)[0].sourceStart);
     for (String invalid :
         java.util.List.of(
             "[1 + , 2 + ]",

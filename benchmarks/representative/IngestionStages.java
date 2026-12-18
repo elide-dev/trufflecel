@@ -1,7 +1,9 @@
 package dev.trufflecel;
 
-import dev.trufflecel.bench.proto.PolicySchema.Request;
+import static java.util.Objects.requireNonNull;
+
 import dev.elide.truffledata.protobuf.ProtoCompiler;
+import dev.trufflecel.bench.proto.PolicySchema.Request;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.*;
 
@@ -18,8 +20,15 @@ public class IngestionStages {
   private final Request[] messages = new Request[4];
   private final byte[][] wire = new byte[4][];
   private final Bytes[] bytes = new Bytes[4];
+
+  // JMH invokes setup before the first benchmark iteration.
+  @SuppressWarnings("NullAway.Init")
   private ProtobufType adapter;
+
+  // JMH invokes setup before the first benchmark iteration.
+  @SuppressWarnings("NullAway.Init")
   private ProtoCompiler.Source bound;
+
   private int cursor;
 
   @Setup(Level.Trial)
@@ -27,7 +36,7 @@ public class IngestionStages {
     adapter = new ProtobufType(Request.getDescriptor());
     bound = ProtoCompiler.bind(adapter.plan(), Request.getDescriptor());
     for (int i = 0; i < 4; i++) {
-      messages[i] = (Request) Workloads.Raw.INPUTS.get(i).get("request");
+      messages[i] = (Request) requireNonNull(Workloads.Raw.INPUTS.get(i).get("request"));
       wire[i] = messages[i].toByteArray();
       bytes[i] = new Bytes(wire[i]);
       if (!messages[i].equals(Request.parseFrom(adapter.plan().encode(bound.snapshot(messages[i]))))

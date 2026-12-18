@@ -1,12 +1,13 @@
 package dev.trufflecel;
 
-import org.jspecify.annotations.Nullable;
+import static java.util.Objects.requireNonNull;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Independently specified negative and edge cases shared by the TruffleCEL matrix runners and the
@@ -52,12 +53,13 @@ public final class NegativeCases {
    * open. In an unchecked outcome, {@code CHECK} means the planner still rejects the expression
    * statically (message literal validation) even though type checking is disabled.
    */
-  public record Outcome(Phase phase, CelException.Code code, Object value) {
-    public static Outcome error(Phase phase, CelException.Code code) {
+  public record Outcome(
+      @Nullable Phase phase, CelException.@Nullable Code code, @Nullable Object value) {
+    public static Outcome error(Phase phase, CelException.@Nullable Code code) {
       return new Outcome(Objects.requireNonNull(phase), code, null);
     }
 
-    public static Outcome value(Object expected) {
+    public static Outcome value(@Nullable Object expected) {
       return new Outcome(null, null, expected);
     }
 
@@ -451,7 +453,7 @@ public final class NegativeCases {
       String source,
       Map<String, Object> bindings,
       Outcome checked,
-      Outcome unchecked,
+      @Nullable Outcome unchecked,
       Outcome strict,
       Upstream upstream) {
     @Override
@@ -473,15 +475,16 @@ public final class NegativeCases {
   private static final class Builder {
     final String id;
     final String source;
-    Area area;
+    final Area area;
     Config config = STANDARD;
-    Map<String, Object> bindings;
-    Outcome checked;
-    Outcome unchecked;
-    Outcome strict;
-    Upstream upstream;
+    @Nullable Map<String, Object> bindings;
+
+    @Nullable Outcome unchecked;
+    @Nullable Outcome strict;
+    @Nullable Upstream upstream;
 
     Builder(String id, String source) {
+      this.area = requireNonNull(current);
       this.id = id;
       this.source = source;
     }
@@ -522,8 +525,7 @@ public final class NegativeCases {
       return this;
     }
 
-    void add(Outcome outcome) {
-      checked = outcome;
+    void add(Outcome checked) {
       if (bindings == null) bindings = defaultBindings(config);
       Objects.requireNonNull(upstream, id + " needs an upstream expectation");
       if (checked.phase() == Phase.CHECK)
@@ -587,7 +589,7 @@ public final class NegativeCases {
       add(Outcome.error(Phase.PARSE, CelException.Code.RESOURCE_EXHAUSTED));
     }
 
-    void value(Object expected) {
+    void value(@Nullable Object expected) {
       if (upstream == null) upstream = Upstream.accepts();
       add(Outcome.value(expected));
     }
@@ -603,12 +605,10 @@ public final class NegativeCases {
 
   // Set only while the static initializer registers each area's cases; c() tags them with it.
   @SuppressWarnings("NonFinalStaticField")
-  private static Area current;
+  private static @Nullable Area current;
 
   private static Builder c(String id, String source) {
-    var b = new Builder(id, source);
-    b.area = current;
-    return b;
+    return new Builder(id, source);
   }
 
   private static final Upstream UNKNOWNS = Upstream.notApplicable("explicit unknown bindings");

@@ -1,10 +1,12 @@
 package dev.trufflecel;
 
 import static dev.trufflecel.ConfigurationData.*;
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.nio.file.*;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -19,7 +21,7 @@ public class PolicyConformanceTest {
           paths
               .filter(p -> p.getFileName().toString().equals("policy.yaml"))
               .sorted()
-              .map(p -> new Object[] {p.getParent().toString(), p})
+              .map(p -> new Object[] {requireNonNull(p.getParent()).toString(), p})
               .toList();
       assertEquals("complete pinned policy count", 43, result.size());
       return result;
@@ -48,7 +50,7 @@ public class PolicyConformanceTest {
     String yaml = Files.readString(policy);
     if (policy.toString().contains("/compile_errors/")) {
       var error = assertThrows(CelException.class, () -> PolicyCompiler.prepare(configured, yaml));
-      expectedFailure(policy.getParent().getFileName().toString()).check(error);
+      expectedFailure(requireNonNull(policy.getParent()).getFileName().toString()).check(error);
       if (error.code() == CelException.Code.SYNTAX) {
         // This fixture's first malformed expression omits the space in "l in resource.labels".
         // Assert the offending token's location, independently of this parser's diagnostic text.
@@ -68,7 +70,9 @@ public class PolicyConformanceTest {
         for (var binding : object(test.getOrDefault("input", Map.of())).entrySet())
           input.put(binding.getKey(), value(expressions, binding.getValue()));
         if (test.containsKey("context_expr")) {
-          Object context = expressions.compile(string(test.get("context_expr"))).evaluate(Map.of());
+          Object context =
+              requireNonNull(
+                  expressions.compile(string(test.get("context_expr"))).evaluate(Map.of()));
           ObjectType adapter =
               env.objectTypes.values().stream()
                   .filter(a -> a.accepts(context))
@@ -95,7 +99,7 @@ public class PolicyConformanceTest {
                               "unimplemented fixture host function: " + overload.id());
                     });
           }
-        Object expected = value(expressions, test.get("output"));
+        Object expected = value(expressions, requireNonNull(test.get("output")));
         Object actual = program.evaluate(input, options.build());
         assertEquals(string(test.get("name")), Values.in(expected), Values.in(actual));
         count++;
@@ -128,7 +132,7 @@ public class PolicyConformanceTest {
 
     void check(CelException error) {
       assertEquals(error.getMessage(), code, error.code());
-      String message = error.getMessage().toLowerCase(Locale.ROOT);
+      String message = requireNonNull(error.getMessage()).toLowerCase(Locale.ROOT);
       // Nested first-match outputs compose through an optional fallback. Its type checker can
       // reject incompatible outputs before the policy-level output compatibility pass runs.
       if (this == OUTPUT_TYPES
@@ -165,7 +169,7 @@ public class PolicyConformanceTest {
     };
   }
 
-  private static Object value(Environment environment, Object entry) {
+  private static @Nullable Object value(Environment environment, Object entry) {
     var value = object(entry);
     if (value.containsKey("expr"))
       return environment.compile(string(value.get("expr"))).evaluate(Map.of());

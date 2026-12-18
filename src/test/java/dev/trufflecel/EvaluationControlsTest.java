@@ -1,13 +1,15 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
+
+import com.oracle.truffle.api.source.Source;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
-import org.junit.Test;
 import org.graalvm.polyglot.Context;
-import com.oracle.truffle.api.source.Source;
+import org.junit.Test;
 
 public class EvaluationControlsTest {
   private static EvaluationOptions budget(long value) {
@@ -25,7 +27,7 @@ public class EvaluationControlsTest {
         assertEquals(3L, program.evaluateWithDetails(Map.of("x", 2L), budget(3)).value());
         assertEquals(
             CelException.Code.RESOURCE_EXHAUSTED,
-            program.evaluateWithDetails(Map.of("x", 2L), budget(2)).error().code());
+            requireNonNull(program.evaluateWithDetails(Map.of("x", 2L), budget(2)).error()).code());
       } finally {
         context.leave();
       }
@@ -33,6 +35,8 @@ public class EvaluationControlsTest {
   }
 
   @Test
+  // Deliberately pass null to verify rejection by the public API.
+  @SuppressWarnings("NullAway")
   public void costAndBudgetAreIndependentForEveryCall()
       throws InterruptedException, ExecutionException {
     var program =
@@ -45,7 +49,7 @@ public class EvaluationControlsTest {
     assertNull(result.error());
     assertEquals(3L, program.evaluate(Activation.snapshot(input), budget(3)));
     var failed = program.evaluateWithDetails(input, budget(2));
-    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, failed.error().code());
+    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, requireNonNull(failed.error()).code());
     assertEquals(2L, failed.actualCost());
     assertSame(failed.error(), assertThrows(CelException.class, failed::value));
     assertTrue(failed.error().expressionId() > 0);
@@ -80,10 +84,10 @@ public class EvaluationControlsTest {
       assertTrue(result.actualCost() > 0);
       assertEquals(
           CelException.Code.RESOURCE_EXHAUSTED,
-          p.evaluateWithDetails(activation, budget(1)).error().code());
+          requireNonNull(p.evaluateWithDetails(activation, budget(1)).error()).code());
     }
     var failure = env.compile("10/x").evaluateWithDetails(Map.of("x", 0L), budget(100));
-    assertEquals(CelException.Code.DIVIDE_BY_ZERO, failure.error().code());
+    assertEquals(CelException.Code.DIVIDE_BY_ZERO, requireNonNull(failure.error()).code());
     assertEquals(3L, failure.actualCost());
   }
 
@@ -99,7 +103,7 @@ public class EvaluationControlsTest {
                 CelType.INT,
                 arguments -> {
                   long x = (Long) arguments.get(0);
-                  return x == 0 ? 0L : reference.get().evaluate(Map.of("x", x - 1));
+                  return x == 0 ? 0L : requireNonNull(reference.get().evaluate(Map.of("x", x - 1)));
                 })
             .build();
     var program = environment.compile("cel.block([x+1], cel.index(0) + recurse(x))");
@@ -119,7 +123,7 @@ public class EvaluationControlsTest {
       assertEquals(10L, program.evaluate(input, options));
     }
     var exhausted = program.evaluateWithDetails(snapshot, budget(cost - 1));
-    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, exhausted.error().code());
+    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, requireNonNull(exhausted.error()).code());
     assertEquals(cost - 1, exhausted.actualCost());
     assertEquals(10L, program.evaluate(snapshot));
   }
@@ -196,7 +200,7 @@ public class EvaluationControlsTest {
     var listRange = env.compile("lists.range(10000).all(i, false)");
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
-        listRange.evaluateWithDetails(Map.of(), budget(10_100)).error().code());
+        requireNonNull(listRange.evaluateWithDetails(Map.of(), budget(10_100)).error()).code());
     // With a budget that covers both the range and the snapshot, the macro short-circuits.
     assertEquals(false, listRange.evaluateWithDetails(Map.of(), budget(20_100)).value());
     // OwnedList ranges (list literals) skip the snapshot charge and stay on the fast path.
@@ -211,14 +215,15 @@ public class EvaluationControlsTest {
     assertEquals(false, mapProgram.evaluateWithDetails(Map.of("m", map), budget(200)).value());
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
-        mapProgram.evaluateWithDetails(Map.of("m", map), budget(10)).error().code());
+        requireNonNull(mapProgram.evaluateWithDetails(Map.of("m", map), budget(10)).error())
+            .code());
     // The >=1M snapshot cap is independent of the budget: even with 50M ticks, a 1M-element
     // concatenated range throws RESOURCE_EXHAUSTED from listRange's cap, matching the
     // sibling materializers (scalarRange/ownedList/ownedMap).
     var capped = env.compile("cel.bind(r, lists.range(500000), (r + r).all(i, false))");
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
-        capped.evaluateWithDetails(Map.of(), budget(50_000_000)).error().code());
+        requireNonNull(capped.evaluateWithDetails(Map.of(), budget(50_000_000)).error()).code());
     // Values.listRange/mapRange enforce the same >=1M cap as the sibling materializers.
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
@@ -255,7 +260,7 @@ public class EvaluationControlsTest {
     var elapsed = System.currentTimeMillis() - start;
     // The expression must throw RESOURCE_EXHAUSTED (budget exhausted by snapshot charges),
     // not run for tens of seconds with 10,000 uncharged 400k-element copies.
-    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, result.error().code());
+    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, requireNonNull(result.error()).code());
     assertTrue("amplification took " + elapsed + "ms (expected sub-second)", elapsed < 5_000);
   }
 }

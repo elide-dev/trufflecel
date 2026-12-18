@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.util.*;
@@ -19,7 +20,8 @@ public final class DiagnosticsTest {
       assertTrue(issue.line() > 0);
       previous = issue.offset();
     }
-    assertTrue(error.getMessage(), error.getMessage().contains("unknown object type"));
+    assertTrue(
+        requireNonNull(error.getMessage()), error.getMessage().contains("unknown object type"));
     assertTrue(error.getMessage(), error.getMessage().contains("undeclared reference: nope"));
     assertTrue(error.format(source).contains("\n^") || error.format(source).contains(" ^"));
     var issues = error.issues();
@@ -42,6 +44,8 @@ public final class DiagnosticsTest {
   }
 
   @Test
+  // Deliberately pass null to verify rejection by the public API.
+  @SuppressWarnings("NullAway")
   public void environmentCopiesPreserveConfigurationAndStayIndependent() {
     Environment original =
         Cel.newBuilder()
@@ -97,6 +101,8 @@ public final class DiagnosticsTest {
   }
 
   @Test
+  // Deliberately pass null to verify rejection by the public API.
+  @SuppressWarnings("NullAway")
   public void offsetEncodingKeepsNumericPositionsAndFormatsUnicodeCarets() {
     String source = "😀\n'😀' + nope";
     int javaOffset = source.indexOf("nope");
@@ -155,6 +161,8 @@ public final class DiagnosticsTest {
   }
 
   @Test
+  // Deliberately pass null to verify rejection by the public API.
+  @SuppressWarnings("NullAway")
   public void rendersCaretsWithoutRetainingOrDumpingTheWholeSource() {
     String source = "first\n\tbad\r\nlast";
     var issue = new CelException.Issue(CelException.Code.SYNTAX, "expected expression", 7, -1, -1);

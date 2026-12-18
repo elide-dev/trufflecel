@@ -3,8 +3,10 @@ package dev.trufflecel.tools;
 import com.google.googlejavaformat.java.Formatter;
 import java.nio.file.*;
 import java.util.*;
+import org.jspecify.annotations.NullMarked;
 
 /** Repository formatter, run under Bazel with --check for CI. */
+@NullMarked
 public final class Format {
   public static void main(String[] args) throws Exception {
     boolean check = Arrays.asList(args).contains("--check");

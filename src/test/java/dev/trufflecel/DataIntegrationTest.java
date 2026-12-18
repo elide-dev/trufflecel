@@ -1,9 +1,10 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
-import dev.elide.truffledata.*;
 import com.oracle.truffle.api.interop.TruffleObject;
+import dev.elide.truffledata.*;
 import dev.elide.truffledata.jdbc.JdbcSource;
 import java.math.BigDecimal;
 import java.util.*;
@@ -91,7 +92,7 @@ public class DataIntegrationTest {
                 null,
                 Limits.DEFAULT)) {
       type = new DataType("SqlRow", cursor.schema());
-      row = cursor.nextBatch().row(0);
+      row = requireNonNull(cursor.nextBatch()).row(0);
     }
     var env = Cel.newBuilder().objectType(type).variable("r", CelType.of("SqlRow")).build();
     assertTrue(env.compile("r.id == 42 && has(r.name) && r.name == null").test(Map.of("r", row)));
@@ -444,7 +445,7 @@ public class DataIntegrationTest {
     var type = new DataType("Native", schema);
     var env = Cel.newBuilder().objectType(type).variable("r", CelType.of("Native")).build();
     var program = env.compile("Native{arr: [1, 2], id: 1}");
-    Object row = program.evaluate(Map.of());
+    Object row = requireNonNull(program.evaluate(Map.of()));
     assertTrue(type.accepts(row));
     assertTrue(env.compile("r.id == 1 && r.arr == [1, 2] && r.arr[1] == 2").test(Map.of("r", row)));
   }

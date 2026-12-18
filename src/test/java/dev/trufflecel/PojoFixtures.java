@@ -2,6 +2,7 @@ package dev.trufflecel;
 
 import java.time.*;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 
 public final class PojoFixtures {
   private PojoFixtures() {}
@@ -17,11 +18,11 @@ public final class PojoFixtures {
   @CelPojo("example.User")
   public record User(
       long id,
-      List<Address> addresses,
-      Map<String, List<Integer>> groups,
-      State state,
-      byte[] payload,
-      @CelField(ignore = true) Object ignored) {}
+      @Nullable List<Address> addresses,
+      @Nullable Map<String, List<Integer>> groups,
+      @Nullable State state,
+      byte @Nullable [] payload,
+      @CelField(ignore = true) @Nullable Object ignored) {}
 
   @CelPojo
   public record Envelope(User user) {}
@@ -59,7 +60,7 @@ public final class PojoFixtures {
     public static int unrelated;
 
     @CelField(ignore = true)
-    public Object ignored;
+    public @Nullable Object ignored;
 
     private String label;
 
@@ -93,7 +94,7 @@ public final class PojoFixtures {
     }
 
     @CelField(ignore = true)
-    public Object getIgnored() {
+    public @Nullable Object getIgnored() {
       return ignored;
     }
 
@@ -104,7 +105,7 @@ public final class PojoFixtures {
 
   @CelPojo
   public static final class Recursive {
-    public Recursive next;
+    public @Nullable Recursive next;
     public List<Recursive> children = List.of();
   }
 

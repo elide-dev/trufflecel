@@ -92,7 +92,8 @@ public class Re2NestedPatternReproTest {
         var thrown = assertThrows(ExecutionException.class, () -> future.get(30, TimeUnit.SECONDS));
         assertTrue(thrown.getCause() instanceof CelException);
         assertEquals(
-            CelException.Code.RESOURCE_EXHAUSTED, ((CelException) thrown.getCause()).code());
+            CelException.Code.RESOURCE_EXHAUSTED,
+            ((CelException) requireNonNull(thrown.getCause())).code());
       } finally {
         assertTrue("async future must complete even on a hostile pattern", future.isDone());
       }

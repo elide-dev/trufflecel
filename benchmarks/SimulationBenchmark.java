@@ -1,20 +1,22 @@
 package dev.trufflecel.bench;
 
-import dev.trufflecel.*;
-import dev.elide.truffledata.*;
 import com.google.protobuf.DescriptorProtos.*;
 import com.google.protobuf.Descriptors.*;
 import com.google.protobuf.DynamicMessage;
+import dev.elide.truffledata.*;
+import dev.trufflecel.*;
 import java.util.*;
 import java.util.function.LongSupplier;
 import org.graalvm.nativeimage.ImageInfo;
 import org.graalvm.shadowed.org.json.JSONObject;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Deterministic native-AOT workloads; setup/warmup/assertions stay outside measured regions.
  * Historical literal fixtures retain their original expressions and names. The -input variants
  * exercise runtime inputs independently of constant folding and establish separate baselines.
  */
+@NullMarked
 public final class SimulationBenchmark {
   private static volatile long sink;
 
@@ -90,27 +92,51 @@ public final class SimulationBenchmark {
     var networkLiteral = Cel.compile("cidr('192.168.0.0/24').containsIP('192.168.0.42')");
     var listLiteral = Cel.compile("[1,2,3,4,5,6,7,8].filter(x,x % 2 == 0).map(x,x * x).size()");
     return List.of(
-        new Case("comprehension", () -> (Long) listLiteral.evaluate(), 4),
+        new Case("comprehension", () -> (Long) Objects.requireNonNull(listLiteral.evaluate()), 4),
         new Case("network-cidr", () -> networkLiteral.test() ? 1 : 0, 1),
-        new Case("math-extrema", () -> (Long) extremaLiteral.evaluate(), 4),
-        new Case("list-sort", () -> (Long) sortLiteral.evaluate(), 4),
-        new Case("string-format", () -> (Long) formatLiteral.evaluate(), 8),
-        new Case("two-variable-transform", () -> (Long) transformLiteral.evaluate(), 4),
-        new Case("optional-chain", () -> (Long) optional.evaluate(optionalInput), 42),
+        new Case("math-extrema", () -> (Long) Objects.requireNonNull(extremaLiteral.evaluate()), 4),
+        new Case("list-sort", () -> (Long) Objects.requireNonNull(sortLiteral.evaluate()), 4),
+        new Case("string-format", () -> (Long) Objects.requireNonNull(formatLiteral.evaluate()), 8),
         new Case(
-            "two-variable-transform-input", () -> (Long) transform.evaluate(transformInput), 4),
-        new Case("string-format-input", () -> (Long) format.evaluate(formatInput), 8),
-        new Case("list-sort-input", () -> (Long) sort.evaluate(sortInput), 4),
-        new Case("math-extrema-input", () -> (Long) extrema.evaluate(extremaInput), 4),
+            "two-variable-transform",
+            () -> (Long) Objects.requireNonNull(transformLiteral.evaluate()),
+            4),
+        new Case(
+            "optional-chain",
+            () -> (Long) Objects.requireNonNull(optional.evaluate(optionalInput)),
+            42),
+        new Case(
+            "two-variable-transform-input",
+            () -> (Long) Objects.requireNonNull(transform.evaluate(transformInput)),
+            4),
+        new Case(
+            "string-format-input",
+            () -> (Long) Objects.requireNonNull(format.evaluate(formatInput)),
+            8),
+        new Case(
+            "list-sort-input", () -> (Long) Objects.requireNonNull(sort.evaluate(sortInput)), 4),
+        new Case(
+            "math-extrema-input",
+            () -> (Long) Objects.requireNonNull(extrema.evaluate(extremaInput)),
+            4),
         new Case("network-cidr-input", () -> network.test(networkInput) ? 1 : 0, 1),
         new Case(
-            "compile-evaluate", () -> (Long) Cel.compile("x * 2 + 1").evaluate(activation), 85),
-        new Case("evaluate-scalar", () -> (Long) scalar.evaluate(activation), 85),
+            "compile-evaluate",
+            () -> (Long) Objects.requireNonNull(Cel.compile("x * 2 + 1").evaluate(activation)),
+            85),
+        new Case(
+            "evaluate-scalar",
+            () -> (Long) Objects.requireNonNull(scalar.evaluate(activation)),
+            85),
         new Case("short-circuit", () -> logic.test(activation) ? 1 : 0, 1),
-        new Case("comprehension-input", () -> (Long) list.evaluate(listInput), 4),
-        new Case("folded-constant", () -> (Long) folded.evaluate(), 4),
+        new Case(
+            "comprehension-input",
+            () -> (Long) Objects.requireNonNull(list.evaluate(listInput)),
+            4),
+        new Case("folded-constant", () -> (Long) Objects.requireNonNull(folded.evaluate()), 4),
         new Case("regex", () -> regex.test(regexInput) ? 1 : 0, 1),
-        new Case("native-row", () -> (Long) rowProgram.evaluate(rowInput), 84),
+        new Case(
+            "native-row", () -> (Long) Objects.requireNonNull(rowProgram.evaluate(rowInput)), 84),
         new Case("protobuf", () -> protoProgram.test(protoInput) ? 1 : 0, 1),
         new Case("json", () -> jsonProgram.test(jsonInput) ? 1 : 0, 1));
   }

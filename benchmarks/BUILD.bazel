@@ -5,7 +5,7 @@ load("//bazel:simulation.bzl", "simulation_image")
 java_library(
     name = "benchmarks",
     srcs = ["NativeHooks.java", "SimulationBenchmark.java"],
-    deps = ["//:trufflecel", "//:trufflecel-protobuf", "//:trufflecel-json",
+    deps = ["@maven//:org_jspecify_jspecify", "//:trufflecel", "//:trufflecel-protobuf", "//:trufflecel-json",
             "@maven//:dev_elide_truffledata_core", "@maven//:com_google_protobuf_protobuf_java",
             "@maven//:org_graalvm_sdk_nativeimage", "@maven//:org_graalvm_shadowed_json"],
 )
@@ -45,7 +45,7 @@ java_test(
     test_class = "dev.trufflecel.CompiledTest",
     size = "medium",
     jvm_flags = ["-ea", "-Xbatch", "-XX:-UseJVMCICompiler", "--enable-native-access=ALL-UNNAMED"],
-    deps = ["//:trufflecel", "@maven//:junit_junit", "@maven//:org_graalvm_truffle_truffle_api",
+    deps = ["@maven//:org_jspecify_jspecify", "//:trufflecel", "@maven//:junit_junit", "@maven//:org_graalvm_truffle_truffle_api",
             "@maven//:org_graalvm_truffle_truffle_runtime", "@maven//:org_graalvm_polyglot_polyglot",
             "@maven//:dev_elide_truffledata_core", "//:trufflecel-protobuf", "//:trufflecel-json",
             "@maven//:com_google_protobuf_protobuf_java", "@maven//:org_graalvm_shadowed_json"],
@@ -113,5 +113,5 @@ java_test(
     use_testrunner = False,
     tags = ["manual"],
     jvm_flags = ["-Xbatch", "-XX:-UseJVMCICompiler", "--enable-native-access=ALL-UNNAMED", "-Xms512m", "-Xmx512m"],
-    deps = ["//:trufflecel", "@maven//:org_graalvm_polyglot_polyglot", "@maven//:org_graalvm_truffle_truffle_runtime"],
+    deps = ["@maven//:org_jspecify_jspecify", "//:trufflecel", "@maven//:org_graalvm_polyglot_polyglot", "@maven//:org_graalvm_truffle_truffle_runtime"],
 )

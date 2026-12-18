@@ -1,6 +1,9 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
 import org.openjdk.jmh.annotations.*;
 
 /** Compare unchanged map entry, explicit reuse, and one-shot preparation plus evaluation. */
@@ -14,6 +17,8 @@ import org.openjdk.jmh.annotations.*;
 @State(Scope.Thread)
 public class ActivationEvaluation {
   @Param({"truffle-interpreter", "truffle-jit"})
+  // JMH injects this parameter before trial setup.
+  @SuppressWarnings("NullAway.Init")
   public String engine;
 
   @Param({
@@ -24,18 +29,29 @@ public class ActivationEvaluation {
     "map-regex",
     "optimizer-policy"
   })
+  // JMH injects this parameter before trial setup.
+  @SuppressWarnings("NullAway.Init")
   public String workload;
 
+  // JMH invokes setup before the first benchmark iteration.
+  @SuppressWarnings("NullAway.Init")
   private Engines engines;
+
+  // JMH invokes setup before the first benchmark iteration.
+  @SuppressWarnings("NullAway.Init")
   private Program program;
+
+  // JMH invokes setup before the first benchmark iteration.
+  @SuppressWarnings("NullAway.Init")
   private Activation[] snapshots;
+
   private int cursor;
 
   @Setup(Level.Trial)
   public void setup() throws Exception {
     engines = new Engines(engine);
     engines.evaluation(workload, engines.prepare(Workloads.source(workload)));
-    program = engines.truffle;
+    program = requireNonNull(engines.truffle);
     snapshots = new Activation[4];
     for (int i = 0; i < 4; i++) {
       snapshots[i] = Activation.snapshot(Workloads.input(workload, true, i));
@@ -53,17 +69,17 @@ public class ActivationEvaluation {
   }
 
   @Benchmark
-  public Object evaluateMap() {
+  public @Nullable Object evaluateMap() {
     return program.evaluate(Workloads.input(workload, true, cursor++));
   }
 
   @Benchmark
-  public Object evaluateSnapshot() {
+  public @Nullable Object evaluateSnapshot() {
     return program.evaluate(snapshots[cursor++ & 3]);
   }
 
   @Benchmark
-  public Object snapshotAndEvaluate() {
+  public @Nullable Object snapshotAndEvaluate() {
     return program.evaluate(Activation.snapshot(Workloads.input(workload, true, cursor++)));
   }
 

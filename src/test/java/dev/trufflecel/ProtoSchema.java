@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import java.nio.*;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
@@ -49,7 +51,8 @@ public final class ProtoSchema {
   }
 
   public Object construct(String name, Map<String, ?> fields) {
-    return new Adapter(name, schemas.get(name)).construct(new LinkedHashMap<>(fields));
+    return new Adapter(name, requireNonNull(schemas.get(name)))
+        .construct(new LinkedHashMap<>(fields));
   }
 
   private static CelType scalarType(Field f) {
@@ -72,8 +75,10 @@ public final class ProtoSchema {
 
   private CelType fieldType(Field f) {
     if (f.map) {
-      var entry = schemas.get(f.message);
-      return CelType.map(scalarType(entry.get("key")), scalarType(entry.get("value")));
+      var entry = requireNonNull(schemas.get(f.message));
+      return CelType.map(
+          scalarType(requireNonNull(entry.get("key"))),
+          scalarType(requireNonNull(entry.get("value"))));
     }
     return f.repeated ? CelType.list(scalarType(f)) : scalarType(f);
   }
@@ -81,7 +86,7 @@ public final class ProtoSchema {
   private static Object defaultValue(Field f) {
     if (f.map) return Map.of();
     if (f.repeated) return List.of();
-    if (f.message != null && !f.message.isEmpty()) {
+    if (!f.message.isEmpty()) {
       return switch (f.message) {
         case "google.protobuf.Timestamp" -> Instant.EPOCH;
         case "google.protobuf.Duration" -> Duration.ZERO;
@@ -100,8 +105,8 @@ public final class ProtoSchema {
     v = Values.in(v);
     if (f.map) {
       if (!(v instanceof Map<?, ?> m)) throw Values.overload("protobuf map assignment");
-      var entry = schemas.get(f.message);
-      Field key = entry.get("key"), value = entry.get("value");
+      var entry = requireNonNull(schemas.get(f.message));
+      Field key = requireNonNull(entry.get("key")), value = requireNonNull(entry.get("value"));
       var result = new LinkedHashMap<Object, Object>();
       for (var e : m.entrySet()) {
         Object x = normalize(value, e.getValue());
@@ -243,7 +248,7 @@ public final class ProtoSchema {
       Message m = (Message) value;
       Field f = schema.get(field);
       if (!m.fields.containsKey(field)) return false;
-      return f.presence || !Values.equal(m.fields.get(field), defaultValue(f));
+      return requireNonNull(f).presence || !Values.equal(m.fields.get(field), defaultValue(f));
     }
 
     @Override
@@ -273,7 +278,7 @@ public final class ProtoSchema {
     if (a instanceof Message x && b instanceof Message y) {
       if (!x.typeName.equals(y.typeName)) return false;
       if (x.fields.isEmpty() && y.fields.isEmpty()) return x.unknownFields.equals(y.unknownFields);
-      return new Adapter(x.typeName, schemas.get(x.typeName)).equal(x, y);
+      return new Adapter(x.typeName, requireNonNull(schemas.get(x.typeName))).equal(x, y);
     }
     return Values.equal(a, b);
   }
@@ -281,7 +286,7 @@ public final class ProtoSchema {
   private Object decode(String name, Wire wire, int depth) {
     if (depth > 100)
       throw Values.error(CelException.Code.RESOURCE_EXHAUSTED, "protobuf depth limit exceeded");
-    Map<String, Field> schema = schemas.get(name);
+    Map<String, Field> schema = requireNonNull(schemas.get(name));
     if (schema == null)
       throw Values.error(CelException.Code.INVALID_ARGUMENT, "unregistered protobuf type: " + name);
     var fields = new LinkedHashMap<String, Object>();
@@ -315,7 +320,7 @@ public final class ProtoSchema {
       Object value = read(f, wire, depth);
       if (f.map) {
         Message entry = (Message) value;
-        Adapter adapter = new Adapter(f.message, schemas.get(f.message));
+        Adapter adapter = new Adapter(f.message, requireNonNull(schemas.get(f.message)));
         @SuppressWarnings("unchecked")
         var map = new LinkedHashMap<>((Map<Object, Object>) fields.getOrDefault(key, Map.of()));
         map.put(adapter.get(entry, "key"), adapter.get(entry, "value"));

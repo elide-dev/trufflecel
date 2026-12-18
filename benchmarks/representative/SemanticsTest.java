@@ -1,6 +1,8 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
+
 import dev.cel.common.CelErrorCode;
 import dev.cel.common.CelValidationException;
 import dev.cel.runtime.CelEvaluationException;
@@ -32,16 +34,20 @@ public final class SemanticsTest {
               CelException.Code.SYNTAX,
               assertThrows(CelException.class, () -> env.compile(source)).code());
           assertThrows(
-              source, CelValidationException.class, () -> upstream.compiler.parse(source).getAst());
+              source,
+              CelValidationException.class,
+              () -> requireNonNull(upstream.compiler).parse(source).getAst());
         }
         for (String source : new String[] {"1 + true", "size(1)", "[1][true]", "x && true"}) {
           assertEquals(
               source,
               CelException.Code.TYPE,
               assertThrows(CelException.class, () -> env.compile(source)).code());
-          var parsed = upstream.compiler.parse(source).getAst();
+          var parsed = requireNonNull(upstream.compiler).parse(source).getAst();
           assertThrows(
-              source, CelValidationException.class, () -> upstream.compiler.check(parsed).getAst());
+              source,
+              CelValidationException.class,
+              () -> requireNonNull(upstream.compiler).check(parsed).getAst());
         }
       }
     }
@@ -83,8 +89,8 @@ public final class SemanticsTest {
               ours[i],
               assertThrows(CelException.class, () -> program.evaluate(bindings)).code());
           var reference =
-              upstream.runtime.createProgram(
-                  (dev.cel.common.CelAbstractSyntaxTree) upstream.prepare(source));
+              requireNonNull(upstream.runtime)
+                  .createProgram((dev.cel.common.CelAbstractSyntaxTree) upstream.prepare(source));
           assertEquals(
               source,
               theirs[i],
@@ -94,8 +100,8 @@ public final class SemanticsTest {
         for (String source :
             new String[] {"false && (1 / 0 == 0)", "true || (1 / 0 == 0)", "true ? 7 : 1 / 0"}) {
           var reference =
-              upstream.runtime.createProgram(
-                  (dev.cel.common.CelAbstractSyntaxTree) upstream.prepare(source));
+              requireNonNull(upstream.runtime)
+                  .createProgram((dev.cel.common.CelAbstractSyntaxTree) upstream.prepare(source));
           assertEquals(
               source,
               reference.eval(Map.of()),

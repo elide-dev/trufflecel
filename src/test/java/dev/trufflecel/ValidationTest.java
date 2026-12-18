@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import com.oracle.truffle.api.source.Source;
@@ -7,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import org.graalvm.polyglot.Context;
+import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 
 /**
@@ -80,7 +82,9 @@ public final class ValidationTest {
     assertEquals(CelException.Code.SYNTAX, syntax.code());
     assertEquals(2, syntax.line());
     assertEquals(3, syntax.column());
-    assertTrue(syntax.getMessage(), syntax.getMessage().endsWith("at offset 6 (line 2, column 3)"));
+    assertTrue(
+        requireNonNull(syntax.getMessage()),
+        syntax.getMessage().endsWith("at offset 6 (line 2, column 3)"));
     CelException type = rejects(env, "x + 'a'");
     assertEquals(CelException.Code.TYPE, type.code());
     assertEquals(1, type.line());
@@ -395,7 +399,7 @@ public final class ValidationTest {
     }
   }
 
-  private static Object outcome(Program program, Map<String, Object> bindings) {
+  private static @Nullable Object outcome(Program program, Map<String, Object> bindings) {
     try {
       return program.evaluate(bindings);
     } catch (CelException e) {
@@ -412,7 +416,7 @@ public final class ValidationTest {
     assertNull(large.fold);
     ExprNode small = new Parser("lists.range(5000).size() + x", env).parse();
     env.prepare("lists.range(5000).size() + x", small, true);
-    assertEquals(5000L, small.children[0].fold.value());
+    assertEquals(5000L, requireNonNull(small.children[0].fold).value());
     assertEquals(5000L, env.compile("size(lists.range(5000))").evaluate());
     // Plan-time work is bounded by one evaluation budget in total, after which nothing folds.
     String heavy = "[lists.range(600000), lists.range(600000)].size() + (1 + 1)";
@@ -735,6 +739,8 @@ public final class ValidationTest {
   }
 
   @Test
+  // Deliberately pass null to verify rejection by the public API.
+  @SuppressWarnings("NullAway")
   public void issuesAndLocations() {
     assertThrows(IllegalArgumentException.class, () -> new CelException(List.of()));
     assertThrows(

@@ -1,10 +1,11 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
-import java.util.*;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.*;
 import org.junit.Test;
 
 /**
@@ -25,6 +26,7 @@ public class OptionalValueTest {
   }
 
   @Test
+  @SuppressWarnings("NullAway") // Exercise normalization of Java null supplied by legacy callers.
   public void directAbsentConstructionNormalizesToCelNull() {
     assertEquals(CelNull.INSTANCE, new OptionalValue(false, null).value());
     assertEquals(CelNull.INSTANCE, new OptionalValue(false, "anything").value());
@@ -33,6 +35,7 @@ public class OptionalValueTest {
   }
 
   @Test
+  @SuppressWarnings("NullAway") // Exercise normalization of Java null supplied by legacy callers.
   public void directPresentConstructionWithNullPayloadStoresCelNull() {
     assertEquals(CelNull.INSTANCE, Values.in(null));
     assertEquals(CelNull.INSTANCE, OptionalValue.of(null).value());
@@ -40,6 +43,7 @@ public class OptionalValueTest {
   }
 
   @Test
+  @SuppressWarnings("NullAway") // Exercise normalization of Java null supplied by legacy callers.
   public void recordEqualityAgreesAcrossConstructionPaths() {
     assertEquals(OptionalValue.of(1L), new OptionalValue(true, 1));
     assertEquals(OptionalValue.of(1L), new OptionalValue(true, Integer.valueOf(1)));
@@ -80,7 +84,7 @@ public class OptionalValueTest {
     var raw = new OptionalValue(true, mutable);
     var activation = Activation.snapshot(Map.of("data", raw));
     mutable.put("secret", 999);
-    OptionalValue data = (OptionalValue) Cel.compile("data").evaluate(activation);
+    OptionalValue data = (OptionalValue) requireNonNull(Cel.compile("data").evaluate(activation));
     assertTrue(data.value() instanceof Map);
     assertEquals(1L, ((Map<?, ?>) data.value()).get("secret"));
   }
@@ -106,7 +110,8 @@ public class OptionalValueTest {
     var resolved = base.resolve(Map.of(Attribute.of("data").qualify("secret"), raw));
     mutable.put("deep", 999);
     OptionalValue data =
-        (OptionalValue) Cel.compile("data.secret").partialEvaluate(resolved).value();
+        (OptionalValue)
+            requireNonNull(Cel.compile("data.secret").partialEvaluate(resolved).value());
     assertEquals(1L, ((Map<?, ?>) data.value()).get("deep"));
   }
 

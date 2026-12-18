@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.util.List;
@@ -165,7 +166,7 @@ public class QuotedFoldReproTest {
         """;
     var error = assertThrows(CelException.class, () -> PolicyCompiler.compile(env, diagnostic));
     assertNotEquals(CelException.Code.SYNTAX, error.code());
-    assertTrue(error.getMessage(), error.getMessage().contains("undeclared"));
+    assertTrue(requireNonNull(error.getMessage()), error.getMessage().contains("undeclared"));
     assertDocumentLocation(diagnostic, error, "undeclared");
   }
 
@@ -197,7 +198,7 @@ public class QuotedFoldReproTest {
         """;
     var error = assertThrows(CelException.class, () -> PolicyCompiler.compile(env, diagnostic));
     assertNotEquals(CelException.Code.SYNTAX, error.code());
-    assertTrue(error.getMessage(), error.getMessage().contains("undeclared"));
+    assertTrue(requireNonNull(error.getMessage()), error.getMessage().contains("undeclared"));
     assertDocumentLocation(diagnostic, error, "undeclared");
   }
 

@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 public final class Smoke {
   public static void main(String[] args) throws Exception {
     for (String engine :
@@ -24,9 +26,10 @@ public final class Smoke {
             var snapshots = new Activation[4];
             for (int i = 0; i < 4; i++)
               snapshots[i] = Activation.snapshot(Workloads.input(workload, true, i));
-            e.peak(i -> e.truffle.evaluate(snapshots[i & 3]));
+            e.peak(i -> requireNonNull(e.truffle).evaluate(snapshots[i & 3]));
             for (int i = 0; i < 4; i++)
-              if (!Workloads.expected(workload, i).equals(e.truffle.evaluate(snapshots[i])))
+              if (!Workloads.expected(workload, i)
+                  .equals(requireNonNull(e.truffle).evaluate(snapshots[i])))
                 throw new AssertionError("prepared/" + engine + "/" + workload + "/" + i);
             e.verifyTier(true);
           }

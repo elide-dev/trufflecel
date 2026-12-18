@@ -1,14 +1,15 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import com.oracle.truffle.api.source.Source;
 import com.oracle.truffle.runtime.OptimizedCallTarget;
-
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 import org.graalvm.polyglot.Context;
+import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 
 public class TraceAsyncTest {
@@ -31,6 +32,8 @@ public class TraceAsyncTest {
   }
 
   @Test
+  // Deliberately pass null to verify rejection by the public API.
+  @SuppressWarnings("NullAway")
   public void manuallyConstructedTraceEventsDefaultToSourceOffsets() {
     var event = new TraceEvent(1, 2, 1, 3, "CONSTANT", 42L, null);
     assertEquals(CelException.OffsetEncoding.UTF16, event.offsetEncoding());
@@ -133,6 +136,8 @@ public class TraceAsyncTest {
   }
 
   @Test
+  // Deliberately pass null to verify rejection by the public API.
+  @SuppressWarnings("NullAway")
   public void traceRecordsFailuresAndLeavesOrdinaryExecutionIndependent() {
     var events = new ArrayList<TraceEvent>();
     var program = Cel.compile("x && (1 / 0 == 0)");
@@ -165,7 +170,7 @@ public class TraceAsyncTest {
     assertThrows(IllegalStateException.class, () -> failingListener.evaluate());
     assertThrows(NullPointerException.class, () -> program.trace(null));
     var bytes = Cel.compile("b'ab'");
-    bytes.trace(e -> ((byte[]) e.value())[0] = 0).evaluate();
+    bytes.trace(e -> requireNonNull(((byte[]) e.value()))[0] = 0).evaluate();
     assertArrayEquals(new byte[] {97, 98}, (byte[]) bytes.evaluate());
   }
 
@@ -245,7 +250,7 @@ public class TraceAsyncTest {
 
   @Test
   public void asyncCancellationIsCooperativeDuringEvaluationAndPreservesOtherOptions() {
-    var future = new AtomicReference<CompletableFuture<Object>>();
+    var future = new AtomicReference<CompletableFuture<@Nullable Object>>();
     var calls = new AtomicInteger();
     var env = Cel.newBuilder().lateFunction("step", "step", false, List.of(), CelType.INT).build();
     var tasks = new ArrayList<Runnable>();
@@ -271,8 +276,9 @@ public class TraceAsyncTest {
                 Runnable::run);
     assertEquals(
         CelException.Code.RESOURCE_EXHAUSTED,
-        ((CelException)
-                assertThrows(CompletionException.class, externallyCancelled::join).getCause())
+        requireNonNull(
+                ((CelException)
+                    assertThrows(CompletionException.class, externallyCancelled::join).getCause()))
             .code());
   }
 }

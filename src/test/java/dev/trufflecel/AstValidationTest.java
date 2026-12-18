@@ -3,12 +3,13 @@ package dev.trufflecel;
 import static org.junit.Assert.*;
 
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 
 public final class AstValidationTest {
   private static final Ast.Node ONE = Ast.Node.literal(1);
 
-  private static Ast.Node node(Ast.Kind kind, Object value, Ast.Node... children) {
+  private static Ast.Node node(Ast.Kind kind, @Nullable Object value, Ast.Node... children) {
     return new Ast.Node(0, kind, "", value, List.of(children), false, -1);
   }
 
@@ -110,7 +111,7 @@ public final class AstValidationTest {
             .value());
   }
 
-  private static Ast.Node macro(String name, Object names, Ast.Node... children) {
+  private static Ast.Node macro(String name, @Nullable Object names, Ast.Node... children) {
     return new Ast.Node(0, Ast.Kind.MACRO, name, names, List.of(children), false, -1);
   }
 

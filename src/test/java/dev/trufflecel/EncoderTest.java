@@ -6,10 +6,11 @@ import java.io.IOException;
 import java.io.StringWriter;
 import java.io.Writer;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 
 public final class EncoderTest {
-  private static Object eval(String source) {
+  private static @Nullable Object eval(String source) {
     return Cel.compile(source).evaluate();
   }
 

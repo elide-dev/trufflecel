@@ -6,10 +6,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import org.graalvm.polyglot.Context;
+import org.jspecify.annotations.Nullable;
 
 /** Local fixed-work allocation diagnostic; does not claim timing or retained-heap measurements. */
 public final class EvaluationAllocation {
-  private static volatile Object sink;
+  private static volatile @Nullable Object sink;
 
   private record Case(String name, Supplier<Object> operation, Object expected) {}
 

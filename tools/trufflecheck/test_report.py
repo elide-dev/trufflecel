@@ -64,6 +64,26 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(report.priority(override, "WARN"), 4)
 
 
+class MarkdownTest(unittest.TestCase):
+    def test_probe_distinguishes_skipped_and_clean(self):
+        meta = dict(META, date="2026-12-18", commit="abc", targets=1, failures="")
+        skipped = report.render([], [], SEVERITY, dict(meta, probe=False))
+        self.assertIn("Probe not run.", skipped)
+        self.assertNotIn("No findings.", skipped)
+        clean = report.render([], [], SEVERITY, dict(meta, probe=True))
+        self.assertIn("No findings.", clean)
+        self.assertIn("NullAway in profile | **0**", clean)
+
+    def test_probe_does_not_inflate_profile_count(self):
+        findings = report.parse(LOG.replace("MissingOverride", "NullAway"))
+        probe = [item for item in findings if item["check"] == "NullAway"]
+        meta = dict(META, date="2026-12-18", commit="abc", targets=1, failures="", probe=True)
+        text = report.render(findings, probe, SEVERITY, meta)
+        self.assertIn("Findings | **5**", text)
+        self.assertIn("NullAway in profile | **1**", text)
+        self.assertIn("NullAway probe | **1**", text)
+
+
 class SarifTest(unittest.TestCase):
     def test_document(self):
         findings = [f for f in report.parse(LOG) if not f["path"].endswith("Values.java")]

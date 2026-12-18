@@ -1,17 +1,19 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import com.google.protobuf.DescriptorProtos.*;
 import com.google.protobuf.Descriptors.*;
+import com.oracle.truffle.api.debug.Breakpoint;
+import com.oracle.truffle.api.debug.Debugger;
 import com.oracle.truffle.api.source.Source;
-import java.util.*;
-import java.util.concurrent.*;
 import dev.elide.truffledata.DataArray;
 import dev.elide.truffledata.protobuf.GeneratedMessage;
-import com.oracle.truffle.api.debug.Debugger;
-import com.oracle.truffle.api.debug.Breakpoint;
+import java.util.*;
+import java.util.concurrent.*;
 import org.graalvm.polyglot.Context;
+import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 
 public final class PreparedFieldTest {
@@ -65,7 +67,7 @@ public final class PreparedFieldTest {
                   assertNull(result.error());
                   assertEquals(source, expected.value(), result.value());
                 } else {
-                  assertEquals(expected.error().code(), result.error().code());
+                  assertEquals(expected.error().code(), requireNonNull(result.error()).code());
                   assertEquals(expected.error().offset(), result.error().offset());
                   assertEquals(expected.error().expressionId(), result.error().expressionId());
                 }
@@ -366,10 +368,10 @@ public final class PreparedFieldTest {
   }
 
   private interface Evaluation {
-    Object run();
+    @Nullable Object run();
   }
 
-  private static Object outcome(Evaluation evaluation) {
+  private static @Nullable Object outcome(Evaluation evaluation) {
     try {
       Object result = evaluation.run();
       return result instanceof byte[] bytes ? new Bytes(bytes) : result;

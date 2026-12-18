@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import com.google.protobuf.DynamicMessage;
 import dev.trufflecel.bench.proto.PolicySchema.Request;
 import java.util.concurrent.TimeUnit;
@@ -16,9 +18,16 @@ import org.openjdk.jmh.annotations.*;
 @State(Scope.Thread)
 public class ProtobufZero {
   @Param({"empty", "populated", "unknown"})
+  // JMH injects this parameter before trial setup.
+  @SuppressWarnings("NullAway.Init")
   public String input;
 
+  // JMH invokes setup before the first benchmark iteration.
+  @SuppressWarnings("NullAway.Init")
   private ProtobufType adapter;
+
+  // JMH invokes setup before the first benchmark iteration.
+  @SuppressWarnings("NullAway.Init")
   private ProtobufType.Value value;
 
   @Setup(Level.Trial)
@@ -28,7 +37,8 @@ public class ProtobufZero {
         switch (input) {
           case "empty" -> adapter.snapshot(Request.getDefaultInstance());
           case "populated" ->
-              adapter.snapshot((Request) Workloads.Raw.INPUTS.get(0).get("request"));
+              adapter.snapshot(
+                  (Request) requireNonNull(Workloads.Raw.INPUTS.get(0).get("request")));
           case "unknown" ->
               (ProtobufType.Value) adapter.decode(new Bytes(new byte[] {(byte) 0xa0, 6, 0}));
           default -> throw new IllegalArgumentException(input);

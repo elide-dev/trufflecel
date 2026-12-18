@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import com.google.protobuf.ByteString;
@@ -35,6 +36,7 @@ import dev.trufflecel.NegativeCases.Upstream;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -103,7 +105,7 @@ public final class NegativeDifferentialTest {
     }
     if (engine.optimized()) {
       try {
-        ast = tools.optimizer.optimize(ast);
+        ast = requireNonNull(tools.optimizer).optimize(ast);
       } catch (CelOptimizationException e) {
         assertStage(Stage.OPTIMIZE, null);
         return;
@@ -134,7 +136,7 @@ public final class NegativeDifferentialTest {
           host(value));
   }
 
-  private void assertStage(Stage actual, CelErrorCode actualCode) {
+  private void assertStage(Stage actual, @Nullable CelErrorCode actualCode) {
     Upstream expected = testCase.upstream().forParser(engine.pratt());
     Stage wanted =
         switch (expected.kind()) {
@@ -196,14 +198,14 @@ public final class NegativeDifferentialTest {
   }
 
   /** Normalize cel-java scalars to the host forms the table records. */
-  static Object host(Object value) {
+  static @Nullable Object host(Object value) {
     if (value instanceof NullValue || value instanceof dev.cel.common.values.NullValue) return null;
     if (value instanceof com.google.common.primitives.UnsignedLong u)
       return new UInt(u.longValue());
     return value;
   }
 
-  record Toolchain(CelCompiler compiler, CelRuntime runtime, CelOptimizer optimizer) {}
+  record Toolchain(CelCompiler compiler, CelRuntime runtime, @Nullable CelOptimizer optimizer) {}
 
   private static final Map<String, Toolchain> TOOLCHAINS = new HashMap<>();
 

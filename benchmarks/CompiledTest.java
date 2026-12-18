@@ -1,26 +1,29 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import com.oracle.truffle.api.nodes.NodeUtil;
 import com.oracle.truffle.runtime.OptimizedCallTarget;
 import com.sun.management.ThreadMXBean;
-import java.lang.management.ManagementFactory;
-import java.util.Map;
-import java.util.List;
 import dev.elide.truffledata.*;
+import java.lang.management.ManagementFactory;
+import java.util.List;
+import java.util.Map;
 import org.graalvm.polyglot.Context;
+import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 
 /** Mandatory guest compilation, bounded AST growth, and end-to-end allocation budgets. */
 public final class CompiledTest {
   // Write-only blackhole: volatile stores keep benchmark results live.
   @SuppressWarnings("UnusedVariable")
-  private static volatile Object sink;
+  private static volatile @Nullable Object sink;
 
   private static java.lang.ref.WeakReference<Regex.Handle> evictRegexHandle() {
-    var scope = CelLanguage.currentScope();
-    var weak = new java.lang.ref.WeakReference<>(scope.regex("^[a-z]+@[a-z]+[.]com$"));
+    var scope = requireNonNull(CelLanguage.currentScope());
+    java.lang.ref.WeakReference<Regex.Handle> weak =
+        new java.lang.ref.WeakReference<>(requireNonNull(scope.regex("^[a-z]+@[a-z]+[.]com$")));
     scope.clearRegexes();
     return weak;
   }
@@ -122,9 +125,9 @@ public final class CompiledTest {
           cancelled.set(i % 2 == 0);
           var result = controlled.evaluateWithDetails(input, controls);
           if (cancelled.get()) {
-            if (result.error().code() != CelException.Code.RESOURCE_EXHAUSTED)
+            if (requireNonNull(result.error()).code() != CelException.Code.RESOURCE_EXHAUSTED)
               throw new AssertionError("cancel code");
-          } else if (!result.value().equals(3L) || result.actualCost() != 3)
+          } else if (!Long.valueOf(3).equals(result.value()) || result.actualCost() != 3)
             throw new AssertionError("controlled result/cost");
         }
         if (!controlledTarget.isValidLastTier())

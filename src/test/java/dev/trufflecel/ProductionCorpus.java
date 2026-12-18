@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import com.google.protobuf.*;
 import com.google.protobuf.Descriptors.*;
 import dev.cel.expr.conformance.proto2.TestAllTypesExtensions;
@@ -48,7 +50,8 @@ final class ProductionCorpus {
 
   static Object input(Object value) {
     if (value instanceof ProtoSchema.Message m)
-      return ADAPTERS.get(m.typeName()).input(wireMessage(MESSAGES.get(m.typeName()), m));
+      return requireNonNull(ADAPTERS.get(m.typeName()))
+          .input(wireMessage(requireNonNull(MESSAGES.get(m.typeName())), m));
     if (value instanceof List<?> list) return list.stream().map(ProductionCorpus::input).toList();
     if (value instanceof Map<?, ?> map) {
       var result = new LinkedHashMap<Object, Object>();
@@ -59,7 +62,8 @@ final class ProductionCorpus {
   }
 
   static Object expected(Object value) {
-    if (value instanceof ProtoSchema.Message m) return wireMessage(MESSAGES.get(m.typeName()), m);
+    if (value instanceof ProtoSchema.Message m)
+      return wireMessage(requireNonNull(MESSAGES.get(m.typeName())), m);
     if (value instanceof List<?> list)
       return list.stream().map(ProductionCorpus::expected).toList();
     if (value instanceof Map<?, ?> map) {
@@ -83,7 +87,7 @@ final class ProductionCorpus {
 
   /** The protobuf-java form of a fixture message, for runtimes that consume generated messages. */
   static Message message(ProtoSchema.Message fixture) {
-    return wireMessage(MESSAGES.get(fixture.typeName()), fixture);
+    return wireMessage(requireNonNull(MESSAGES.get(fixture.typeName())), fixture);
   }
 
   private static Message wireMessage(Descriptor d, Object value) {
@@ -105,7 +109,7 @@ final class ProductionCorpus {
     } else if (d.getFullName().equals("google.protobuf.Any")) {
       if (!(value instanceof ProtoSchema.Message m))
         throw new AssertionError("Unsupported Any fixture: " + value);
-      Message payload = wireMessage(MESSAGES.get(m.typeName()), m);
+      Message payload = wireMessage(requireNonNull(MESSAGES.get(m.typeName())), m);
       fields =
           Map.of(
               "type_url",

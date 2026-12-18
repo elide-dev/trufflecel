@@ -110,6 +110,8 @@ public final class AstLocationTest {
   }
 
   @Test
+  // Deliberately pass null to verify rejection by the public API.
+  @SuppressWarnings("NullAway")
   public void explicitLocationsAndValidatorHelpersDoNotGuessOffsetUnits() {
     int position = SOURCE.codePointCount(0, SOURCE.lastIndexOf('x'));
     var node =

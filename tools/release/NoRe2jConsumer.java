@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import dev.trufflecel.*;
 import java.util.Locale;
 import java.util.Map;
@@ -12,12 +14,14 @@ public final class NoRe2jConsumer {
         System.getProperty("java.class.path", "").split(java.io.File.pathSeparator, -1))
       if (entry.toLowerCase(Locale.ROOT).contains("re2j-"))
         throw new AssertionError("RE2/J on classpath: " + entry);
-    if (!Cel.compile("x + 1").evaluate(Map.of("x", 2L)).equals(3L)) throw new AssertionError();
+    if (!Long.valueOf(3).equals(Cel.compile("x + 1").evaluate(Map.of("x", 2L))))
+      throw new AssertionError();
     try {
       Cel.compile("s.matches('a')").evaluate(Map.of("s", "a"));
       throw new AssertionError("Compatibility backend unexpectedly available");
     } catch (CelException expected) {
-      if (!expected.getMessage().contains("RE2/J backend is unavailable")) throw expected;
+      if (!requireNonNull(expected.getMessage()).contains("RE2/J backend is unavailable"))
+        throw expected;
     }
     try (Context context =
         Context.newBuilder("cel")

@@ -4,10 +4,13 @@ import dev.trufflecel.*;
 import java.lang.management.ManagementFactory;
 import java.util.*;
 import org.graalvm.polyglot.Context;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /** Post-collection live heap for a cache of evaluated Programs; never a peak-RSS proxy. */
+@NullMarked
 public final class RetainedHeap {
-  private static volatile Program[] retained;
+  private static volatile Program @Nullable [] retained;
   private static final TraceListener DISCARD = event -> {};
   private static final Map<String, Object> INPUT =
       Map.of("x", 42L, "xs", List.of(40L, 41L, 42L, 43L, 44L));
@@ -102,7 +105,7 @@ public final class RetainedHeap {
   }
 
   private static void release(Fixture fixture, String mode) {
-    for (Program program : retained) exercise(program, fixture, mode);
+    for (Program program : Objects.requireNonNull(retained)) exercise(program, fixture, mode);
     retained = null;
   }
 

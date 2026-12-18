@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.util.*;
@@ -51,7 +52,9 @@ public class LateFunctionTest {
             .compile("late()");
     assertEquals(
         CelException.Code.UNDECLARED,
-        late.evaluateWithDetails(Map.of(), EvaluationOptions.newBuilder().build()).error().code());
+        requireNonNull(
+                late.evaluateWithDetails(Map.of(), EvaluationOptions.newBuilder().build()).error())
+            .code());
   }
 
   @Test

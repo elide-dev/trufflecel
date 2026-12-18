@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.time.*;
@@ -153,7 +154,8 @@ public final class AstMacroTest {
                 Macro.receiver(
                     "twice",
                     0,
-                    (ctx, target, args) -> Ast.Node.call("*", target, Ast.Node.literal(2))))
+                    (ctx, target, args) ->
+                        Ast.Node.call("*", requireNonNull(target), Ast.Node.literal(2))))
             .macro(
                 Macro.globalVarargs(
                     "total",
@@ -169,7 +171,10 @@ public final class AstMacroTest {
                     "append",
                     1,
                     (ctx, target, args) ->
-                        Ast.Node.call("+", target, Ast.Node.list(args.toArray(Ast.Node[]::new)))))
+                        Ast.Node.call(
+                            "+",
+                            requireNonNull(target),
+                            Ast.Node.list(args.toArray(Ast.Node[]::new)))))
             .macro(
                 Macro.global(
                     "math.double",
@@ -234,7 +239,7 @@ public final class AstMacroTest {
     assertEquals(6L, env.compile("sum([sum([1,2]),3])").evaluate());
     ExprNode generated = new Parser("1 + sum([2])", env).parse().children[1];
     assertEquals(4, generated.offset);
-    assertEquals(4, generated.bindings[0].sourceStart);
+    assertEquals(4, requireNonNull(generated.bindings)[0].sourceStart);
     assertEquals("sum([1, 2])", Ast.parse(env, "sum([1,2])").unparse());
     Environment fewNodes = Cel.newBuilder().macro(sum).maxAstNodes(5).build();
     assertThrows(CelException.class, () -> fewNodes.compile("sum([1])"));
@@ -517,7 +522,7 @@ public final class AstMacroTest {
     String message =
         assertThrows(IllegalArgumentException.class, () -> mapBuilder.macro(receiverMap))
             .getMessage();
-    assertTrue(message.contains("map"));
+    assertTrue(requireNonNull(message).contains("map"));
     assertTrue(message.contains("standard"));
     // The qualified-global form reports the full custom macro name (e.g. "cel.map").
     String qualifiedMessage =

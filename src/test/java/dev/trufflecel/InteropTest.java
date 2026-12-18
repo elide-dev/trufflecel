@@ -1,12 +1,13 @@
 package dev.trufflecel;
 
-import org.junit.Test;
+import static org.junit.Assert.*;
+
+import com.oracle.truffle.api.interop.*;
+import java.math.BigInteger;
+import java.util.*;
 import org.graalvm.polyglot.*;
 import org.graalvm.polyglot.proxy.*;
-import com.oracle.truffle.api.interop.*;
-import java.util.*;
-import java.math.BigInteger;
-import static org.junit.Assert.*;
+import org.junit.Test;
 
 public class InteropTest {
   @Test
@@ -110,6 +111,7 @@ public class InteropTest {
   }
 
   @Test
+  @SuppressWarnings("NullAway") // This scope fixture does not exercise the Truffle environment.
   public void interopBoundaryRejectsInvalidOperations() throws Exception {
     InteropLibrary lib = InteropLibrary.getUncached();
     Object map = GuestValue.wrap(Map.of("a", 1L));

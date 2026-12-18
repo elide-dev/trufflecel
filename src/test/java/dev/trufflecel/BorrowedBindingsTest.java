@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.util.*;
@@ -214,7 +215,8 @@ public class BorrowedBindingsTest {
                 List.of(),
                 CelType.INT,
                 ignored ->
-                    recursive.get().evaluate(Map.of("reenter", false, "xs", List.of(10, 20))))
+                    requireNonNull(
+                        recursive.get().evaluate(Map.of("reenter", false, "xs", List.of(10, 20)))))
             .build();
     Program program = environment.compile("(reenter ? inner() : 0) + xs[0] + xs[1]");
     recursive.set(program);
@@ -229,11 +231,12 @@ public class BorrowedBindingsTest {
     var list = new ArrayList<Object>(List.of(bytes));
     Program read = Cel.compile("xs");
     var input = Map.of("xs", list);
-    var result = (List<?>) read.evaluate(input);
+    var result = (List<?>) requireNonNull(read.evaluate(input));
     bytes[0] = 2;
     assertArrayEquals(new byte[] {1}, (byte[]) result.get(0));
     ((byte[]) result.get(0))[0] = 9;
-    assertArrayEquals(new byte[] {2}, (byte[]) ((List<?>) read.evaluate(input)).get(0));
+    assertArrayEquals(
+        new byte[] {2}, (byte[]) requireNonNull(((List<?>) read.evaluate(input))).get(0));
     Program sum = Cel.compile("xs[0] + xs[1]");
     try (var executor = Executors.newFixedThreadPool(4)) {
       var calls = new ArrayList<Callable<Object>>();

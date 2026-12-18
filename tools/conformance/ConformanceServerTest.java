@@ -14,6 +14,7 @@ import java.net.InetSocketAddress;
 import java.util.*;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 
 public final class ConformanceServerTest {
@@ -339,7 +340,9 @@ public final class ConformanceServerTest {
             message(P + "CheckRequest", "parsed_expr", parsed, "type_env", List.of(decl)));
     assertTrue(has(response, "issues"));
     assertFalse(has(response, "checked_expr"));
-    assertTrue(firstErrorMessage(response).contains("no matching overload"));
+    assertTrue(
+        java.util.Objects.requireNonNull(firstErrorMessage(response))
+            .contains("no matching overload"));
   }
 
   @Test
@@ -379,7 +382,9 @@ public final class ConformanceServerTest {
             message(P + "CheckRequest", "parsed_expr", parsed, "type_env", List.of(xDecl, gDecl)));
     assertTrue(has(response, "issues"));
     assertFalse(has(response, "checked_expr"));
-    assertTrue(firstErrorMessage(response).contains("no matching overload"));
+    assertTrue(
+        java.util.Objects.requireNonNull(firstErrorMessage(response))
+            .contains("no matching overload"));
   }
 
   @Test
@@ -465,7 +470,7 @@ public final class ConformanceServerTest {
     return ids;
   }
 
-  private static String firstErrorMessage(Message response) {
+  private static @Nullable String firstErrorMessage(Message response) {
     var errors = (List<?>) field(nested(response, "issues"), "errors");
     return errors.isEmpty() ? null : (String) field((Message) errors.get(0), "message");
   }

@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import com.google.gson.Gson;
 import com.google.protobuf.Message;
 import com.oracle.truffle.runtime.OptimizedCallTarget;
@@ -51,28 +53,31 @@ public final class Startup {
       throw new IllegalArgumentException("Image preparation requires Native Image");
     String source = Workloads.source(workload);
     var input = new LinkedHashMap<>(Workloads.Raw.INPUTS.get(inputIndex));
-    byte[] wire = ((Message) input.get("request")).toByteArray();
+    byte[] wire = ((Message) requireNonNull(input.get("request"))).toByteArray();
     Object expected = Workloads.expected(workload, inputIndex);
     long fixture = System.nanoTime();
     ProtobufType adapter =
         ours ? (image ? StartupPrepared.ADAPTER : new ProtobufType(Request.getDescriptor())) : null;
     long adapted = System.nanoTime();
-    input.put("request", ours ? adapter.decode(new Bytes(wire)) : Request.parseFrom(wire));
+    input.put(
+        "request",
+        ours ? requireNonNull(adapter).decode(new Bytes(wire)) : Request.parseFrom(wire));
     Map<String, Object> bindings = workload.equals("scalar") ? Map.of("x", input.get("x")) : input;
     long decoded = System.nanoTime();
     try (var e = new Engines(engine, enterContext, image, adapter)) {
       long configured = System.nanoTime();
       Object ast =
           image
-              ? StartupPrepared.AST.get(engine)[Arrays.asList(Workloads.NAMES).indexOf(workload)]
+              ? requireNonNull(StartupPrepared.AST.get(engine))[
+                  Arrays.asList(Workloads.NAMES).indexOf(workload)]
               : e.prepare(source);
       long prepared = System.nanoTime();
       Engines.Evaluation evaluation;
       if (ours) {
         e.truffle = ((PreparedProgram) ast).instantiate();
-        evaluation = i -> e.truffle.evaluate(bindings);
+        evaluation = i -> requireNonNull(e.truffle).evaluate(bindings);
       } else {
-        var program = e.runtime.createProgram((CelAbstractSyntaxTree) ast);
+        var program = requireNonNull(e.runtime).createProgram((CelAbstractSyntaxTree) ast);
         evaluation = i -> program.eval(bindings);
       }
       long planned = System.nanoTime();
@@ -81,7 +86,7 @@ public final class Startup {
       e.verifyTier(false);
       boolean compiled =
           e.truffle != null
-              && e.truffle.callTarget() instanceof OptimizedCallTarget t
+              && requireNonNull(e.truffle).callTarget() instanceof OptimizedCallTarget t
               && t.isValidLastTier();
       long verified = System.nanoTime();
       System.out.println(READY);

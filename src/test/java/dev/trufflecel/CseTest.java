@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import com.oracle.truffle.api.source.Source;
@@ -82,7 +83,7 @@ public final class CseTest {
       assertEquals(budget + "", first.error() == null, second.error() == null);
       assertEquals(budget + "", first.actualCost(), second.actualCost());
       if (first.error() != null) {
-        assertEquals(budget + "", first.error().code(), second.error().code());
+        assertEquals(budget + "", first.error().code(), requireNonNull(second.error()).code());
         assertEquals(budget + "", first.error().offset(), second.error().offset());
         assertEquals(budget + "", first.error().expressionId(), second.error().expressionId());
       }

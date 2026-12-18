@@ -1,5 +1,7 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import com.google.gson.Gson;
 import com.google.protobuf.*;
 import com.google.protobuf.DescriptorProtos.*;
@@ -13,10 +15,11 @@ import java.lang.management.ManagementFactory;
 import java.nio.file.Path;
 import java.util.*;
 import jdk.jfr.Recording;
+import org.jspecify.annotations.Nullable;
 
 /** Allocation counts and sampled attribution, deliberately separate from throughput timing. */
 public final class IngestionProfile {
-  private static volatile Object sink;
+  private static volatile @Nullable Object sink;
   private static final Gson JSON = new Gson();
 
   private static final class Fixture implements AutoCloseable {
@@ -25,10 +28,10 @@ public final class IngestionProfile {
     final byte[][] wire = new byte[4][];
     final Bytes[] bytes = new Bytes[4];
     final ProtobufType adapter;
-    final ProtoCompiler.Source bound;
-    final Engines cel, stock;
-    final Program program;
-    final dev.cel.runtime.CelRuntime.Program stockProgram;
+    final ProtoCompiler.@Nullable Source bound;
+    final @Nullable Engines cel, stock;
+    final @Nullable Program program;
+    final dev.cel.runtime.CelRuntime.@Nullable Program stockProgram;
     final List<String> stages;
 
     Fixture(String name) throws Exception {
@@ -81,7 +84,7 @@ public final class IngestionProfile {
         byte[] payload = new byte[65536];
         for (int i = 0; i < payload.length; i++) payload[i] = (byte) (i % 251);
         for (int i = 0; i < 4; i++) {
-          Message original = (Message) Workloads.Raw.INPUTS.get(i).get("request");
+          Message original = (Message) requireNonNull(Workloads.Raw.INPUTS.get(i).get("request"));
           messages[i] =
               name.equals("ordinary")
                   ? original
@@ -101,7 +104,7 @@ public final class IngestionProfile {
         program = (Program) cel.compile(Workloads.source("proto-policy"));
         stockProgram =
             (dev.cel.runtime.CelRuntime.Program) stock.compile(Workloads.source("proto-policy"));
-        var target = (OptimizedCallTarget) program.callTarget();
+        var target = (OptimizedCallTarget) requireNonNull(program).callTarget();
         if (target.getOptionValue(OptimizedRuntimeOptions.Compilation))
           throw new AssertionError("Allocation diagnostic requires guest compilation disabled");
         stages =
@@ -123,7 +126,7 @@ public final class IngestionProfile {
       for (String stage : stages) for (int i = 0; i < 4; i++) verify(stage, i, run(stage, i));
     }
 
-    Object run(String stage, int index) throws Exception {
+    @Nullable Object run(String stage, int index) throws Exception {
       int i = index & 3;
       return switch (stage) {
         case "copy-wire" -> new Bytes(wire[i]);
@@ -132,23 +135,23 @@ public final class IngestionProfile {
         case "decode-native" -> adapter.plan().decode(wire[i]);
         case "decode-stock" -> messages[i].getParserForType().parseFrom(wire[i]);
         case "snapshot-cel" -> adapter.snapshot(messages[i]);
-        case "snapshot-bound" -> bound.snapshot(messages[i]);
+        case "snapshot-bound" -> requireNonNull(bound).snapshot(messages[i]);
         case "decode-evaluate-cel", "decode-evaluate-stock" -> {
           // Preserve all 69 representative inputs and include the fresh activation map in both
           // paths.
           var input = new LinkedHashMap<>(Workloads.Raw.INPUTS.get(i));
           if (stage.equals("decode-evaluate-cel")) {
             input.put("request", adapter.decode(new Bytes(wire[i])));
-            yield program.evaluate(input);
+            yield requireNonNull(program).evaluate(input);
           }
           input.put("request", messages[i].getParserForType().parseFrom(wire[i]));
-          yield stockProgram.eval(input);
+          yield requireNonNull(stockProgram).eval(input);
         }
         default -> throw new IllegalArgumentException(stage);
       };
     }
 
-    void verify(String stage, int index, Object value) throws Exception {
+    void verify(String stage, int index, @Nullable Object value) throws Exception {
       int i = index & 3;
       if (stage.startsWith("decode-evaluate")) {
         if (!Workloads.expected("proto-policy", i).equals(value)) throw new AssertionError(stage);
@@ -168,9 +171,9 @@ public final class IngestionProfile {
     @Override
     public void close() {
       if (cel != null) {
-        if (((OptimizedCallTarget) program.callTarget()).isValid())
+        if (((OptimizedCallTarget) requireNonNull(program).callTarget()).isValid())
           throw new AssertionError("Unexpected guest compilation");
-        stock.close();
+        requireNonNull(stock).close();
         cel.close();
       }
     }

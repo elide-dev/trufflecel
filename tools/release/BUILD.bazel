@@ -87,6 +87,7 @@ java_test(
     main_class = "dev.trufflecel.release.Consumer",
     use_testrunner = False,
     deps = [
+        "@maven//:org_jspecify_jspecify",
         ":core_import",
         ":protobuf_import",
         ":json_import",

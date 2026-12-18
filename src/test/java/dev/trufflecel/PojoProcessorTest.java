@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import dev.trufflecel.processor.PojoProcessor;
@@ -100,7 +101,7 @@ public final class PojoProcessorTest {
             "@dev.trufflecel.CelPojo class Plain { public int x; }");
     assertTrue(result.diagnostics, result.success);
     assertEquals(3, result.generated.size());
-    String source = result.generated.get("sample/BeanCel.java");
+    String source = requireNonNull(result.generated.get("sample/BeanCel.java"));
     assertTrue(source.contains("value.name"));
     assertTrue(source.contains("value.value()"));
     assertTrue(source.contains("sample.Bean_NestedCel.INSTANCE"));
@@ -128,8 +129,11 @@ public final class PojoProcessorTest {
             "local.Parent",
             "package local; @dev.trufflecel.CelPojo public record Parent(foreign.Child child) {}");
     assertTrue(result.diagnostics, result.success);
-    assertTrue(result.generated.get("local/ParentCel.java").contains("external.Child"));
-    assertTrue(result.generated.get("local/ParentCel.java").contains("foreign.ChildCel.INSTANCE"));
+    assertTrue(
+        requireNonNull(result.generated.get("local/ParentCel.java")).contains("external.Child"));
+    assertTrue(
+        requireNonNull(result.generated.get("local/ParentCel.java"))
+            .contains("foreign.ChildCel.INSTANCE"));
   }
 
   @Test
@@ -176,7 +180,7 @@ public final class PojoProcessorTest {
             }
             """);
     assertTrue(result.diagnostics, result.success);
-    String source = result.generated.get("fixture/AllCel.java");
+    String source = requireNonNull(result.generated.get("fixture/AllCel.java"));
     assertTrue(source.contains("\"label\""));
     assertFalse(source.contains("staticValue"));
     assertFalse(source.contains("ignored"));
@@ -200,7 +204,7 @@ public final class PojoProcessorTest {
             @dev.trufflecel.CelPojo public final class Concrete extends Base<String, Boolean> {}
             """);
     assertTrue(result.diagnostics, result.success);
-    String source = result.generated.get("sample/ConcreteCel.java");
+    String source = requireNonNull(result.generated.get("sample/ConcreteCel.java"));
     assertTrue(source.contains("\"field\", dev.trufflecel.CelType.STRING"));
     assertTrue(source.contains("\"label\", dev.trufflecel.CelType.STRING"));
     assertTrue(source.contains("\"ready\", dev.trufflecel.CelType.BOOL"));

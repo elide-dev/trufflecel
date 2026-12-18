@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.util.*;
@@ -357,7 +358,7 @@ public class CostEstimatorTest {
             .evaluateWithDetails(
                 Map.of("xs", List.of(Map.of(1L, 1L, 2L, 2L, 3L, 3L)), "v", Map.of()),
                 EvaluationOptions.newBuilder().build());
-    assertEquals(3, ((Map<?, ?>) result.value()).size());
+    assertEquals(3, requireNonNull(((Map<?, ?>) result.value())).size());
   }
 
   @Test

@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.util.List;
@@ -87,7 +88,7 @@ public class GetOverloadReproTest {
                 a -> "got:" + a.get(0) + "," + a.get(1))
             .build();
 
-    var out = cel.parse("getThing(x, 1)").evaluate(Map.of("x", new Object()));
+    var out = requireNonNull(cel.parse("getThing(x, 1)").evaluate(Map.of("x", new Object())));
     assertTrue(out.toString(), out.toString().startsWith("got:java.lang.Object"));
     assertTrue(out.toString(), out.toString().endsWith(",1"));
   }

@@ -1,6 +1,8 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
+
 import java.util.*;
 import org.junit.Test;
 
@@ -233,7 +235,7 @@ public class FunctionOverloadTest {
 
           @Override
           public Object construct(Map<String, Object> fields) {
-            return new Box((Long) fields.get("value"));
+            return new Box(requireNonNull((Long) fields.get("value")));
           }
 
           @Override

@@ -1,8 +1,10 @@
 package dev.trufflecel;
 
-import org.junit.Test;
-import java.util.*;
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
+
+import java.util.*;
+import org.junit.Test;
 
 public class CheckerTest {
   @Test
@@ -226,7 +228,7 @@ public class CheckerTest {
     var malformed = new ExprNode(ExprNode.Kind.MACRO, "has", null, 0, ident);
     Map<String, CelType> noLocals = Map.of();
     var error = assertThrows(CelException.class, () -> checker.check(malformed, noLocals));
-    assertTrue(error.getMessage().contains("has requires a field selection"));
+    assertTrue(requireNonNull(error.getMessage()).contains("has requires a field selection"));
     // A SELECT argument passes the structural guard and type-checks normally.
     var mapEnv = Cel.newBuilder().variable("x", CelType.map(CelType.STRING, CelType.INT)).build();
     var mapChecker = new Checker(mapEnv, mapEnv.variables, true);

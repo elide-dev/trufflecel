@@ -1,6 +1,8 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
+
 import java.util.*;
 import org.junit.Test;
 
@@ -38,7 +40,7 @@ public class NumericKeyDoSRegressionTest {
     var start = System.currentTimeMillis();
     var result = program.evaluateWithDetails(Map.of(), EvaluationOptions.newBuilder().build());
     var elapsed = System.currentTimeMillis() - start;
-    assertEquals(n, ((Map<?, ?>) result.value()).size());
+    assertEquals(n, requireNonNull(((Map<?, ?>) result.value())).size());
     assertTrue("Expected sub-second; was " + elapsed + "ms", elapsed < 5_000);
     assertTrue(
         "Expected linear charged cost (~7n); was " + result.actualCost(),
@@ -71,7 +73,10 @@ public class NumericKeyDoSRegressionTest {
           assertThrows(CelException.class, () -> env.compile(expr).evaluate()).code());
     // Negative Long and bit-identical UInt do NOT collide (signed vs unsigned BigInteger).
     assertEquals(
-        2, ((Map<?, ?>) env.compile("{-1: 'a', 18446744073709551615u: 'b'}").evaluate()).size());
+        2,
+        requireNonNull(
+                ((Map<?, ?>) env.compile("{-1: 'a', 18446744073709551615u: 'b'}").evaluate()))
+            .size());
   }
 
   @Test
@@ -95,7 +100,7 @@ public class NumericKeyDoSRegressionTest {
     var start = System.currentTimeMillis();
     var result = program.evaluateWithDetails(Map.of(), budget);
     var elapsed = System.currentTimeMillis() - start;
-    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, result.error().code());
+    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, requireNonNull(result.error()).code());
     assertTrue("Expected sub-second abort; was " + elapsed + "ms", elapsed < 5_000);
   }
 
@@ -107,7 +112,8 @@ public class NumericKeyDoSRegressionTest {
     assertEquals(
         CelException.Code.INVALID_ARGUMENT,
         assertThrows(CelException.class, () -> env.compile("{'a': 1, 'a': 2}").evaluate()).code());
-    assertEquals(2, ((Map<?, ?>) env.compile("{1: 'a', 2: 'b'}").evaluate()).size());
+    assertEquals(
+        2, requireNonNull(((Map<?, ?>) env.compile("{1: 'a', 2: 'b'}").evaluate())).size());
   }
 
   @Test
@@ -117,7 +123,7 @@ public class NumericKeyDoSRegressionTest {
     var result =
         (Map<?, ?>)
             env.compile("lists.range(" + n + ").transformMapEntry(i, v, {i: v})").evaluate();
-    assertEquals(n, result.size());
+    assertEquals(n, requireNonNull(result).size());
     assertEquals(0L, result.get(0L));
     assertEquals((long) (n - 1), result.get((long) (n - 1)));
     assertEquals((long) (n / 2), result.get((long) (n / 2)));

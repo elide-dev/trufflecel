@@ -2,8 +2,10 @@ package dev.trufflecel.tools;
 
 import java.nio.file.*;
 import java.util.*;
+import org.jspecify.annotations.NullMarked;
 
 /** Checks that LCOV includes every owned production source and meets line/branch floors. */
+@NullMarked
 public final class CoverageCheck {
   public static void main(String[] args) throws Exception {
     Path root = Path.of(System.getenv().getOrDefault("BUILD_WORKSPACE_DIRECTORY", "."));

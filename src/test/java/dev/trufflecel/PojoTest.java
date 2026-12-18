@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.time.*;
@@ -368,7 +369,8 @@ public final class PojoTest {
     // with the same pre-existing Value under both fields; before the fix this raised
     // RESOURCE_EXHAUSTED at evaluation time.
     Object result =
-        environment.compile("example.PairUser{a: u, b: u}").evaluate(Map.of("u", bigShared));
+        requireNonNull(
+            environment.compile("example.PairUser{a: u, b: u}").evaluate(Map.of("u", bigShared)));
     assertTrue(pairType.accepts(result));
     assertSame(bigShared, pairType.get(result, "a"));
     assertSame(bigShared, pairType.get(result, "b"));

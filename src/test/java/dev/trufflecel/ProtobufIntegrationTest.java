@@ -1,6 +1,8 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
+
 import com.google.protobuf.*;
 import com.google.protobuf.DescriptorProtos.*;
 import com.google.protobuf.Descriptors.*;
@@ -236,7 +238,7 @@ public class ProtobufIntegrationTest {
     assertEquals(3L, env.compile("p.int64").partialEvaluate(resolved).value());
     assertEquals(
         CelException.Code.NO_SUCH_FIELD,
-        env.compile("dyn(p).missing").partialEvaluate(resolved).error().code());
+        requireNonNull(env.compile("dyn(p).missing").partialEvaluate(resolved).error()).code());
   }
 
   @Test
@@ -1075,7 +1077,8 @@ public class ProtobufIntegrationTest {
         env.compile("has(m.explicit_value) && !has(m.implicit_value)").test(Map.of("m", input)));
     assertEquals(
         message,
-        ((ProtobufType.Value) env.compile("edition.Record{explicit_value: 0}").evaluate())
+        requireNonNull(
+                ((ProtobufType.Value) env.compile("edition.Record{explicit_value: 0}").evaluate()))
             .message());
   }
 

@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -22,8 +23,7 @@ public class PolyglotErrorTypeReproTest {
   private static PolyglotException evalExpectingError(Context context, String source) {
     try {
       context.eval("cel", source);
-      fail("expected a PolyglotException for: " + source);
-      return null;
+      throw new AssertionError("expected a PolyglotException for: " + source);
     } catch (PolyglotException e) {
       return e;
     }
@@ -106,11 +106,11 @@ public class PolyglotErrorTypeReproTest {
         Context.newBuilder("cel").option("engine.WarnInterpreterOnly", "false").build()) {
       PolyglotException syntaxError = evalExpectingError(context, "1 +");
       assertTrue(syntaxError.getMessage(), syntaxError.getMessage() != null);
-      assertFalse(syntaxError.getMessage().isEmpty());
+      assertFalse(requireNonNull(syntaxError.getMessage()).isEmpty());
 
       PolyglotException typeError = evalExpectingError(context, "1 + true");
       assertTrue(typeError.getMessage(), typeError.getMessage() != null);
-      assertFalse(typeError.getMessage().isEmpty());
+      assertFalse(requireNonNull(typeError.getMessage()).isEmpty());
     }
   }
 

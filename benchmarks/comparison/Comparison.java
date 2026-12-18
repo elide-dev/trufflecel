@@ -1,22 +1,25 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
+
 import com.oracle.truffle.runtime.OptimizedCallTarget;
-import dev.cel.runtime.CelRuntime;
 import com.sun.management.ThreadMXBean;
+import dev.cel.runtime.CelRuntime;
 import java.lang.management.ManagementFactory;
-import java.util.Locale;
 import java.util.Arrays;
+import java.util.Locale;
 import org.graalvm.nativeimage.ImageInfo;
 import org.graalvm.polyglot.Context;
+import org.jspecify.annotations.Nullable;
 
 /** Small batched timing harness. Fork isolation and result rendering are handled by compare.py. */
 public final class Comparison {
   // Write-only blackhole: volatile stores keep benchmark results live.
   @SuppressWarnings("UnusedVariable")
-  private static volatile Object sink;
+  private static volatile @Nullable Object sink;
 
   private interface Operation {
-    Object run(int index) throws Exception;
+    @Nullable Object run(int index) throws Exception;
   }
 
   public static void main(String[] args) throws Exception {
@@ -96,16 +99,16 @@ public final class Comparison {
         OptimizedCallTarget target = null;
         if (!compile && !interpreter) for (int i = 0; i < 2000; i++) sink = operation.run(i);
         if (ours && !compile && !interpreter) {
-          if (!(truffle.callTarget() instanceof OptimizedCallTarget optimized))
+          if (!(requireNonNull(truffle).callTarget() instanceof OptimizedCallTarget optimized))
             throw new AssertionError("Optimizing runtime required");
           target = optimized;
-          target.compile(true);
+          requireNonNull(target).compile(true);
           target.waitForCompilation();
           if (!target.isValidLastTier()) throw new AssertionError("Guest compilation failed");
         }
         if (interpreter
             && truffle != null
-            && truffle.callTarget() instanceof OptimizedCallTarget optimized
+            && requireNonNull(truffle).callTarget() instanceof OptimizedCallTarget optimized
             && optimized.isValid())
           throw new AssertionError("Interpreter case acquired guest machine code");
         if (smoke) {
@@ -144,7 +147,7 @@ public final class Comparison {
           throw new AssertionError("Guest code invalidated");
         if (interpreter
             && truffle != null
-            && truffle.callTarget() instanceof OptimizedCallTarget optimized
+            && requireNonNull(truffle).callTarget() instanceof OptimizedCallTarget optimized
             && optimized.isValid())
           throw new AssertionError("Interpreter case acquired guest machine code");
         long buildNs =
@@ -191,7 +194,7 @@ public final class Comparison {
     for (int i = 0; i < batch; i++) {
       Object result = operation.run(i);
       if (compile) sink = result;
-      else checksum += result instanceof Boolean b ? (b ? 1 : 0) : (Long) result;
+      else checksum += result instanceof Boolean b ? (b ? 1 : 0) : (Long) requireNonNull(result);
     }
     if (!compile) {
       long expected = 0;
