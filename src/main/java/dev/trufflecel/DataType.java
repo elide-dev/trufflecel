@@ -49,8 +49,9 @@ public final class DataType implements ObjectType {
   }
 
   private static CelType elementType(Field field) {
-    Field element = field.constraints().element();
-    return element != null && unsigned(element) ? CelType.UINT : CelType.DYN;
+    Field element = unsignedElement(field);
+    if (element == null) return CelType.DYN;
+    return element.nullable() ? CelType.wrapper(CelType.UINT) : CelType.UINT;
   }
 
   @Override
