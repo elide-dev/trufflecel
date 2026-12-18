@@ -10,10 +10,10 @@ import java.util.List;
 import org.graalvm.polyglot.Context;
 
 /** Native smoke fixture. Restore the same suspended CEL call in independent processes. */
+@org.jspecify.annotations.NullMarked
 public final class CelCheckpoint {
   private static final String ID = "cel-pause-v1";
   private static final int LIMIT = 64 * 1024 * 1024;
-  private static boolean restoring;
 
   private static GuestCheckpoint create() {
     return GuestCheckpoint.create(
@@ -21,7 +21,6 @@ public final class CelCheckpoint {
         engine -> {},
         Context.Builder::build,
         (context, pause) -> {
-          if (restoring) throw new AssertionError("Restarted from entry");
           var env =
               Cel.newBuilder()
                   .function(
@@ -30,20 +29,25 @@ public final class CelCheckpoint {
                       CelType.INT,
                       args -> pause.applyAsLong((Long) args.get(0)))
                   .build();
-          return (Long) env.compile("17 + pause(40 + 2)").evaluate();
+          return (Long)
+              java.util.Objects.requireNonNull(env.compile("17 + pause(40 + 2)").evaluate());
         });
   }
 
   public static void main(String[] args) throws Exception {
     var file = Path.of(args[0]);
-    restoring = args.length == 2;
+    boolean restoring = args.length == 2;
     try (var task = restoring ? GuestCheckpoint.restore(file, ID, LIMIT) : create()) {
       if (!restoring) {
         if (task.resume(0) != 42 || task.isDone()) throw new AssertionError("Missed pause");
         task.save(file, ID, LIMIT);
       }
       long input = restoring ? Long.parseLong(args[1]) : 99;
-      if (task.marker() != 42 || task.resume(input) != 17 + input || !task.isDone()) {
+      // Re-entering from the start would suspend again instead of completing the pending sum.
+      if (task.position() != 1
+          || task.marker() != 42
+          || task.resume(input) != 17 + input
+          || !task.isDone()) {
         throw new AssertionError("Lost suspended CEL state");
       }
     }

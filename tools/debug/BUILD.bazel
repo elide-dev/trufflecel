@@ -10,6 +10,7 @@ java_library(
         "@maven//:org_graalvm_tools_dap_tool",
         "@maven//:org_graalvm_truffle_truffle_api",
         "@maven//:org_graalvm_truffle_truffle_replay",
+        "@maven//:org_jspecify_jspecify",
     ],
     runtime_deps = ["//:trufflecel", "@maven//:org_graalvm_truffle_truffle_runtime"],
 )
@@ -31,6 +32,7 @@ java_test(
         "@maven//:org_graalvm_tools_dap_tool",
         "@maven//:org_graalvm_truffle_truffle_api",
         "@maven//:org_graalvm_truffle_truffle_replay",
+        "@maven//:org_jspecify_jspecify",
     ],
 )
 
@@ -44,6 +46,7 @@ java_library(
         "//:trufflecel",
         "@maven//:org_graalvm_nativeimage_truffle_checkpoint",
         "@maven//:org_graalvm_polyglot_polyglot",
+        "@maven//:org_jspecify_jspecify",
     ],
 )
 
@@ -57,6 +60,8 @@ native_image(
         "-J-Xmx4g",
         "--parallelism=4",
         "-march=compatibility",
+        "--initialize-at-build-time=dev.trufflecel,dev.elide.truffledata",
+        "--initialize-at-run-time=dev.trufflecel.tools.debug",
         "--add-exports=java.base/jdk.internal.vm=ALL-UNNAMED",
         "--add-exports=org.graalvm.nativeimage.builder/com.oracle.svm.core.auximage=ALL-UNNAMED",
         "--add-exports=org.graalvm.nativeimage.builder/com.oracle.svm.core.os=ALL-UNNAMED",

@@ -13,6 +13,7 @@ import org.graalvm.polyglot.Engine;
 import org.graalvm.polyglot.Source;
 import org.junit.Test;
 
+@org.jspecify.annotations.NullMarked
 public final class CelReplayTest {
   @Test
   public void seekAcrossIterations() throws Exception {

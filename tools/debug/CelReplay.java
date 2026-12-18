@@ -10,6 +10,7 @@ import org.graalvm.polyglot.Engine;
 import org.graalvm.polyglot.Source;
 
 /** Loopback debugger for closed, deterministic CEL expressions. */
+@org.jspecify.annotations.NullMarked
 public final class CelReplay implements ReplayController {
   private final ReplayExecution execution;
 
