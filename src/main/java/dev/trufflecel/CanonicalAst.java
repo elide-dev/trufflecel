@@ -841,7 +841,16 @@ public final class CanonicalAst {
               result));
     }
 
+    // A canonical Select has no extension marker. Encoding it as a regular field can silently
+    // change the value on import when a field and an extension share a short name.
+    private static void requireOrdinarySelection(ExprNode node) {
+      if (node.extensionSelect)
+        throw new IllegalArgumentException(
+            "Canonical CEL cannot represent protobuf extension selects");
+    }
+
     Message expression(ExprNode node) {
+      requireOrdinarySelection(node);
       Message result =
           switch (node.kind) {
             case CONSTANT -> literal(node.payload());
@@ -991,6 +1000,7 @@ public final class CanonicalAst {
     Message macro(ExprNode node) {
       if (node.name.equals("has")) {
         ExprNode select = node.children[0];
+        requireOrdinarySelection(select);
         if (select.kind != ExprNode.Kind.SELECT)
           throw new IllegalArgumentException("Canonical has requires a field selection");
         return wrap(

@@ -159,6 +159,28 @@ public final class AstValidationTest {
   }
 
   @Test
+  public void plainCallsCannotTurnIntoStandardMacrosOnExport() {
+    for (var node :
+        List.of(
+            Ast.Node.call("has", Ast.Node.select(ONE, "x", false)),
+            Ast.Node.call("cel.index", ONE),
+            Ast.Node.call(".proto.getExt", ONE, ONE),
+            Ast.Node.receiverCall(ONE, "map", Ast.Node.identifier("v"), ONE),
+            Ast.Node.receiverCall(Ast.Node.identifier("cel"), "index", ONE),
+            Ast.Node.receiverCall(Ast.Node.identifier(".proto"), "hasExt", ONE, ONE),
+            new Ast.Node(
+                0, Ast.Kind.OBJECT, "T", List.of("a", "a"), List.of(ONE, ONE), false, -1))) {
+      var tree = Ast.of(node);
+      assertThrows(IllegalArgumentException.class, tree::unparse);
+    }
+    assertEquals("has()", Ast.of(Ast.Node.call("has")).unparse());
+    assertEquals(
+        "(a).has(1)",
+        Ast.of(Ast.Node.receiverCall(Ast.Node.identifier("a"), "has", ONE)).unparse());
+    assertEquals("(1).`a.b`()", Ast.of(Ast.Node.receiverCall(ONE, "a.b")).unparse());
+  }
+
+  @Test
   public void sourceRenderingQuotesFieldsAndRejectsUnspellableNames() {
     for (String field : List.of("true", "false", "null", "in", "as", "a b")) {
       Ast ast = Ast.of(Ast.Node.select(Ast.Node.map(Ast.Node.literal(field), ONE), field, false));

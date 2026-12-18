@@ -10,6 +10,18 @@ import org.junit.Test;
 
 public final class CanonicalAstTest {
   @Test
+  public void extensionSelectionsCannotSilentlyBecomeOrdinaryFields() {
+    var env = Cel.newBuilder().variable("m", CelType.DYN).build();
+    for (String expression : List.of("proto.getExt(m, field)", "proto.hasExt(m, pkg.field)")) {
+      var failure =
+          assertThrows(IllegalArgumentException.class, () -> CanonicalAst.parse(env, expression));
+      assertTrue(failure.getMessage().contains("protobuf extension"));
+    }
+    var ordinary = CanonicalAst.parse(env, "has(m.field) && m.field == 42");
+    assertTrue(program(env, ordinary).test(Map.of("m", Map.of("field", 42L))));
+  }
+
+  @Test
   public void bindLimitRecognizesImportedBindings() {
     var env = Cel.newBuilder().maxBindNesting(0).build();
     var lazy = CanonicalAst.parse(Cel.newBuilder().build(), "cel.bind(v, 2, v)");
