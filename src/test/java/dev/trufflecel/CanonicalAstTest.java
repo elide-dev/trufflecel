@@ -10,18 +10,6 @@ import org.junit.Test;
 
 public final class CanonicalAstTest {
   @Test
-  public void extensionSelectionsCannotSilentlyBecomeOrdinaryFields() {
-    var env = Cel.newBuilder().variable("m", CelType.DYN).build();
-    for (String expression : List.of("proto.getExt(m, field)", "proto.hasExt(m, pkg.field)")) {
-      var failure =
-          assertThrows(IllegalArgumentException.class, () -> CanonicalAst.parse(env, expression));
-      assertTrue(failure.getMessage().contains("protobuf extension"));
-    }
-    var ordinary = CanonicalAst.parse(env, "has(m.field) && m.field == 42");
-    assertTrue(program(env, ordinary).test(Map.of("m", Map.of("field", 42L))));
-  }
-
-  @Test
   public void bindLimitRecognizesImportedBindings() {
     var env = Cel.newBuilder().maxBindNesting(0).build();
     var lazy = CanonicalAst.parse(Cel.newBuilder().build(), "cel.bind(v, 2, v)");
@@ -426,6 +414,24 @@ public final class CanonicalAstTest {
     invalid(call("_?_:_", lit(true)));
     invalid(call("_?._", lit(1L), lit(1L)));
     invalid(call("_?._", lit(1L), expr("ident_expr", message("cel.expr.Expr.Ident", "name", "x"))));
+    invalid(call("proto.@getExt", lit(1L)));
+    invalid(call("proto.@hasExt", lit(1L), lit(2L)));
+    invalid(
+        call(
+            "proto.@getExt",
+            lit(1L),
+            expr("ident_expr", message("cel.expr.Expr.Ident", "name", "x"))));
+    invalid(
+        expr(
+            "call_expr",
+            message(
+                "cel.expr.Expr.Call",
+                "function",
+                "proto.@hasExt",
+                "target",
+                lit(1L),
+                "args",
+                List.of(lit("x")))));
     invalid(call("cel.block", lit(1L), lit(2L)));
     for (Message index :
         List.of(

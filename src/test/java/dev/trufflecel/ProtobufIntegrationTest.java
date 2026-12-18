@@ -940,6 +940,20 @@ public class ProtobufIntegrationTest {
           env.compile("proto.getExt(m, ." + name + ")").evaluateInternal(Map.of("m", value)));
     }
     assertEquals(value, type.construct(constructed));
+    for (String expression :
+        List.of("proto.getExt(m, string_one)", "proto.hasExt(m, ext.string_one)")) {
+      var parsed = CanonicalAst.parse(env, expression);
+      var checked = CanonicalAst.check(env, parsed);
+      for (var ast : List.of(parsed, checked)) {
+        var wire =
+            CanonicalAst.decode(
+                ast.getDescriptorForType().getFullName(), new Bytes(ast.toByteArray()));
+        var bindings = Map.of("m", value);
+        assertEquals(
+            env.compile(expression).evaluate(bindings),
+            CanonicalAst.program(env, wire).evaluate(bindings));
+      }
+    }
     var optionalExtension = env.compile("proto.getExt(dyn(optional.of(m)), ext.string_one)");
     Map<String, Object> valueBindings = Map.of("m", value);
     assertThrows(CelException.class, () -> optionalExtension.evaluate(valueBindings));

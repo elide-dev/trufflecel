@@ -30,9 +30,10 @@ Canonical diagnostics retain `SourceInfo` code-point offsets and columns, expose
 string indexes for excerpts without changing the reported numeric positions.
 Expression ids must be positive and unique. Import bounds node count, depth and serialized
 size (8 MiB); source parsing retains the environment's source/depth limits.
-Canonical export rejects `proto.getExt` and `proto.hasExt` with `IllegalArgumentException`.
-The canonical select message cannot distinguish these from ordinary fields. Keep the
-original CEL source for expressions that access protobuf extensions.
+The canonical select message has no extension marker. TruffleCEL preserves
+`proto.getExt` and `proto.hasExt` with the internal calls `proto.@getExt` and
+`proto.@hasExt`, taking an operand and a string literal naming the extension.
+Other consumers need support for these calls to evaluate such exports.
 Opaque host constants that have no canonical CEL literal representation cannot be exported.
 
 All 2,771 pinned cases execute through both the ordinary frontend and canonical interchange,
