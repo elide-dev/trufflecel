@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.19.0](https://github.com/elide-dev/trufflecel/compare/v0.18.0...v0.19.0) (2026-12-18)
+
+### Debugging and dependencies
+
+* Step backward through deterministic CEL expressions with a loopback DAP launcher. A separate Linux AMD64 example saves a paused evaluation and resumes it in fresh processes. Both are development tools. See the [debugging guide](https://github.com/elide-dev/trufflecel/blob/v0.19.0/docs/INSTRUMENTATION.md) for replay and checkpoint constraints.
+* Update GraalVM and Truffle to 25.7.0-elide.8, TruffleData to 0.28.0 and the API doclet to 0.10.0. The debugger uses replay and DAP 25.7.0-elide.8.1.
+
+### Bug fixes and compatibility
+
+* Cap counted regex expansion at 100,000 units before RE2/J compilation ([#168](https://github.com/elide-dev/trufflecel/issues/168)).
+* Propagate trace listener failures through CEL error handlers ([#176](https://github.com/elide-dev/trufflecel/issues/176)).
+* Accept null elements in nullable unsigned TruffleData arrays ([#281](https://github.com/elide-dev/trufflecel/issues/281)).
+* Preserve protobuf map defaults and extension field reads and presence checks. External consumers of exported extension expressions need support for `proto.@getExt` and `proto.@hasExt` ([#285](https://github.com/elide-dev/trufflecel/issues/285)).
+* Reject duplicate object fields and calls that would reparse as standard macros. Dotted names can still depend on the environment ([#170](https://github.com/elide-dev/trufflecel/issues/170)).
+
 ## [0.18.0](https://github.com/elide-dev/trufflecel/compare/v0.17.0...v0.18.0) (2026-12-17)
 
 
