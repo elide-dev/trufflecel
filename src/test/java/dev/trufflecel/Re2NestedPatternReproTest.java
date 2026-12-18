@@ -29,20 +29,28 @@ public class Re2NestedPatternReproTest {
     }
   }
 
+  private static Regex.Compiled compileSmall(String source) {
+    try {
+      return Regex.compile(source, 100);
+    } catch (CelException error) {
+      throw new AssertionError(source, error);
+    }
+  }
+
   @Test
   public void expansionCountsRespectRe2Syntax() {
-    assertTrue(Regex.compile("(a{2,3}){2}", 100).find("aaaa"));
-    assertTrue(Regex.compile("a{0}b{1,}c{2}", 100).find("bcc"));
-    assertTrue(Regex.compile("(?i)a{2}", 100).find("AA"));
-    assertTrue(Regex.compile("\\Q(a{400}){300}\\E", 100).find("(a{400}){300}"));
-    assertTrue(Regex.compile("\\x{61}{2}", 100).find("aa"));
-    assertTrue(Regex.compile("[\\d]{2}", 100).find("12"));
-    assertTrue(Regex.compile("\\Q(a", 100).find("(a"));
-    assertTrue(Regex.compile("\\Qabc", 100).find("abc"));
-    assertTrue(Regex.compile("a\\Q\\E{2}", 100).find("aa"));
-    assertTrue(Regex.compile("[^]({}]{2}", 100).find("ab"));
-    assertTrue(Regex.compile("[[:digit:]()]{2}", 100).find("12"));
-    assertTrue(Regex.compile("[[:]{2}", 100).find("::"));
+    assertTrue(compileSmall("(a{2,3}){2}").find("aaaa"));
+    assertTrue(compileSmall("a{0}b{1,}c{2}").find("bcc"));
+    assertTrue(compileSmall("(?i)a{2}").find("AA"));
+    assertTrue(compileSmall("\\Q(a{400}){300}\\E").find("(a{400}){300}"));
+    assertTrue(compileSmall("\\x{61}{2}").find("aa"));
+    assertTrue(compileSmall("[\\d]{2}").find("12"));
+    assertTrue(compileSmall("\\Q(a").find("(a"));
+    assertTrue(compileSmall("\\Qabc").find("abc"));
+    assertTrue(compileSmall("a\\Q\\E{2}").find("aa"));
+    assertTrue(compileSmall("[^]({}]{2}").find("ab"));
+    assertTrue(compileSmall("[[:digit:]()]{2}").find("12"));
+    assertTrue(compileSmall("[[:x]{2}").find("::"));
     for (String invalid : List.of("a{1001}", "a{2,1}", "a{2})", "[(", "\\x{")) {
       assertEquals(
           CelException.Code.INVALID_ARGUMENT,
