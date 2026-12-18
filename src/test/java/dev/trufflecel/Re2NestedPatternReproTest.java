@@ -13,6 +13,43 @@ import org.junit.Test;
 
 public class Re2NestedPatternReproTest {
 
+  @Test
+  public void countedExpansionIsBoundedBeforeCompilation() {
+    var env = Cel.newBuilder().variable("p", CelType.STRING).build();
+    String pattern = "(a{400}){300}";
+    assertEquals(
+        CelException.Code.RESOURCE_EXHAUSTED,
+        assertThrows(CelException.class, () -> env.compile("'a'.matches('" + pattern + "')"))
+            .code());
+    var program = env.compile("'a'.matches(p)");
+    for (String input : List.of(pattern, "(a{400,}){1,300}", "(a{400})(?i){300}")) {
+      var error = assertThrows(CelException.class, () -> program.evaluate(Map.of("p", input)));
+      assertEquals(CelException.Code.RESOURCE_EXHAUSTED, error.code());
+      assertTrue(error.getMessage().contains("expansion limit"));
+    }
+  }
+
+  @Test
+  public void expansionCountsRespectRe2Syntax() {
+    assertTrue(Regex.compile("(a{2,3}){2}", 100).find("aaaa"));
+    assertTrue(Regex.compile("a{0}b{1,}c{2}", 100).find("bcc"));
+    assertTrue(Regex.compile("(?i)a{2}", 100).find("AA"));
+    assertTrue(Regex.compile("\\Q(a{400}){300}\\E", 100).find("(a{400}){300}"));
+    assertTrue(Regex.compile("\\x{61}{2}", 100).find("aa"));
+    assertTrue(Regex.compile("[\\d]{2}", 100).find("12"));
+    assertTrue(Regex.compile("\\Q(a", 100).find("(a"));
+    assertTrue(Regex.compile("\\Qabc", 100).find("abc"));
+    assertTrue(Regex.compile("a\\Q\\E{2}", 100).find("aa"));
+    assertTrue(Regex.compile("[^]({}]{2}", 100).find("ab"));
+    assertTrue(Regex.compile("[[:digit:]()]{2}", 100).find("12"));
+    assertTrue(Regex.compile("[[:]{2}", 100).find("::"));
+    for (String invalid : List.of("a{1001}", "a{2,1}", "a{2})", "[(", "\\x{")) {
+      assertEquals(
+          CelException.Code.INVALID_ARGUMENT,
+          assertThrows(CelException.class, () -> Regex.compile(invalid, 100)).code());
+    }
+  }
+
   private static String nested(int depth) {
     return "(".repeat(depth) + "a" + ")".repeat(depth);
   }
