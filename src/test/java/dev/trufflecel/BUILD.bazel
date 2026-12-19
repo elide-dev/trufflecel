@@ -777,6 +777,17 @@ java_test(
 )
 
 java_test(
+    name = "re2FlatPatternRepro",
+    srcs = ["Re2FlatPatternReproTest.java"],
+    test_class = "dev.trufflecel.Re2FlatPatternReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "optionalValue",
     srcs = ["OptionalValueTest.java"],
     test_class = "dev.trufflecel.OptionalValueTest",
