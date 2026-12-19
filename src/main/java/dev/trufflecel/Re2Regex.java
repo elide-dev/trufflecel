@@ -112,12 +112,26 @@ final class Re2Regex {
     @Override
     @TruffleBoundary
     public boolean find(String text) {
-      return pattern.matcher(text).find();
+      try {
+        return pattern.matcher(text).find();
+      } catch (StackOverflowError unused) {
+        throw Values.error(
+            CelException.Code.RESOURCE_EXHAUSTED, "regex pattern complexity limit exceeded");
+      }
     }
 
     @Override
     @TruffleBoundary
     public Object apply(String name, Object[] arguments, EvalContext context) {
+      try {
+        return applyImpl(name, arguments, context);
+      } catch (StackOverflowError unused) {
+        throw Values.error(
+            CelException.Code.RESOURCE_EXHAUSTED, "regex pattern complexity limit exceeded");
+      }
+    }
+
+    private Object applyImpl(String name, Object[] arguments, EvalContext context) {
       String text = (String) arguments[0];
       var matcher = pattern.matcher(text);
       if (name.equals("regex.replace")) {
