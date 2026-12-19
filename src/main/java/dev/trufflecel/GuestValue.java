@@ -74,7 +74,15 @@ final class GuestValue implements TruffleObject {
       InteropLibrary host = InteropLibrary.getUncached(value);
       if (host.isHostObject(value)) {
         Object hostObject = host.asHostObject(value);
-        if (isHostDataContainer(hostObject)) value = hostObject;
+        // Engine output records (OptionalValue, Unknown, UInt) are plain Java records, not host
+        // data containers, and under restrictive host access they expose no readable interop
+        // members, so they would otherwise be rejected as "unsupported CEL input". Unwrap them
+        // from the host-object wrapper so the instanceof checks below convert them through
+        // Values.in, mirroring the Map-based binding path (Program.evaluate(Map)).
+        if (isHostDataContainer(hostObject)
+            || hostObject instanceof OptionalValue
+            || hostObject instanceof Unknown
+            || hostObject instanceof UInt) value = hostObject;
       }
     }
     if (value instanceof AbstractRow row) {
@@ -142,6 +150,12 @@ final class GuestValue implements TruffleObject {
     if (value instanceof float[] arr)
       return primitiveList(arr.length, i -> (double) arr[i], remaining);
     if (value instanceof double[] arr) return primitiveList(arr.length, i -> arr[i], remaining);
+    // Engine output records (OptionalValue, Unknown, UInt) are plain Java records with no interop
+    // exports; under restrictive host access they present as opaque host objects that expose no
+    // members. Convert them through Values.in so they bind via the polyglot path exactly as they
+    // do through Program.evaluate(Map), instead of falling through to the rejection guard below.
+    if (value instanceof OptionalValue || value instanceof Unknown || value instanceof UInt)
+      return Values.in(value);
     InteropLibrary lib = InteropLibrary.getUncached(value);
     if (lib.isNull(value)) return CelNull.INSTANCE;
     if (lib.isBoolean(value)) return lib.asBoolean(value);

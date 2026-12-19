@@ -1073,6 +1073,18 @@ java_test(
 )
 
 java_test(
+    name = "engineResultPolyglotBinding",
+    srcs = ["EngineResultPolyglotBindingTest.java"],
+    test_class = "dev.trufflecel.EngineResultPolyglotBindingTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+        "@maven//:org_graalvm_polyglot_polyglot",
+    ],
+)
+
+java_test(
     name = "protoHasExtPartialRepro",
     srcs = ["ProtoHasExtPartialReproTest.java"],
     test_class = "dev.trufflecel.ProtoHasExtPartialReproTest",
