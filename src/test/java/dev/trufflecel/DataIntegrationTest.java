@@ -727,6 +727,10 @@ public class DataIntegrationTest {
     // Sanity: same-schema rows still compare equal.
     Object childC = childType.construct(Map.of("id", 7L));
     assertTrue(Values.equal(childA, childC));
+    // An AbstractRow compared against a non-row operand must short-circuit the AbstractRow
+    // branch (a is a row, b is not) and fall through to Object.equals, which returns false.
+    // This covers the AbstractRow instanceof sub-condition's false side on `b`.
+    assertFalse(Values.equal(childA, 7L));
 
     // Presence mismatch inside a direct Values.equal of two AbstractRows: one nested field
     // present on one side, absent on the other. Use a schema with an optional field so a row
