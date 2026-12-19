@@ -325,7 +325,15 @@ public class BoundaryTest {
             "google.protobuf.Duration{seconds: dyn('a')}",
             "google.protobuf.Timestamp{seconds: dyn(1u)}",
             "google.protobuf.Any{type_url: dyn(1)}",
-            "google.protobuf.FieldMask{paths: dyn(1)}")) {
+            "google.protobuf.FieldMask{paths: dyn(1)}",
+            // Ill-typed FieldMask list elements (dyn-typed lists) previously slipped through
+            // Object::toString and produced garbage strings instead of a CEL error.
+            "google.protobuf.FieldMask{paths: dyn([1, 2])}",
+            "google.protobuf.FieldMask{paths: dyn([1, true, null])}",
+            "google.protobuf.FieldMask{paths: dyn([null])}",
+            // Mixed static lists widen to list(dyn) in the checker and so also reach the factory.
+            "google.protobuf.FieldMask{paths: ['a', 1]}",
+            "google.protobuf.FieldMask{paths: ['a', null]}")) {
       assertEquals(
           source,
           CelException.Code.INVALID_ARGUMENT,
