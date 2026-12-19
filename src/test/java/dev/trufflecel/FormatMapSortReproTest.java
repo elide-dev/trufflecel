@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 import org.junit.Test;
 
@@ -15,7 +16,7 @@ public class FormatMapSortReproTest {
 
   /** Format a single map argument through the {@code %s} clause of the format extension. */
   private static String fmt(String expr) {
-    return (String) Cel.compile(expr).evaluate();
+    return requireNonNull((String) Cel.compile(expr).evaluate());
   }
 
   /** The headline reproduction: {@code "a"} is a prefix of {@code "a0"}. */
