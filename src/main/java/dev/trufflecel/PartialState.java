@@ -16,7 +16,7 @@ final class PartialState {
 
   static final NoOverride NONE = NoOverride.NONE;
 
-  record Slot(Object value, Attribute attribute) {}
+  record Slot(Object value, Attribute attribute, boolean walked) {}
 
   /**
    * A failed attribute read carried through later SELECT/INDEX hops while its path may still reach
@@ -33,9 +33,11 @@ final class PartialState {
 
   private final PartialActivation activation;
   private final String container;
-  // Whether the most recent root read walked the container. Set by EvalContext.rootBinding; field
-  // accesses retain the root read's value. Absolute (".x") and checker-resolved reads don't walk,
-  // so their candidate list is the bare name alone, matching plain (non-container) evaluation.
+  // Whether the root read that established {@link #attribute} walked the container. Carried with
+  // the attribute path (saved into {@link Slot}, cached by {@code cel.bind}/{@code cel.block} and
+  // comprehensions) so a hop is pattern-matched with its own root read's walk state, never an
+  // unrelated sibling's. Absolute (".x") and checker-resolved reads don't walk, so their candidate
+  // list is the bare name alone, matching plain (non-container) evaluation.
   boolean walked;
   @Nullable Attribute attribute;
 
