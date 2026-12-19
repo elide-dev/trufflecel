@@ -3,6 +3,7 @@ package dev.trufflecel;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -54,6 +55,7 @@ public class EngineResultPolyglotBindingTest {
       try (Context context = builder(allAccess).build()) {
         Object result = Cel.compile("optional.of(null)").evaluate();
         assertTrue(result instanceof OptionalValue);
+        assertNotNull(result);
         assertNull(((OptionalValue) result).value());
         var bindings = context.getBindings("cel");
         bindings.putMember("x", result);
@@ -70,6 +72,7 @@ public class EngineResultPolyglotBindingTest {
       try (Context context = builder(allAccess).build()) {
         Object result = Cel.compile("optional.of(b'abc')").evaluate();
         assertTrue(result instanceof OptionalValue);
+        assertNotNull(result);
         assertTrue(((OptionalValue) result).value() instanceof byte[]);
         var bindings = context.getBindings("cel");
         bindings.putMember("x", result);
@@ -84,6 +87,7 @@ public class EngineResultPolyglotBindingTest {
       try (Context context = builder(allAccess).build()) {
         Object result = Cel.compile("optional.none()").evaluate();
         assertTrue(result instanceof OptionalValue);
+        assertNotNull(result);
         assertFalse(((OptionalValue) result).present());
         var bindings = context.getBindings("cel");
         bindings.putMember("x", result);
@@ -150,12 +154,10 @@ public class EngineResultPolyglotBindingTest {
     for (boolean allAccess : List.of(true, false)) {
       try (Context context = builder(allAccess).build()) {
         var bindings = context.getBindings("cel");
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> bindings.putMember("bd", new java.math.BigDecimal("1.5")));
-        assertThrows(
-            IllegalArgumentException.class,
-            () -> bindings.putMember("ld", java.time.LocalDate.of(2020, 1, 1)));
+        var bd = new java.math.BigDecimal("1.5");
+        var ld = java.time.LocalDate.of(2020, 1, 1);
+        assertThrows(IllegalArgumentException.class, () -> bindings.putMember("bd", bd));
+        assertThrows(IllegalArgumentException.class, () -> bindings.putMember("ld", ld));
         assertFalse(bindings.hasMember("bd"));
         assertFalse(bindings.hasMember("ld"));
         // Subsequent valid binding still works after rejected ones.
@@ -169,7 +171,8 @@ public class EngineResultPolyglotBindingTest {
   public void opaqueHostObjectStillRejectedUnderRestrictiveAccess() {
     try (Context context = builder(false).build()) {
       var bindings = context.getBindings("cel");
-      assertThrows(IllegalArgumentException.class, () -> bindings.putMember("o", new Object()));
+      var opaque = new Object();
+      assertThrows(IllegalArgumentException.class, () -> bindings.putMember("o", opaque));
       assertFalse(bindings.hasMember("o"));
     }
   }
