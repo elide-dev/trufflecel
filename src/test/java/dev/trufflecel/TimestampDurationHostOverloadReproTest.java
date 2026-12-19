@@ -192,4 +192,62 @@ public final class TimestampDurationHostOverloadReproTest {
     assertEquals(HOST_TIMESTAMP, program.evaluate());
     assertEquals(Instant.ofEpochSecond(5), env.compile("timestamp(5)").evaluate());
   }
+
+  // A registered ObjectType adapter that rejects the constant String argument must be skipped by
+  // the gate's adapter loop (its accepts()==false branch is taken and the loop falls through
+  // without refining the type), so the constant keeps its raw String type and a timestamp(string)
+  // host overload still wins dispatch under STRICT — the gate must not falsely reject the literal
+  // merely because a non-matching adapter is registered.
+  @Test
+  public void nonAcceptingAdapterIsSkippedAndStringHostOverloadWinsDispatch() {
+    Environment env =
+        Cel.newBuilder()
+            .validation(Environment.Validation.STRICT)
+            .objectType(numberedAdapter())
+            .function(
+                "timestamp",
+                "custom_timestamp_string",
+                false,
+                List.of(CelType.STRING),
+                CelType.TIMESTAMP,
+                args -> HOST_TIMESTAMP)
+            .build();
+    Program program = env.compile("timestamp('garbage')");
+    assertEquals(HOST_TIMESTAMP, program.evaluate());
+  }
+
+  /** Adapter that treats only {@link Long} values as the {@code numbered} runtime type. */
+  private static ObjectType numberedAdapter() {
+    return new ObjectType() {
+      @Override
+      public String name() {
+        return "numbered";
+      }
+
+      @Override
+      public Map<String, CelType> fields() {
+        return Map.of();
+      }
+
+      @Override
+      public Object construct(Map<String, Object> fields) {
+        throw new UnsupportedOperationException("numbered is not constructible");
+      }
+
+      @Override
+      public Object get(Object value, String field) {
+        throw new UnsupportedOperationException("numbered has no fields");
+      }
+
+      @Override
+      public boolean has(Object value, String field) {
+        return false;
+      }
+
+      @Override
+      public boolean accepts(Object value) {
+        return value instanceof Long;
+      }
+    };
+  }
 }
