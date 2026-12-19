@@ -109,7 +109,7 @@ public class Re2FlatPatternReproTest {
     var env = Cel.newBuilder().variable("s", CelType.STRING).variable("p", CelType.STRING).build();
     var program = env.compile("regex.extract(s, p)");
     var bindings = Map.<String, Object>of("s", "x", "p", flatAnchors());
-    var thrown = evalAsyncOnStack(program, bindings, 512L * 1024L);
+    var thrown = evalAsyncOnStack(program, bindings, 128L * 1024L);
     assertNotNull("small-stack async evaluation must throw", thrown);
     assertTrue(
         "expected ExecutionException, got " + thrown.getClass(),
