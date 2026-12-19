@@ -1073,6 +1073,30 @@ java_test(
 )
 
 java_test(
+    name = "pojoSnapshotHostFunctionRepro",
+    srcs = ["PojoSnapshotHostFunctionReproTest.java"],
+    test_class = "dev.trufflecel.PojoSnapshotHostFunctionReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "protoHostFunctionOverload",
+    srcs = ["ProtoHostFunctionOverloadTest.java"],
+    test_class = "dev.trufflecel.ProtoHostFunctionOverloadTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "protoHasExtPartialRepro",
     srcs = ["ProtoHasExtPartialReproTest.java"],
     test_class = "dev.trufflecel.ProtoHasExtPartialReproTest",
