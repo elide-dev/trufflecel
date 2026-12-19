@@ -766,6 +766,17 @@ java_test(
 )
 
 java_test(
+    name = "timestampDurationHostOverloadRepro",
+    srcs = ["TimestampDurationHostOverloadReproTest.java"],
+    test_class = "dev.trufflecel.TimestampDurationHostOverloadReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "re2NestedPatternRepro",
     srcs = ["Re2NestedPatternReproTest.java"],
     test_class = "dev.trufflecel.Re2NestedPatternReproTest",

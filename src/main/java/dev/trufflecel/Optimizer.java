@@ -314,7 +314,15 @@ final class Optimizer {
       }
       default -> {}
     }
-    if (strict && literalConversion(n)) {
+    // STRICT literal validation: timestamp('...')/duration('...') with a constant string argument.
+    // The builtin converter is only on the evaluation path when no registered host overload wins
+    // dispatch for the argument; when a host binding matches (refining the constant through the
+    // same ObjectType adapters as FunctionOverloads.select) the builtin is never reached, so its
+    // parse failure is not a failure on any evaluation path and must not be reported. When no host
+    // binding matches the builtin remains the runtime fallback, so the validator still runs and
+    // rejects literals the builtin cannot parse. Mirrors the !customOverloads guard used by the
+    // matches precompilation below, refined to "host overload actually wins this call".
+    if (strict && literalConversion(n) && !hostOverloadAcceptsConstant(n)) {
       try {
         Functions.apply(n.name, new Object[] {n.children[0].value}, env);
       } catch (CelException e) {
@@ -493,6 +501,11 @@ final class Optimizer {
     // all-constant list, map or select, or a matches call whose receiver threw) that captured the
     // inner node's fresh exception on its own Fold. Dedupe the ancestor by code and message,
     // since the fold-time exception is a fresh instance with no shared identity.
+    //
+    // The literal conversion validator above runs precisely for the foldable timestamp/duration
+    // calls that reach this dedupe (a host overload on the name makes the call impure, so it is
+    // never folded and never reaches report; without a host overload the validator always ran), so
+    // literalConversion(n) still suppresses only defects the validator already reported.
     if ((n instanceof MatchesNode matches && matches.error == error)
         || literalConversion(n)
         || alreadyReported(error)) return;
@@ -506,6 +519,33 @@ final class Optimizer {
         && n.children.length == 1
         && n.children[0].kind == ExprNode.Kind.CONSTANT
         && n.children[0].value instanceof String;
+  }
+
+  /**
+   * Whether a registered host overload accepts {@code n}'s constant string argument and therefore
+   * wins runtime dispatch, so the builtin converter is never reached. Mirrors the single-argument
+   * refinement performed by {@link FunctionOverloads#select} (adapter refinement through {@link
+   * Environment#runtimeObjectTypes}, then {@link FunctionOverloads#matches} for each registered
+   * signature), so the plan-time decision to skip the builtin literal validator matches the runtime
+   * decision to dispatch to the host binding instead of the builtin. Called only for nodes
+   * satisfying {@link #literalConversion}.
+   */
+  private boolean hostOverloadAcceptsConstant(ExprNode n) {
+    var signatures = env.overloads.get(n.name);
+    if (signatures == null) return false;
+    // literalConversion guarantees the child is a CONSTANT holding a non-null String.
+    Object argument = Objects.requireNonNull(n.children[0].value);
+    CelType type = Values.type(argument);
+    for (ObjectType adapter : env.runtimeObjectTypes)
+      if (adapter.accepts(argument)) {
+        type = CelType.of(adapter.name());
+        break;
+      }
+    var types = List.of(type);
+    boolean receiver = Boolean.TRUE.equals(n.value);
+    for (var signature : signatures)
+      if (FunctionOverloads.matches(signature, receiver, types)) return true;
+    return false;
   }
 
   /** Remember a validator finding so a captured fold failure with the same defect is suppressed. */
