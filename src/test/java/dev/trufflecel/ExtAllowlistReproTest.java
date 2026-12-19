@@ -102,7 +102,8 @@ public class ExtAllowlistReproTest {
             .evaluationBudget(1000)
             .build();
     var ast = Ast.parse(permissive, "proto.getExt(m, ext.ext_x)");
-    var error = assertThrows(CelException.class, () -> ast.compile(hasExtOnly(type)));
+    var restricted = hasExtOnly(type);
+    var error = assertThrows(CelException.class, () -> ast.compile(restricted));
     assertEquals(CelException.Code.UNDECLARED, error.code());
     assertTrue(error.offset() >= 0);
   }
@@ -128,7 +129,9 @@ public class ExtAllowlistReproTest {
             -1,
             true,
             null);
-    var error = assertThrows(CelException.class, () -> Ast.of(select).compile(hasExtOnly(type)));
+    var restricted = hasExtOnly(type);
+    var ast = Ast.of(select);
+    var error = assertThrows(CelException.class, () -> ast.compile(restricted));
     assertEquals(CelException.Code.UNDECLARED, error.code());
   }
 
