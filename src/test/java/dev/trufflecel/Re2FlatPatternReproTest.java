@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 
 import java.util.List;
@@ -115,7 +116,7 @@ public class Re2FlatPatternReproTest {
       try {
         var thrown = assertThrows(ExecutionException.class, () -> future.get(30, TimeUnit.SECONDS));
         assertTrue(
-            "expected CelException cause, got " + thrown.getCause().getClass(),
+            "expected CelException cause, got " + requireNonNull(thrown.getCause()).getClass(),
             thrown.getCause() instanceof CelException);
         assertEquals(
             CelException.Code.RESOURCE_EXHAUSTED, ((CelException) thrown.getCause()).code());
