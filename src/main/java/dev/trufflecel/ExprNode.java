@@ -166,12 +166,19 @@ class ExprNode extends CelNode {
   }
 
   @Override
-  // The wrapper is new and not yet inserted, so no compiled code can have folded its flag.
+  // The wrapper is new and not yet inserted, so no compiled code has folded its fields.
   @SuppressWarnings("TruffleCompilationFinalWrite")
   public WrapperNode createWrapper(ProbeNode probe) {
     var wrapper = new ExprNodeWrapper(this, probe);
-    // Collection/object parents inspect this flag after executing a child through its probe.
+    // The generated wrapper delegates execute*/hasTag/getNodeObject to this node, but runtime code
+    // that reads an instrumented child's fields directly through the parent's @Children array (e.g.
+    // ComprehensionNode.executeComprehension reading children[3].kind) reads the wrapper's own
+    // copy, whose @CompilationFinal defaults come from the no-arg ExprNode() constructor. Propagate
+    // the construction-time metadata so such reads see the delegate's values, not the defaults.
     wrapper.optionalEntry = optionalEntry;
+    wrapper.kind = kind;
+    wrapper.name = name;
+    wrapper.value = value;
     return wrapper;
   }
 
