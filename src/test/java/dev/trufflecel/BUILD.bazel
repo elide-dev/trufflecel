@@ -1073,6 +1073,19 @@ java_test(
 )
 
 java_test(
+    name = "extAllowlistRepro",
+    srcs = ["ExtAllowlistReproTest.java"],
+    test_class = "dev.trufflecel.ExtAllowlistReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "protoHasExtPartialRepro",
     srcs = ["ProtoHasExtPartialReproTest.java"],
     test_class = "dev.trufflecel.ProtoHasExtPartialReproTest",
