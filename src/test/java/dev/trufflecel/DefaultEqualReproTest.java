@@ -47,7 +47,8 @@ public class DefaultEqualReproTest {
       }
 
       @Override
-      // NullAway: Map.get is nullable for absent keys; field access is not exercised by these tests.
+      // NullAway: Map.get is nullable for absent keys; field access is not exercised by these
+      // tests.
       @SuppressWarnings("NullAway")
       public Object get(Object value, String field) {
         return ((Map<?, ?>) value).get(field);
@@ -131,7 +132,8 @@ public class DefaultEqualReproTest {
   }
 
   @Test
-  // NullAway: deliberately passes null to check that the default does not dereference a null operand.
+  // NullAway: deliberately passes null to check that the default does not dereference a null
+  // operand.
   @SuppressWarnings("NullAway")
   public void defaultEqualDoesNotNpeOnNullFirstOperand() {
     ObjectType adapter = mapAdapter();
