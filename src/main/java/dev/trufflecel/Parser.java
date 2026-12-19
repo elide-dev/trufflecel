@@ -242,7 +242,7 @@ final class Parser {
       if (accept(".")) {
         boolean optional = accept("?");
         String name = identifier(true);
-        if (accept("(")) {
+        if (!optional && accept("(")) {
           var args = arguments(")");
           args.add(0, node);
           node = call(name, true, node.offset, args);
