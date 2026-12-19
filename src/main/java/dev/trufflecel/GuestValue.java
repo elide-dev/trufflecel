@@ -338,7 +338,7 @@ final class GuestValue implements TruffleObject {
   Object readArrayElement(long index) throws InvalidArrayIndexException {
     if (!isArrayElementReadable(index)) throw InvalidArrayIndexException.create(index);
     return value instanceof Bytes b
-        ? (long) (b.toByteArray()[(int) index] & 255)
+        ? (long) (b.arrayForRead()[(int) index] & 255)
         : wrap(((List<?>) value).get((int) index));
   }
 
