@@ -7,11 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 
@@ -107,23 +104,20 @@ public class Re2FlatPatternReproTest {
   }
 
   @Test
-  public void asyncFlatPatternEvaluationCompletesWithCelExceptionNotRawError() throws Exception {
+  public void asyncFlatPatternEvaluationCompletesWithCelExceptionNotRawError()
+      throws InterruptedException {
     var env = Cel.newBuilder().variable("s", CelType.STRING).variable("p", CelType.STRING).build();
     var program = env.compile("regex.extract(s, p)");
     var bindings = Map.<String, Object>of("s", "x", "p", flatAnchors());
-    try (var executor = Executors.newSingleThreadExecutor(new SmallStackFactory(512L * 1024L))) {
-      var future = program.evalAsync(bindings, executor);
-      try {
-        var thrown = assertThrows(ExecutionException.class, () -> future.get(30, TimeUnit.SECONDS));
-        assertTrue(
-            "expected CelException cause, got " + requireNonNull(thrown.getCause()).getClass(),
-            thrown.getCause() instanceof CelException);
-        assertEquals(
-            CelException.Code.RESOURCE_EXHAUSTED, ((CelException) thrown.getCause()).code());
-      } finally {
-        assertTrue("async future must complete even on a hostile pattern", future.isDone());
-      }
-    }
+    var thrown = evalAsyncOnStack(program, bindings, 512L * 1024L);
+    assertNotNull("small-stack async evaluation must throw", thrown);
+    assertTrue(
+        "expected ExecutionException, got " + thrown.getClass(),
+        thrown instanceof ExecutionException);
+    var cause = requireNonNull(((ExecutionException) thrown).getCause());
+    assertTrue(
+        "expected CelException cause, got " + cause.getClass(), cause instanceof CelException);
+    assertEquals(CelException.Code.RESOURCE_EXHAUSTED, ((CelException) cause).code());
   }
 
   @Test
@@ -195,17 +189,27 @@ public class Re2FlatPatternReproTest {
     return ref.get();
   }
 
-  private static final class SmallStackFactory implements ThreadFactory {
-    private final long stackSize;
-    private final AtomicInteger counter = new AtomicInteger();
-
-    SmallStackFactory(long stackSize) {
-      this.stackSize = stackSize;
-    }
-
-    @Override
-    public Thread newThread(Runnable r) {
-      return new Thread(null, r, "cel-async-" + counter.incrementAndGet(), stackSize);
-    }
+  private static Throwable evalAsyncOnStack(
+      Program program, Map<String, ?> bindings, long stackSize) throws InterruptedException {
+    var ref = new AtomicReference<Throwable>();
+    var done = new CountDownLatch(1);
+    var t =
+        new Thread(
+            null,
+            () -> {
+              try {
+                Executor inline = Runnable::run;
+                program.evalAsync(bindings, inline).get(30, TimeUnit.SECONDS);
+              } catch (Throwable e) {
+                ref.set(e);
+              } finally {
+                done.countDown();
+              }
+            },
+            "cel-async-" + stackSize,
+            stackSize);
+    t.start();
+    done.await(30, TimeUnit.SECONDS);
+    return ref.get();
   }
 }
