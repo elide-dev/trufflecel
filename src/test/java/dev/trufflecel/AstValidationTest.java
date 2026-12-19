@@ -247,6 +247,24 @@ public final class AstValidationTest {
     assertEquals(
         CelType.list(CelType.INT), parameterized.compile(Cel.newBuilder().build()).evaluate());
     assertThrows(IllegalArgumentException.class, parameterized::unparse);
+    for (String text :
+        List.of(
+            "\uD800",
+            "\uDC00",
+            "ab\uD800cd",
+            "ab\uDC00cd",
+            "ab\uD800",
+            "\uD800a",
+            "a\uD800b\uD800c",
+            "\uD83D\uD800")) {
+      Ast surrogate = Ast.of(Ast.Node.literal(text));
+      assertThrows(text, IllegalArgumentException.class, surrogate::unparse);
+    }
+    for (String text :
+        List.of("a", "\u007f", "\uD83D\uDE00", "a\uD83D\uDE00b", "\uD83D\uDE00\uD83E\uDD18")) {
+      Ast pair = Ast.of(Ast.Node.literal(text));
+      assertEquals(text, Cel.compile(pair.unparse()).evaluate());
+    }
   }
 
   @Test

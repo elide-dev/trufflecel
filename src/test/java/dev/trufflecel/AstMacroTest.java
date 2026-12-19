@@ -98,7 +98,9 @@ public final class AstMacroTest {
             CelType.INT,
             true,
             2L,
-            "\u007f")) {
+            "\u007f",
+            "\uD83D\uDE00",
+            "a\uD83D\uDE00b")) {
       Ast tree = Ast.of(Ast.Node.literal(value));
       assertEquals(value, tree.compile(DYNAMIC).evaluateInternal(Map.of()));
       assertEquals(value, DYNAMIC.compile(tree.unparse()).evaluateInternal(Map.of()));
