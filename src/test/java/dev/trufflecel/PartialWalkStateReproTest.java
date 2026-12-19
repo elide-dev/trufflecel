@@ -224,6 +224,26 @@ public final class PartialWalkStateReproTest {
     assertFalse(partial.isComplete());
   }
 
+  // --- cel.block: the cached attribute's walk state is restored on each binding read -----------
+
+  /**
+   * A {@code cel.block} initializer is a bare root read that walks the container; {@link
+   * ExprNode.BlockScope} caches its attribute path together with the walk state and restores both
+   * on each binding read, so a deep hop into the binding is pattern-matched with the initializer's
+   * own walk state. Mirrors {@link #bindBareInitializerSurfacesUnknownUnderContainerWalk} for the
+   * {@code cel.block} binding cache.
+   */
+  @Test
+  public void blockBareInitializerCachesWalkedAttributePath() {
+    Environment env = acme();
+    var pattern = AttributePattern.of("acme.m").qualify("k");
+    var activation = PartialActivation.of(Map.of("acme.m", map("k", 2L), "z", 1L), pattern);
+    var partial = env.parse("cel.block([m], cel.index(0).k)").partialEvaluate(activation);
+    assertNull(partial.error());
+    assertEquals(Unknown.of("m.k"), partial.value());
+    assertFalse(partial.isComplete());
+  }
+
   // --- Missing attribute: staleness previously threw UNDECLARED instead of an Unknown ----------
 
   /**
