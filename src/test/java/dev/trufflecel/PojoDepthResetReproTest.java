@@ -7,6 +7,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.Test;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Regression coverage for the depth counter resetting across {@link PojoType.Value} boundaries in
@@ -29,8 +30,9 @@ import org.junit.Test;
  * guard is the only defense once such a chain is bound (via {@link Activation#snapshot}, where
  * {@link Values#in} passes a {@link PojoType.Value} through unaudited).
  */
-// jspecify is not yet a dependency (dev.trufflecel is not @NullMarked package-by-package;
-// see docs/TRUFFLECHECK_BASELINE.md), so this top-level test class is not @NullMarked.
+// dev.trufflecel is not @NullMarked package-by-package (see docs/TRUFFLECHECK_BASELINE.md), so this
+// top-level test class is not @NullMarked; the @Nullable on the LinkedPojo.prev field below is the
+// only jspecify annotation used, narrowing that single host-typed field to the design's leaf sentinel.
 @SuppressWarnings("RequireExplicitNullMarking")
 public class PojoDepthResetReproTest {
 
@@ -42,7 +44,10 @@ public class PojoDepthResetReproTest {
    * exactly one shallow shell and construction never recurses into the prior levels.
    */
   private static final class LinkedPojo extends PojoType<Object> {
-    private PojoType.Value prev;
+    // Null leaf sentinel; assigned externally per wrap level in deepPojoChain below, and the
+    // == null arm distinguishes the leaf from its wraps. The declared type comes from the
+    // @NullMarked main package PojoType.Value, so the field is @Nullable to match the design.
+    @Nullable private PojoType.Value prev;
 
     LinkedPojo() {
       super("Linked", Map.of("next", CelType.DYN));
@@ -114,8 +119,8 @@ public class PojoDepthResetReproTest {
             .build();
     var program = env.compile("a == b");
     final PojoType.Value chain = deepPojoChain(Values.VALUES_DEPTH_LIMIT + 50);
-    var thrown =
-        assertThrows(CelException.class, () -> program.evaluate(Map.of("a", chain, "b", chain)));
+    var activation = Map.of("a", chain, "b", chain);
+    var thrown = assertThrows(CelException.class, () -> program.evaluate(activation));
     assertEquals(CelException.Code.RESOURCE_EXHAUSTED, thrown.code());
   }
 
