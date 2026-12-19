@@ -1,5 +1,6 @@
 package dev.trufflecel;
 
+import static java.util.Objects.requireNonNull;
 import static org.junit.Assert.*;
 import com.oracle.truffle.api.frame.VirtualFrame;
 import com.oracle.truffle.api.instrumentation.*;
@@ -155,10 +156,7 @@ public class InstrumentedConditionalStepUnknownReproTest {
   public void instrumentedConditionalStepKeepsUnknownCarry() {
     try (Context context = Context.newBuilder("cel").build()) {
       EventCounter counter =
-          context
-              .getEngine()
-              .getInstruments()
-              .get("cel-cond-step-repro")
+          requireNonNull(context.getEngine().getInstruments().get("cel-cond-step-repro"))
               .lookup(EventCounter.class);
       context.initialize("cel");
       context.enter();
@@ -193,7 +191,8 @@ public class InstrumentedConditionalStepUnknownReproTest {
     Object uninstrumentedUnknown = uninstrumented.evaluate(ROWS_WITH_UNKNOWN);
     Object uninstrumentedConcrete = uninstrumented.evaluate(CONCRETE_ROWS);
     try (Context context = Context.newBuilder("cel").build()) {
-      context.getEngine().getInstruments().get("cel-cond-step-repro").lookup(EventCounter.class);
+      requireNonNull(context.getEngine().getInstruments().get("cel-cond-step-repro"))
+          .lookup(EventCounter.class);
       context.initialize("cel");
       context.enter();
       try {
