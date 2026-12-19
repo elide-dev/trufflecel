@@ -32,7 +32,8 @@ import org.jspecify.annotations.Nullable;
  */
 // dev.trufflecel is not @NullMarked package-by-package (see docs/TRUFFLECHECK_BASELINE.md), so this
 // top-level test class is not @NullMarked; the @Nullable on the LinkedPojo.prev field below is the
-// only jspecify annotation used, narrowing that single host-typed field to the design's leaf sentinel.
+// only jspecify annotation used, narrowing that single host-typed field to the design's leaf
+// sentinel.
 @SuppressWarnings("RequireExplicitNullMarking")
 public class PojoDepthResetReproTest {
 
@@ -47,7 +48,7 @@ public class PojoDepthResetReproTest {
     // Null leaf sentinel; assigned externally per wrap level in deepPojoChain below, and the
     // == null arm distinguishes the leaf from its wraps. The declared type comes from the
     // @NullMarked main package PojoType.Value, so the field is @Nullable to match the design.
-    @Nullable private PojoType.Value prev;
+    private PojoType.@Nullable Value prev;
 
     LinkedPojo() {
       super("Linked", Map.of("next", CelType.DYN));
