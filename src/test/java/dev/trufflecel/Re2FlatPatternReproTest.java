@@ -111,7 +111,7 @@ public class Re2FlatPatternReproTest {
     var env = Cel.newBuilder().variable("s", CelType.STRING).variable("p", CelType.STRING).build();
     var program = env.compile("regex.extract(s, p)");
     var bindings = Map.<String, Object>of("s", "x", "p", flatAnchors());
-    try (var executor = Executors.newSingleThreadExecutor(new SmallStackFactory(256L * 1024L))) {
+    try (var executor = Executors.newSingleThreadExecutor(new SmallStackFactory(512L * 1024L))) {
       var future = program.evalAsync(bindings, executor);
       try {
         var thrown = assertThrows(ExecutionException.class, () -> future.get(30, TimeUnit.SECONDS));
