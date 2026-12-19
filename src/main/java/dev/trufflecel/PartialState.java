@@ -57,14 +57,36 @@ final class PartialState {
         : List.of(path.variable());
   }
 
+  /**
+   * Whether a stored resolution key covers a read path: the key's root variable is a
+   * container-resolution candidate name of the read path's root variable (or the bare name when the
+   * read did not walk the container) and the key's qualifiers prefix the path's qualifiers. Mirrors
+   * {@link Attribute#prefixOf} but is candidate-aware on the binding side, matching the
+   * container-candidate acceptance in {@link PartialActivation#resolve} and {@link #candidates}, so
+   * a resolution supplied under any accepted spelling (bare or container-qualified) binds a
+   * parse-only read whose root variable stays bare rather than silently no-op-ing the retry loop.
+   */
+  private static boolean covers(
+      Attribute candidate, Attribute path, List<String> candidateVariables) {
+    if (!candidateVariables.contains(candidate.variable())
+        || candidate.qualifiers().size() > path.qualifiers().size()) return false;
+    for (int i = 0; i < candidate.qualifiers().size(); i++)
+      if (!Attribute.same(candidate.qualifiers().get(i), path.qualifiers().get(i))) return false;
+    return true;
+  }
+
   @TruffleBoundary
   Object override(@Nullable Attribute path, boolean presence) {
     attribute = path;
     if (path == null) return NONE;
+    // Computed once: the candidate names a resolution key's root variable may be spelled under
+    // for the read path, mirroring the acceptance side so accepted supplies (bare or
+    // container-qualified) bind a parse-only read whose root variable stays bare.
+    List<String> candidateVariables = candidates(path);
     Attribute parent = null;
     // Resolution insertion order places ancestors before any retained child refinements.
     for (Attribute candidate : activation.resolutions.keySet())
-      if (candidate.prefixOf(path)) parent = candidate;
+      if (covers(candidate, path, candidateVariables)) parent = candidate;
     // A resolved ancestor has already supplied the receiver to its selector. Let the normal
     // selector read it once, preserving optional access, presence and adapter callback semantics.
     if (parent != null)
@@ -72,7 +94,6 @@ final class PartialState {
           ? presence ? true : Values.present(activation.resolutions, parent)
           : NONE;
     Unknown unknown = null;
-    List<String> candidateVariables = candidates(path);
     for (AttributePattern pattern : activation.patterns)
       if (pattern.matches(path, candidateVariables)) {
         var root =
@@ -105,8 +126,9 @@ final class PartialState {
   }
 
   private boolean resolved(Attribute path) {
+    List<String> candidateVariables = candidates(path);
     for (Attribute candidate : activation.resolutions.keySet())
-      if (candidate.prefixOf(path)) return true;
+      if (covers(candidate, path, candidateVariables)) return true;
     return false;
   }
 
