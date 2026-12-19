@@ -175,7 +175,8 @@ public final class CanonicalAst {
       if (call.kind != ExprNode.Kind.CALL)
         throw new IllegalArgumentException("macro_calls must contain call expressions");
       node.macroCall = Ast.snapshot(call);
-    } else for (ExprNode child : node.children) attachMacroCalls(child, reader);
+    }
+    for (ExprNode child : node.children) attachMacroCalls(child, reader);
   }
 
   /** Rename only schema identity: v1alpha1 AST payloads have the same protobuf wire contract. */

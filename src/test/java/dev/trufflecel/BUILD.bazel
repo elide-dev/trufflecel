@@ -1073,6 +1073,19 @@ java_test(
 )
 
 java_test(
+    name = "nestedMacroRepro",
+    srcs = ["NestedMacroReproTest.java"],
+    test_class = "dev.trufflecel.NestedMacroReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
     name = "protoHasExtPartialRepro",
     srcs = ["ProtoHasExtPartialReproTest.java"],
     test_class = "dev.trufflecel.ProtoHasExtPartialReproTest",
