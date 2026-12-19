@@ -200,6 +200,9 @@ public class Re2FlatPatternReproTest {
               try {
                 Executor inline = Runnable::run;
                 program.evalAsync(bindings, inline).get(30, TimeUnit.SECONDS);
+              } catch (InterruptedException e) {
+                ref.set(e);
+                Thread.currentThread().interrupt();
               } catch (Throwable e) {
                 ref.set(e);
               } finally {
