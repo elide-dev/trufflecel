@@ -579,8 +579,8 @@ final class Values {
       var yf = y.fields();
       if (xf.size() != yf.size()) return false;
       for (var entry : xf.entrySet())
-        if (!yf.containsKey(entry.getKey()) || !equal(entry.getValue(), yf.get(entry.getKey()), 0))
-          return false;
+        if (!yf.containsKey(entry.getKey())
+            || !equal(entry.getValue(), yf.get(entry.getKey()), depth + 1)) return false;
       return true;
     }
     return a.equals(b);
@@ -662,8 +662,9 @@ final class Values {
     if (a instanceof PojoType.Value x && b instanceof PojoType.Value y) {
       // PojoType.Value fields are built through Values.in with scalar-validated leaves, so they
       // never contain an Unknown sentinel; delegate to the boolean structural equality, which
-      // also recurses through nested pojo/list/map fields via the unchanged Values.equal.
-      return equal(x, y);
+      // also recurses through nested pojo/list/map fields via the unchanged Values.equal, carrying
+      // the accumulated depth so a deep pojo chain still trips VALUES_DEPTH_LIMIT.
+      return equal(x, y, depth);
     }
     return equal(a, b);
   }
