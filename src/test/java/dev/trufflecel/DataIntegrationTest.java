@@ -538,4 +538,209 @@ public class DataIntegrationTest {
         assertThrows(CelException.class, () -> requiredType.construct(Map.of("vals", requiredList)))
             .code());
   }
+
+  // A nested RECORD cell is an AbstractRow, and truffledata-core's AbstractRow/Batch$Row declare
+  // no equals override. Before the fix, DataType.equal compared nested RECORD cells through the
+  // registry-free Values.equal, which fell through to Object.equals (reference identity). Two
+  // structurally identical rows whose nested RECORD cells were distinct-but-equal instances
+  // compared unequal; the result flipped purely on object identity of the nested cell.
+  @Test
+  public void nestedRecordEqualityIsStructural() {
+    Schema childSchema = new Schema("Child", List.of(Field.requiredLong("id")));
+    var childType = new DataType("Child", childSchema);
+    Schema parentSchema =
+        Schema.of(
+            Field.requiredLong("id"),
+            new Field(
+                "child", Field.Kind.RECORD, false, false, Constraints.NONE.withRecordType("Child")),
+            new Field("dyn", Field.Kind.RECORD, false, false));
+    var parentType = new DataType("Parent", parentSchema);
+
+    // Two distinct but structurally equal child instances (each construct allocates a fresh row).
+    Object childA = childType.construct(Map.of("id", 7L));
+    Object childB = childType.construct(Map.of("id", 7L));
+    assertNotSame(childA, childB);
+    // Sanity: the child rows themselves compare equal through their own adapter.
+    assertTrue(childType.equal(childA, childB));
+
+    // Parent rows whose nested RECORD cells are distinct-but-equal instances.
+    Object rowA = parentType.construct(Map.of("id", 1L, "child", childA, "dyn", childA));
+    Object rowB = parentType.construct(Map.of("id", 1L, "child", childB, "dyn", childB));
+    assertNotSame(rowA, rowB);
+    assertNotSame(parentType.get(rowA, "child"), parentType.get(rowB, "child"));
+    // The bug: this was false because the nested cell comparison used reference identity.
+    assertTrue(parentType.equal(rowA, rowB));
+    // Reflexivity (the case that worked before the fix).
+    assertTrue(parentType.equal(rowA, rowA));
+    // Sharing the same child instance must also compare equal.
+    Object rowShared = parentType.construct(Map.of("id", 1L, "child", childA, "dyn", childA));
+    assertTrue(parentType.equal(rowA, rowShared));
+    // Differing nested content must still be unequal.
+    Object childC = childType.construct(Map.of("id", 8L));
+    Object rowC = parentType.construct(Map.of("id", 1L, "child", childC, "dyn", childC));
+    assertFalse(parentType.equal(rowA, rowC));
+    // Differing outer scalar must be unequal.
+    Object rowD = parentType.construct(Map.of("id", 2L, "child", childA, "dyn", childA));
+    assertFalse(parentType.equal(rowA, rowD));
+    // Direct Values.equal on two distinct-but-equal AbstractRow cells must be structural.
+    assertTrue(Values.equal(childA, childB));
+
+    // End-to-end through the guest == / != / in operators.
+    var env =
+        Cel.newBuilder()
+            .objectType(childType)
+            .objectType(parentType)
+            .variable("a", CelType.of("Parent"))
+            .variable("b", CelType.of("Parent"))
+            .build();
+    var bindings = Map.<String, Object>of("a", rowA, "b", rowB);
+    assertTrue(env.compile("a == b").test(bindings));
+    assertFalse(env.compile("a != b").test(bindings));
+    assertTrue(env.compile("a == a").test(bindings));
+    assertTrue(env.compile("a.id == b.id").test(bindings));
+    assertTrue(env.compile("a.child == b.child").test(bindings));
+    assertTrue(env.compile("a.dyn == b.dyn").test(bindings));
+    assertTrue(env.compile("a.child.id == b.child.id").test(bindings));
+    assertTrue(env.compile("a in [b]").test(bindings));
+    assertTrue(env.compile("a.child in [b.child]").test(bindings));
+    assertFalse(env.compile("a == b").test(Map.of("a", rowA, "b", rowC)));
+    assertTrue(env.compile("a != b").test(Map.of("a", rowA, "b", rowC)));
+  }
+
+  // RECORD-inside-RECORD: the structural recursion must reach nested rows at arbitrary depth,
+  // not just one level. Before the fix, each level fell through to Object.equals.
+  @Test
+  public void deeplyNestedRecordEqualityIsStructural() {
+    Schema grandchildSchema = new Schema("Grandchild", List.of(Field.requiredLong("id")));
+    var grandchildType = new DataType("Grandchild", grandchildSchema);
+    Schema childSchema =
+        new Schema(
+            "Child",
+            List.of(
+                Field.requiredLong("id"),
+                new Field(
+                    "inner",
+                    Field.Kind.RECORD,
+                    false,
+                    false,
+                    Constraints.NONE.withRecordType("Grandchild"))));
+    var childType = new DataType("Child", childSchema);
+    Schema parentSchema =
+        Schema.of(
+            Field.requiredLong("id"),
+            new Field(
+                "child",
+                Field.Kind.RECORD,
+                false,
+                false,
+                Constraints.NONE.withRecordType("Child")));
+    var parentType = new DataType("Parent", parentSchema);
+
+    // Distinct but structurally equal grandchild instances, nested two levels deep.
+    Object grandA = grandchildType.construct(Map.of("id", 99L));
+    Object grandB = grandchildType.construct(Map.of("id", 99L));
+    assertNotSame(grandA, grandB);
+    Object childA = childType.construct(Map.of("id", 7L, "inner", grandA));
+    Object childB = childType.construct(Map.of("id", 7L, "inner", grandB));
+    assertNotSame(childA, childB);
+    Object rowA = parentType.construct(Map.of("id", 1L, "child", childA));
+    Object rowB = parentType.construct(Map.of("id", 1L, "child", childB));
+    assertNotSame(rowA, rowB);
+
+    var env =
+        Cel.newBuilder()
+            .objectType(grandchildType)
+            .objectType(childType)
+            .objectType(parentType)
+            .variable("a", CelType.of("Parent"))
+            .variable("b", CelType.of("Parent"))
+            .build();
+    var bindings = Map.<String, Object>of("a", rowA, "b", rowB);
+    assertTrue(env.compile("a == b").test(bindings));
+    assertFalse(env.compile("a != b").test(bindings));
+    assertTrue(env.compile("a.child == b.child").test(bindings));
+    assertTrue(env.compile("a.child.inner == b.child.inner").test(bindings));
+    assertTrue(env.compile("a.child.inner.id == b.child.inner.id").test(bindings));
+    // Differing deep content must fail == .
+    Object grandC = grandchildType.construct(Map.of("id", 100L));
+    Object childC = childType.construct(Map.of("id", 7L, "inner", grandC));
+    Object rowC = parentType.construct(Map.of("id", 1L, "child", childC));
+    assertFalse(env.compile("a == b").test(Map.of("a", rowA, "b", rowC)));
+    assertTrue(parentType.equal(rowA, rowB));
+    assertFalse(parentType.equal(rowA, rowC));
+  }
+
+  // A nullable RECORD field must compare by presence/value, not assume the cell is present.
+  // Two rows both missing a nullable nested record are equal; one-missing/one-present are not.
+  @Test
+  public void nullableNestedRecordEqualityHandlesPresence() {
+    Schema childSchema = new Schema("Child", List.of(Field.requiredLong("id")));
+    var childType = new DataType("Child", childSchema);
+    Schema parentSchema =
+        Schema.of(
+            Field.requiredLong("id"),
+            new Field(
+                "child", Field.Kind.RECORD, false, true, Constraints.NONE.withRecordType("Child")));
+    var parentType = new DataType("Parent", parentSchema);
+    var env =
+        Cel.newBuilder()
+            .objectType(childType)
+            .objectType(parentType)
+            .variable("a", CelType.of("Parent"))
+            .variable("b", CelType.of("Parent"))
+            .build();
+    // Two rows both missing the nullable nested record are structurally equal.
+    Object noChildA = parentType.construct(Map.of("id", 1L));
+    Object noChildB = parentType.construct(Map.of("id", 1L));
+    assertNotSame(noChildA, noChildB);
+    assertTrue(parentType.equal(noChildA, noChildB));
+    assertTrue(env.compile("a == b").test(Map.of("a", noChildA, "b", noChildB)));
+    // One present, one missing: unequal.
+    Object childA = childType.construct(Map.of("id", 7L));
+    Object withChild = parentType.construct(Map.of("id", 1L, "child", childA));
+    assertFalse(parentType.equal(noChildA, withChild));
+    assertFalse(env.compile("a == b").test(Map.of("a", noChildA, "b", withChild)));
+    // Two rows with distinct-but-equal present nested records are equal.
+    Object childB = childType.construct(Map.of("id", 7L));
+    Object withChildB = parentType.construct(Map.of("id", 1L, "child", childB));
+    assertNotSame(childA, childB);
+    assertTrue(parentType.equal(withChild, withChildB));
+    assertTrue(env.compile("a == b").test(Map.of("a", withChild, "b", withChildB)));
+  }
+
+  // Covers the AbstractRow branch's schema-mismatch path (Values.equal returns false when two
+  // rows have different Schema instances) and the presence-mismatch path within a nested record
+  // comparison. These paths live in the registry-free Values.equal that DataType.equal routes
+  // field values through.
+  @Test
+  public void nestedRecordEqualityRejectsSchemaAndPresenceMismatch() {
+    Schema childSchema = new Schema("Child", List.of(Field.requiredLong("id")));
+    var childType = new DataType("Child", childSchema);
+    Schema otherChildSchema = new Schema("Other", List.of(Field.requiredLong("id")));
+    var otherChildType = new DataType("Other", otherChildSchema);
+    // Two rows with equal content but distinct Schema instances: Values.equal's AbstractRow
+    // branch must reject on schema identity (xs != ys), not fall through to Object.equals.
+    Object childA = childType.construct(Map.of("id", 7L));
+    Object childB = otherChildType.construct(Map.of("id", 7L));
+    assertNotSame(childA, childB);
+    assertFalse(Values.equal(childA, childB));
+    // Sanity: same-schema rows still compare equal.
+    Object childC = childType.construct(Map.of("id", 7L));
+    assertTrue(Values.equal(childA, childC));
+
+    // Presence mismatch inside a direct Values.equal of two AbstractRows: one nested field
+    // present on one side, absent on the other. Use a schema with an optional field so a row
+    // can be built missing it.
+    Schema schema =
+        Schema.of(Field.requiredLong("id"), new Field("opt", Field.Kind.STRING, false, true));
+    var type = new DataType("Row", schema);
+    Object present = type.construct(Map.of("id", 1L, "opt", "x"));
+    // A second schema instance with the same shape lets us build a row that differs only in
+    // presence of the optional field, exercising the present != isPresent(y, i) branch.
+    Object absent = type.construct(Map.of("id", 1L));
+    assertFalse(Values.equal(present, absent));
+    // Two rows both missing the optional field compare equal.
+    Object absentB = type.construct(Map.of("id", 1L));
+    assertTrue(Values.equal(absent, absentB));
+  }
 }

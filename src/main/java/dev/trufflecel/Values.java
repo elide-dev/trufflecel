@@ -5,7 +5,9 @@ import java.time.Instant;
 import java.util.*;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import dev.elide.truffledata.AbstractRow;
 import dev.elide.truffledata.DataArray;
+import dev.elide.truffledata.DataLibrary;
 import org.jspecify.annotations.Nullable;
 
 final class Values {
@@ -570,6 +572,27 @@ final class Values {
       for (var entry : x.entrySet()) {
         Object key = key(y, entry.getKey());
         if (key == null || !equal(entry.getValue(), present(y, key), depth + 1)) return false;
+      }
+      return true;
+    }
+    if (a instanceof AbstractRow x && b instanceof AbstractRow y) {
+      // TruffleData's AbstractRow (and Batch$Row) declare no equals override, so the
+      // a.equals(b) fallback below would compare nested RECORD cells by reference identity
+      // (two structurally identical rows built by distinct DataType.construct / Batch.copyOf
+      // calls would never be equal). Compare schema identity (matching DataType.accepts) and
+      // recurse field-by-field, canonicalizing each value through DataValues.from the same way
+      // DataType.get does, so nested records recurse into this branch at arbitrary depth and
+      // ARRAY-of-RECORD cells compare as lists of maps (already unwrapped by GuestValue.unwrap).
+      var xs = x.schema();
+      var ys = y.schema();
+      if (xs != ys) return false;
+      var lib = DataLibrary.factory().getUncached();
+      for (int i = 0; i < xs.size(); i++) {
+        boolean present = lib.isPresent(x, i);
+        if (present != lib.isPresent(y, i)) return false;
+        if (present
+            && !equal(DataValues.from(lib.read(x, i)), DataValues.from(lib.read(y, i)), depth + 1))
+          return false;
       }
       return true;
     }
