@@ -685,7 +685,9 @@ final class Values {
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static @Nullable Object key(Map<?, ?> map, Object key) {
-    if (map.containsKey(key)) return key;
+    // Host Map.containsKey uses NaN-reflexive Double.equals, so a Double.NaN probe must skip this
+    // fast path and fall through to the CEL-equality scan (Values.equal: NaN != NaN).
+    if (map.containsKey(key) && !(key instanceof Double d && Double.isNaN(d))) return key;
     if (!numeric(key)) return null;
     // Preserve exact numeric integer matches ahead of the lossy double comparison.
     if (map instanceof Lookup lookup && !(key instanceof Double) && lookup.hasNumericIndex()) {
