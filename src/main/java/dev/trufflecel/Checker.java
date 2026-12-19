@@ -364,15 +364,16 @@ final class Checker {
       String prefix = n.children[0].qualifiedName();
       if (prefix != null && prefix.startsWith(".")) prefix = prefix.substring(1);
       boolean namespace = false;
+      String expandedPrefix = null;
       if (prefix != null && !boundPrefix(prefix, locals)) {
         namespace = true;
-        prefix = env.expandAlias(prefix);
+        expandedPrefix = env.expandAlias(prefix);
       }
       if (namespace
-          && (ExtensionFunctions.namespaced(prefix, n.name)
-              || ("optional".equals(prefix)
+          && (ExtensionFunctions.namespaced(expandedPrefix, n.name)
+              || ("optional".equals(expandedPrefix)
                   && Set.of("of", "none", "ofNonZeroValue").contains(n.name)))) {
-        n.name = prefix + "." + n.name;
+        n.name = expandedPrefix + "." + n.name;
         n.children = Arrays.copyOfRange(n.children, 1, n.children.length);
         n.value = false;
       }
