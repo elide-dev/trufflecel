@@ -229,8 +229,20 @@ public final class Unparser {
         case '\r' -> text.append("\\r");
         case '\t' -> text.append("\\t");
         default -> {
-          if (c < 32 || c == 127) text.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
-          else text.append(c);
+          if (c < 32 || c == 127) {
+            text.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+          } else if (Character.isHighSurrogate(c)) {
+            if (i + 1 >= value.length() || !Character.isLowSurrogate(value.charAt(i + 1)))
+              throw new IllegalArgumentException(
+                  "String constant has no CEL source spelling (unpaired surrogate)");
+            text.append(c).append(value.charAt(i + 1));
+            i++;
+          } else if (Character.isLowSurrogate(c)) {
+            throw new IllegalArgumentException(
+                "String constant has no CEL source spelling (unpaired surrogate)");
+          } else {
+            text.append(c);
+          }
         }
       }
     }
