@@ -24,8 +24,8 @@ import org.junit.Test;
 public class ProtoHostFunctionOverloadTest {
 
   /** A {@code describe(test.Msg) -> string} host implementation returning the message type. */
-  private static java.util.function.Function<List<Object>, Object> describe() {
-    return args -> "proto:" + ((ProtobufType.Value) args.get(0)).typeName();
+  private static Object describe(List<Object> args) {
+    return "proto:" + ((ProtobufType.Value) args.get(0)).typeName();
   }
 
   private static Descriptor msgDescriptor() throws Exception {
@@ -60,7 +60,11 @@ public class ProtoHostFunctionOverloadTest {
   private static Environment convenienceEnv(ProtobufType type) {
     return type.register(Cel.newBuilder())
         .variable("m", CelType.of(type.name()))
-        .function("describe", List.of(CelType.of(type.name())), CelType.STRING, describe())
+        .function(
+            "describe",
+            List.of(CelType.of(type.name())),
+            CelType.STRING,
+            ProtoHostFunctionOverloadTest::describe)
         .build();
   }
 
@@ -74,7 +78,7 @@ public class ProtoHostFunctionOverloadTest {
             false,
             List.of(CelType.of(type.name())),
             CelType.STRING,
-            describe())
+            ProtoHostFunctionOverloadTest::describe)
         .build();
   }
 
@@ -124,8 +128,8 @@ public class ProtoHostFunctionOverloadTest {
     ProtobufType type = new ProtobufType(descriptor);
     Environment env = convenienceEnv(type);
     Program program = env.parse("describe(m)");
-    CelException error =
-        assertThrows(CelException.class, () -> program.evaluate(Map.of("m", "not a message")));
+    var inputs = Map.of("m", "not a message");
+    CelException error = assertThrows(CelException.class, () -> program.evaluate(inputs));
     assertEquals(CelException.Code.NO_OVERLOAD, error.code());
   }
 }

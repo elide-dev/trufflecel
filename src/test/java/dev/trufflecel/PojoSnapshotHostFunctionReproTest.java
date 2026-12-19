@@ -23,8 +23,8 @@ import org.junit.Test;
 public class PojoSnapshotHostFunctionReproTest {
 
   /** A {@code describe(example.User) -> string} host implementation returning the carried type. */
-  private static java.util.function.Function<List<Object>, Object> describe() {
-    return args -> "user:" + ((PojoType.Value) args.get(0)).typeName();
+  private static Object describe(List<Object> args) {
+    return "user:" + ((PojoType.Value) args.get(0)).typeName();
   }
 
   private static PojoType.Value userSnapshot() {
@@ -43,7 +43,7 @@ public class PojoSnapshotHostFunctionReproTest {
             "describe",
             List.of(CelType.of(PojoFixtures_UserCel.INSTANCE.name())),
             CelType.STRING,
-            describe())
+            PojoSnapshotHostFunctionReproTest::describe)
         .build();
   }
 
@@ -58,7 +58,7 @@ public class PojoSnapshotHostFunctionReproTest {
             false,
             List.of(CelType.of(PojoFixtures_UserCel.INSTANCE.name())),
             CelType.STRING,
-            describe())
+            PojoSnapshotHostFunctionReproTest::describe)
         .build();
   }
 
@@ -109,8 +109,8 @@ public class PojoSnapshotHostFunctionReproTest {
     Program program = env.parse("describe(u)");
     PojoType.Value address =
         PojoFixtures_AddressCel.INSTANCE.snapshot(new PojoFixtures.Address(123, "Main"));
-    CelException error =
-        assertThrows(CelException.class, () -> program.evaluate(Map.of("u", address)));
+    var inputs = Map.of("u", address);
+    CelException error = assertThrows(CelException.class, () -> program.evaluate(inputs));
     assertEquals(CelException.Code.NO_OVERLOAD, error.code());
   }
 
@@ -123,8 +123,8 @@ public class PojoSnapshotHostFunctionReproTest {
     assertEquals(CelType.DYN, Values.type(opaque));
     Environment env = convenienceEnv();
     Program program = env.parse("describe(u)");
-    CelException error =
-        assertThrows(CelException.class, () -> program.evaluate(Map.of("u", opaque)));
+    var inputs = Map.of("u", opaque);
+    CelException error = assertThrows(CelException.class, () -> program.evaluate(inputs));
     assertEquals(CelException.Code.NO_OVERLOAD, error.code());
   }
 }
