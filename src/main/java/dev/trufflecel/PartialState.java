@@ -122,8 +122,9 @@ final class PartialState {
   @TruffleBoundary
   @Nullable Object unknownPresence(@Nullable Attribute path) {
     if (path == null || resolved(path)) return null;
+    List<String> candidateVariables = candidates(path);
     for (AttributePattern pattern : activation.patterns)
-      if (pattern.intersects(path)) return Unknown.of(path.toString());
+      if (pattern.intersects(path, candidateVariables)) return Unknown.of(path.toString());
     return null;
   }
 
