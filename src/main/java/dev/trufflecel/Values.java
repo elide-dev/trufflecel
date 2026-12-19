@@ -103,6 +103,17 @@ final class Values {
   interface Owned {}
 
   /**
+   * Runtime value produced by a registered {@link ObjectType} adapter that carries its own declared
+   * CEL type name, so {@link #type} classifies it by that name (like {@code NetworkValue.Address})
+   * instead of collapsing it to {@code dyn}. Implemented by {@link PojoType.Value} and {@code
+   * ProtobufType.Value}; the single-global host dispatch path relies on this so a fully registered
+   * adapter snapshot is never remapped to {@code "@unregistered"}.
+   */
+  interface NamedValue {
+    String typeName();
+  }
+
+  /**
    * Package-private marker wrapping a payload already converted to host form by {@link #out}; the
    * {@link OptionalValue} canonical constructor unwraps it without re-canonicalizing, so the
    * converted payload survives across the host boundary.
@@ -512,6 +523,15 @@ final class Values {
     if (v instanceof CelType) return CelType.TYPE;
     if (v instanceof NetworkValue.Address) return CelType.of("net.IP");
     if (v instanceof NetworkValue.Prefix) return CelType.of("net.CIDR");
+    // Registered adapter snapshots carry their declared type name, so they classify by their
+    // concrete type instead of collapsing to dyn. The single-global host dispatch path
+    // (Functions.accepting) remaps any remaining dyn to "@unregistered" so it can never match a
+    // concrete declared object type; without this case a registered POJO/protobuf snapshot would
+    // be swept up there and rejected, making host functions over registered object types
+    // uncallable via the convenience function(...) API. The multi-overload path
+    // (FunctionOverloads.select) already refines these via adapter.accepts, so classifying them
+    // here keeps both dispatch paths in agreement. Mirrors PojoType.valueType.
+    if (v instanceof NamedValue named) return CelType.of(named.typeName());
     if (v instanceof OptionalValue) return CelType.of("optional_type");
     return CelType.DYN;
   }
