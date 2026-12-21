@@ -19,6 +19,18 @@ public final class Unparser {
     if (node.macroCall() != null) return;
     if (node.kind() == Ast.Kind.CALL && isMacroSyntax(node))
       throw new IllegalArgumentException("Call would parse as a standard macro: " + node.name());
+    if (node.kind() == Ast.Kind.CALL && !Boolean.TRUE.equals(node.value())) {
+      String name = node.name();
+      int dot = name.lastIndexOf('.');
+      if (dot > 0) {
+        String prefix = name.substring(0, dot);
+        String function = name.substring(dot + 1);
+        if (!ExtensionFunctions.namespaced(prefix, function)
+            && !(prefix.equals("optional")
+                && Set.of("of", "none", "ofNonZeroValue").contains(function)))
+          throw new IllegalArgumentException("Global call would parse as a receiver call: " + name);
+      }
+    }
     for (var child : node.children()) checkCalls(child);
   }
 
@@ -229,8 +241,20 @@ public final class Unparser {
         case '\r' -> text.append("\\r");
         case '\t' -> text.append("\\t");
         default -> {
-          if (c < 32 || c == 127) text.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
-          else text.append(c);
+          if (c < 32 || c == 127) {
+            text.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+          } else if (Character.isHighSurrogate(c)) {
+            if (i + 1 >= value.length() || !Character.isLowSurrogate(value.charAt(i + 1)))
+              throw new IllegalArgumentException(
+                  "String constant has no CEL source spelling (unpaired surrogate)");
+            text.append(c).append(value.charAt(i + 1));
+            i++;
+          } else if (Character.isLowSurrogate(c)) {
+            throw new IllegalArgumentException(
+                "String constant has no CEL source spelling (unpaired surrogate)");
+          } else {
+            text.append(c);
+          }
         }
       }
     }

@@ -16,7 +16,7 @@ final class PartialState {
 
   static final NoOverride NONE = NoOverride.NONE;
 
-  record Slot(Object value, Attribute attribute) {}
+  record Slot(Object value, Attribute attribute, boolean walked) {}
 
   /**
    * A failed attribute read carried through later SELECT/INDEX hops while its path may still reach
@@ -33,9 +33,11 @@ final class PartialState {
 
   private final PartialActivation activation;
   private final String container;
-  // Whether the most recent root read walked the container. Set by EvalContext.rootBinding; field
-  // accesses retain the root read's value. Absolute (".x") and checker-resolved reads don't walk,
-  // so their candidate list is the bare name alone, matching plain (non-container) evaluation.
+  // Whether the root read that established {@link #attribute} walked the container. Carried with
+  // the attribute path (saved into {@link Slot}, cached by {@code cel.bind}/{@code cel.block} and
+  // comprehensions) so a hop is pattern-matched with its own root read's walk state, never an
+  // unrelated sibling's. Absolute (".x") and checker-resolved reads don't walk, so their candidate
+  // list is the bare name alone, matching plain (non-container) evaluation.
   boolean walked;
   @Nullable Attribute attribute;
 
@@ -61,10 +63,15 @@ final class PartialState {
   Object override(@Nullable Attribute path, boolean presence) {
     attribute = path;
     if (path == null) return NONE;
+    // Computed once: the candidate names a resolution key's root variable may be spelled under
+    // for the read path, mirroring the acceptance side so accepted supplies (bare or
+    // container-qualified) bind a parse-only read whose root variable stays bare.
+    List<String> candidateVariables = candidates(path);
     Attribute parent = null;
     // Resolution insertion order places ancestors before any retained child refinements.
     for (Attribute candidate : activation.resolutions.keySet())
-      if (candidate.prefixOf(path)) parent = candidate;
+      if (candidateVariables.contains(candidate.variable()) && candidate.qualifiersPrefixOf(path))
+        parent = candidate;
     // A resolved ancestor has already supplied the receiver to its selector. Let the normal
     // selector read it once, preserving optional access, presence and adapter callback semantics.
     if (parent != null)
@@ -72,7 +79,6 @@ final class PartialState {
           ? presence ? true : Values.present(activation.resolutions, parent)
           : NONE;
     Unknown unknown = null;
-    List<String> candidateVariables = candidates(path);
     for (AttributePattern pattern : activation.patterns)
       if (pattern.matches(path, candidateVariables)) {
         var root =
@@ -95,8 +101,9 @@ final class PartialState {
    */
   @TruffleBoundary(transferToInterpreterOnException = false)
   Object missing(@Nullable Attribute path, CelException error, boolean presence) {
-    if (path != null && !resolved(path)) {
+    if (path != null) {
       List<String> candidateVariables = candidates(path);
+      if (resolved(path, candidateVariables)) throw error;
       for (AttributePattern pattern : activation.patterns)
         if (pattern.intersects(path, candidateVariables))
           return presence ? Unknown.of(path.toString()) : new Missing(error);
@@ -104,9 +111,10 @@ final class PartialState {
     throw error;
   }
 
-  private boolean resolved(Attribute path) {
+  private boolean resolved(Attribute path, List<String> candidateVariables) {
     for (Attribute candidate : activation.resolutions.keySet())
-      if (candidate.prefixOf(path)) return true;
+      if (candidateVariables.contains(candidate.variable()) && candidate.qualifiersPrefixOf(path))
+        return true;
     return false;
   }
 
@@ -121,17 +129,20 @@ final class PartialState {
    */
   @TruffleBoundary
   @Nullable Object unknownPresence(@Nullable Attribute path) {
-    if (path == null || resolved(path)) return null;
+    if (path == null) return null;
+    List<String> candidateVariables = candidates(path);
+    if (resolved(path, candidateVariables)) return null;
     for (AttributePattern pattern : activation.patterns)
-      if (pattern.intersects(path)) return Unknown.of(path.toString());
+      if (pattern.intersects(path, candidateVariables)) return Unknown.of(path.toString());
     return null;
   }
 
   @TruffleBoundary
   Object consume(Object value) {
     Attribute path = attribute;
-    if (path == null || value instanceof Unknown || resolved(path)) return value;
+    if (path == null || value instanceof Unknown) return value;
     List<String> candidateVariables = candidates(path);
+    if (resolved(path, candidateVariables)) return value;
     for (AttributePattern pattern : activation.patterns)
       if (pattern.intersects(path, candidateVariables)) return Unknown.of(path.toString());
     return value;

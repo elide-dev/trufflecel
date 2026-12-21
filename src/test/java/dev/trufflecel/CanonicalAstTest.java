@@ -548,6 +548,11 @@ public final class CanonicalAstTest {
     assertThrows(CelException.class, badRangeProgram::evaluate);
     Message badHelper = ast(call("@not_strictly_false", lit(1L), lit(2L)));
     assertThrows(CelException.class, () -> CanonicalAst.check(env, badHelper));
+    for (Message malformed : List.of(badHelper, ast(call("@not_strictly_false")))) {
+      assertEquals(
+          CelException.Code.NO_OVERLOAD,
+          assertThrows(CelException.class, () -> program(env, malformed).evaluate()).code());
+    }
     for (String source : List.of("[0,1].all(v, 1/v > 0)", "[0,1].exists(v, 1/v < 0)")) {
       Program loopProgram = program(env, CanonicalAst.parse(env, source));
       assertThrows(CelException.class, loopProgram::evaluate);

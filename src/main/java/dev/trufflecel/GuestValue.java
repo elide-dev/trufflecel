@@ -43,6 +43,10 @@ final class GuestValue implements TruffleObject {
     return unwrap(value, 0, new int[] {1_000_000}, env);
   }
 
+  private static boolean isEngineRecord(Object value) {
+    return value instanceof OptionalValue || value instanceof Unknown || value instanceof UInt;
+  }
+
   /**
    * Host Java types that {@link #unwrap(Object, TruffleLanguage.Env)} unwraps from the polyglot
    * host-object wrapper and converts by Java {@code instanceof}, bypassing host-access-gated
@@ -74,6 +78,8 @@ final class GuestValue implements TruffleObject {
       InteropLibrary host = InteropLibrary.getUncached(value);
       if (host.isHostObject(value)) {
         Object hostObject = host.asHostObject(value);
+        // Under restrictive host access, engine records expose no readable interop members.
+        if (isEngineRecord(hostObject)) return Values.in(hostObject);
         if (isHostDataContainer(hostObject)) value = hostObject;
       }
     }
@@ -142,6 +148,7 @@ final class GuestValue implements TruffleObject {
     if (value instanceof float[] arr)
       return primitiveList(arr.length, i -> (double) arr[i], remaining);
     if (value instanceof double[] arr) return primitiveList(arr.length, i -> arr[i], remaining);
+    if (isEngineRecord(value)) return Values.in(value);
     InteropLibrary lib = InteropLibrary.getUncached(value);
     if (lib.isNull(value)) return CelNull.INSTANCE;
     if (lib.isBoolean(value)) return lib.asBoolean(value);
@@ -338,7 +345,7 @@ final class GuestValue implements TruffleObject {
   Object readArrayElement(long index) throws InvalidArrayIndexException {
     if (!isArrayElementReadable(index)) throw InvalidArrayIndexException.create(index);
     return value instanceof Bytes b
-        ? (long) (b.toByteArray()[(int) index] & 255)
+        ? (long) (b.arrayForRead()[(int) index] & 255)
         : wrap(((List<?>) value).get((int) index));
   }
 

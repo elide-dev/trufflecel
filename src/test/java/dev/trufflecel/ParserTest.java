@@ -51,7 +51,10 @@ public class ParserTest {
             "b'\\u0041'",
             "'abc\\",
             "! -1",
-            "Foo{a:1,a:2}")) {
+            "Foo{a:1,a:2}",
+            "m.?a(1)",
+            "[1,2].?size()",
+            "m.?a()")) {
       assertThrows(source, CelException.class, () -> Cel.compile(source));
     }
     CelException e = assertThrows(CelException.class, () -> Cel.compile("1 +"));
@@ -289,6 +292,50 @@ public class ParserTest {
       assertThrows(source, CelException.class, () -> Cel.compile(source));
     var env = Cel.newBuilder().build();
     assertThrows(CelException.class, () -> env.compile("{'x':1}.has('x')"));
+  }
+
+  @Test
+  public void optionalMethodCallIsParseError() {
+    // `.?name(...)` is not valid CEL: optional-select (`.?`) is only valid before a field name or
+    // index, never before a call. cel-java and cel-go reject it at parse time; TruffleCEL must
+    // too, instead of silently discarding the `?` and building an ordinary receiver call.
+    record Invalid(String source, int parenOffset) {}
+    var invalid =
+        List.of(
+            new Invalid("m.?a(1)", 4),
+            new Invalid("m.?a()", 4),
+            new Invalid("[1, 2].?size()", 12),
+            new Invalid("x.?y(1, 2)", 4),
+            new Invalid("m.?`a`(1)", 6));
+    Environment parseOnly = Cel.newBuilder().build();
+    for (Invalid c : invalid) {
+      CelException full = assertThrows(c.source, CelException.class, () -> Cel.compile(c.source));
+      assertEquals(c.source, CelException.Code.SYNTAX, full.code());
+      assertEquals(c.source, c.parenOffset, full.offset());
+      // A parse-only (unchecked) frontend must also reject before any type checking or
+      // evaluation: the rejection is at PARSE, not deferred to CHECK/EVALUATE.
+      CelException unchecked =
+          assertThrows(c.source, CelException.class, () -> parseOnly.parse(c.source));
+      assertEquals(c.source, CelException.Code.SYNTAX, unchecked.code());
+      assertEquals(c.source, c.parenOffset, unchecked.offset());
+    }
+  }
+
+  @Test
+  public void optionalSelectIndexAndMemberCallStillParse() {
+    // Regression: the fix only rejects `.?name(`; every legal optional and call form is unchanged.
+    assertEquals(2L, Cel.compile("[1, 2].size()").evaluate());
+    assertEquals("b", Cel.compile("{'a': 'b'}.?a.orValue('z')").evaluate());
+    assertEquals(true, Cel.compile("{'a': 'b'}.?a.hasValue()").evaluate());
+    assertEquals(false, Cel.compile("{'a': 'b'}.?missing.hasValue()").evaluate());
+    assertEquals(1L, Cel.compile("[1, 2][?0].orValue(0)").evaluate());
+    assertEquals(0L, Cel.compile("[1, 2][?9].orValue(0)").evaluate());
+    // A member call on an optional-select result (`.hasValue()`, not `.?hasValue()`) is legal.
+    assertEquals(true, Cel.compile("optional.of(1).hasValue()").evaluate());
+    // Dangling `.?` (no field) is still rejected, unchanged.
+    assertEquals(
+        CelException.Code.SYNTAX,
+        assertThrows(CelException.class, () -> Cel.compile("x.?")).code());
   }
 
   @Test

@@ -510,7 +510,18 @@ public final class AstInterchangeTest {
     for (int i = 0; i < 280; i++) source.append(" + 1");
     Ast imported = ast(relaxed, CanonicalAst.parse(relaxed, source.toString()));
     // Freezing an unedited snapshot keeps the 281-deep tree.
-    assertEquals(imported.nodes(), imported.editor().freeze().nodes());
+    // Compare each node and its edges once. Record equality recursively descends the entire tree.
+    var before = imported.nodes();
+    var after = imported.editor().freeze().nodes();
+    assertEquals(before.size(), after.size());
+    for (int i = 0; i < before.size(); i++) {
+      var original = before.get(i);
+      var frozen = after.get(i);
+      assertEquals(original.withChildren(List.of()), frozen.withChildren(List.of()));
+      assertEquals(
+          original.children().stream().map(Ast.Node::id).toList(),
+          frozen.children().stream().map(Ast.Node::id).toList());
+    }
     Ast.Node deepest = imported.root();
     while (!deepest.children().isEmpty()) deepest = deepest.children().get(0);
     // A size-preserving replacement of the deepest leaf.

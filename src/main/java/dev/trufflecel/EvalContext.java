@@ -169,8 +169,30 @@ sealed class EvalContext {
     return evaluation == null || evaluation.partial == null ? null : evaluation.partial.attribute;
   }
 
+  /**
+   * The container-walk state of the root read that established the current attribute path. Carried
+   * alongside {@link #attribute()} so pattern matching uses the path's own walk state; {@code
+   * false} outside partial evaluation.
+   */
+  boolean walked() {
+    return evaluation != null && evaluation.partial != null && evaluation.partial.walked;
+  }
+
   void attribute(@Nullable Attribute attribute) {
     if (evaluation != null && evaluation.partial != null) evaluation.partial.attribute = attribute;
+  }
+
+  /**
+   * Restore a saved attribute <em>and</em> the walk state of the root read that produced it, so a
+   * {@link PartialState.Slot}, {@code cel.bind} or {@code cel.block} cache, or comprehension
+   * range/accumulator path is pattern-matched with the root read's walk state rather than whichever
+   * root read happened to run most recently.
+   */
+  void attribute(@Nullable Attribute attribute, boolean walked) {
+    if (evaluation != null && evaluation.partial != null) {
+      evaluation.partial.attribute = attribute;
+      evaluation.partial.walked = walked;
+    }
   }
 
   Object consume(Object value) {
@@ -223,12 +245,12 @@ sealed class EvalContext {
 
   Object store(Object value) {
     Attribute path = attribute();
-    return path == null ? value : new PartialState.Slot(value, path);
+    return path == null ? value : new PartialState.Slot(value, path, walked());
   }
 
   Object readStored(Object value) {
     if (value instanceof PartialState.Slot slot) {
-      attribute(slot.attribute());
+      attribute(slot.attribute(), slot.walked());
       return slot.value();
     }
     attribute(null);
@@ -242,6 +264,16 @@ sealed class EvalContext {
   @SuppressWarnings("NullAway") // Only called by trace, once it has checked evaluation.trace.
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   private void reportTrace(ExprNode node, @Nullable Object value, @Nullable CelException error) {
+    Object snapshot = null;
+    if (error == null) {
+      Object result = consume(value);
+      try {
+        snapshot = Values.out(result);
+      } catch (CelException failure) {
+        if (failure.code() != CelException.Code.RESOURCE_EXHAUSTED) throw failure;
+        snapshot = TraceEvent.Omitted.DEPTH_LIMIT;
+      }
+    }
     var event =
         new TraceEvent(
             node.canonicalId,
@@ -249,7 +281,7 @@ sealed class EvalContext {
             node.errorLine,
             node.errorColumn,
             node.kind.name(),
-            error == null ? Values.out(consume(value)) : null,
+            snapshot,
             error,
             node.errorOffsetEncoding);
     try {

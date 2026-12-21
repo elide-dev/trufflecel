@@ -234,4 +234,173 @@ public class HostDoubleKeyIndexMissReproTest {
     assertEquals("a", Values.index(view, 1L));
     assertEquals(Double.POSITIVE_INFINITY, Values.key(view, Double.POSITIVE_INFINITY));
   }
+
+  /**
+   * A non-finite {@code Double.NaN} host map key must NOT resolve for a {@code Double.NaN} probe:
+   * host {@code Map.containsKey}/{@code Double.equals} are NaN-reflexive, but CEL equality (and the
+   * {@link Values#equal} scan in the same method) treats {@code NaN != NaN}. {@code Values.key}
+   * routes NaN probes past the host fast path so they fall through to that scan and return {@code
+   * null}. Stored {@code +Inf} keeps resolving because {@code Inf == Inf} under CEL.
+   */
+  @Test
+  public void nanHostMapKeyDoesNotMatchNanProbe() {
+    var m = new LinkedHashMap<Object, Object>();
+    m.put(Double.NaN, "v");
+    m.put(1L, "a");
+    Map<?, ?> view = (Map<?, ?>) Values.in(m);
+    // Like Infinity, NaN is non-finite so it does not arm the scan fallback.
+    assertFalse(((Values.Lookup) view).mayHoldDoubleKeys());
+    // Unlike Infinity, NaN must not match the stored NaN key under CEL equality.
+    assertNull(Values.key(view, Double.NaN));
+    assertNull(Values.key(view, Double.valueOf(Double.NaN)));
+    // Scalar NaN control: Values.equal/equalDeep already followed IEEE equality for scalars.
+    assertFalse(Values.equal(Double.NaN, Double.NaN));
+    assertEquals(Boolean.FALSE, Values.equalDeep(Double.NaN, Double.NaN));
+    // The non-NaN control: an integer key still resolves through the index.
+    assertEquals(1L, Values.key(view, 1L));
+    assertEquals("a", Values.index(view, 1L));
+  }
+
+  /** {@code Values.index} with a {@code NaN} probe against a NaN-keyed map throws NO_SUCH_KEY. */
+  @Test
+  public void nanProbeIndexThrowsNoSuchKey() {
+    var m = new LinkedHashMap<Object, Object>();
+    m.put(Double.NaN, "v");
+    Object view = Values.in(m);
+    var err = assertThrows(CelException.class, () -> Values.index(view, Double.NaN));
+    assertEquals(CelException.Code.NO_SUCH_KEY, err.code());
+  }
+
+  /**
+   * {@code Values.equal} and {@code Values.equalDeep} treat two NaN-keyed host maps as unequal, in
+   * both directions and against themselves, matching the IEEE {@code NaN != NaN} pin in the rest of
+   * the project (e.g. {@code {"k": NaN} == {"k": NaN}} is {@code false}).
+   */
+  @Test
+  public void nanKeyedHostMapsCompareUnequal() {
+    var a = new LinkedHashMap<Object, Object>();
+    a.put(Double.NaN, "v");
+    var b = new LinkedHashMap<Object, Object>();
+    b.put(Double.NaN, "v");
+    Object va = Values.in(a);
+    Object vb = Values.in(b);
+    assertFalse(Values.equal(va, vb));
+    assertFalse(Values.equal(vb, va));
+    assertEquals(Boolean.FALSE, Values.equalDeep(va, vb));
+    assertEquals(Boolean.FALSE, Values.equalDeep(vb, va));
+    // A NaN-keyed host map also compares unequal to itself (NaN key never resolves in the other).
+    assertFalse(Values.equal(va, va));
+    assertEquals(Boolean.FALSE, Values.equalDeep(va, va));
+  }
+
+  /**
+   * A {@code NaN} lookup against a map whose indexed keys are finite Doubles must return {@code
+   * null} regardless of whether the map carries a stored NaN key, because {@code NaN} is never
+   * CEL-equal to any finite Double.
+   */
+  @Test
+  public void nanProbeOnIndexedHostDoubleKeyViewReturnsNull() {
+    var indexed = new LinkedHashMap<Object, Object>();
+    indexed.put(3.0d, "b");
+    indexed.put(1.5d, "c");
+    Map<?, ?> indexedView = (Map<?, ?>) Values.in(indexed);
+    assertTrue(((Values.Lookup) indexedView).hasNumericIndex());
+    assertTrue(((Values.Lookup) indexedView).mayHoldDoubleKeys());
+    assertNull(Values.key(indexedView, Double.NaN));
+    var indexedErr = assertThrows(CelException.class, () -> Values.index(indexedView, Double.NaN));
+    assertEquals(CelException.Code.NO_SUCH_KEY, indexedErr.code());
+    // A mixed map (finite Doubles plus a stored NaN key): NaN is unindexed and unreachable.
+    var mixed = new LinkedHashMap<Object, Object>();
+    mixed.put(3.0d, "b");
+    mixed.put(Double.NaN, "n");
+    Map<?, ?> mixedView = (Map<?, ?>) Values.in(mixed);
+    assertTrue(((Values.Lookup) mixedView).mayHoldDoubleKeys());
+    assertNull(Values.key(mixedView, Double.NaN));
+    var mixedErr = assertThrows(CelException.class, () -> Values.index(mixedView, Double.NaN));
+    assertEquals(CelException.Code.NO_SUCH_KEY, mixedErr.code());
+    // The finite Double key still resolves (no regression on the cross-numeric index path).
+    assertEquals("b", Values.index(mixedView, 3.0d));
+    assertEquals("b", Values.index(mixedView, 3L));
+  }
+
+  /** Control: {@code +Inf} continues to resolve via the host fast path after the NaN fix. */
+  @Test
+  public void infinityHostKeyStillMatchesAfterNanFix() {
+    var m = new LinkedHashMap<Object, Object>();
+    m.put(Double.POSITIVE_INFINITY, "x");
+    m.put(Double.NEGATIVE_INFINITY, "y");
+    Map<?, ?> view = (Map<?, ?>) Values.in(m);
+    assertFalse(((Values.Lookup) view).mayHoldDoubleKeys());
+    assertEquals(Double.POSITIVE_INFINITY, Values.key(view, Double.POSITIVE_INFINITY));
+    assertEquals(Double.NEGATIVE_INFINITY, Values.key(view, Double.NEGATIVE_INFINITY));
+    assertEquals("x", Values.index(view, Double.POSITIVE_INFINITY));
+    assertEquals("y", Values.index(view, Double.NEGATIVE_INFINITY));
+    assertEquals(Boolean.TRUE, Values.equalDeep(view, Values.in(m)));
+  }
+
+  /** CEL {@code 0.0/0.0 in dyn(m)} and {@code double('NaN') in dyn(m)} are false for a NaN key. */
+  @Test
+  public void celMembershipFalseForNanProbeAgainstHostNanKey() {
+    var m = new LinkedHashMap<Object, Object>();
+    m.put(Double.NaN, "v");
+    var env = Cel.newBuilder().inferVariables(true).build();
+    var args = Map.<String, Object>of("m", m);
+    assertEquals(false, env.compile("0.0/0.0 in dyn(m)").evaluate(args));
+    assertEquals(false, env.compile("double('NaN') in dyn(m)").evaluate(args));
+    // Negative-zero and finite probes still resolve correctly next to a stored NaN key.
+    var finite = new LinkedHashMap<Object, Object>();
+    finite.put(Double.NaN, "v");
+    finite.put(0.0d, "z");
+    var finiteArgs = Map.<String, Object>of("m", finite);
+    assertEquals(false, env.compile("0.0/0.0 in dyn(m)").evaluate(finiteArgs));
+    assertEquals(true, env.compile("0.0 in dyn(m)").evaluate(finiteArgs));
+    assertEquals(true, env.compile("-0.0 in dyn(m)").evaluate(finiteArgs));
+  }
+
+  /** CEL {@code dyn(m)[0.0/0.0]} on a host map holding a NaN key throws NO_SUCH_KEY. */
+  @Test
+  public void celIndexThrowsNoSuchKeyForNanProbe() {
+    var m = new LinkedHashMap<Object, Object>();
+    m.put(Double.NaN, "v");
+    var env = Cel.newBuilder().inferVariables(true).build();
+    var args = Map.<String, Object>of("m", m);
+    var program = env.compile("dyn(m)[0.0/0.0]");
+    var err = assertThrows(CelException.class, () -> program.evaluate(args));
+    assertEquals(CelException.Code.NO_SUCH_KEY, err.code());
+    // double('NaN') probed against the same map also fails to index.
+    var doubleNan = env.compile("dyn(m)[double('NaN')]");
+    var doubleErr = assertThrows(CelException.class, () -> doubleNan.evaluate(args));
+    assertEquals(CelException.Code.NO_SUCH_KEY, doubleErr.code());
+  }
+
+  /** CEL {@code dyn(m1) == dyn(m2)} (and reversed, and self) is false for NaN-keyed host maps. */
+  @Test
+  public void celEqualityFalseBetweenNanKeyedHostMaps() {
+    var m1 = new LinkedHashMap<Object, Object>();
+    m1.put(Double.NaN, "v");
+    var m2 = new LinkedHashMap<Object, Object>();
+    m2.put(Double.NaN, "v");
+    var env = Cel.newBuilder().inferVariables(true).build();
+    var args = Map.<String, Object>of("m1", m1, "m2", m2);
+    assertEquals(false, env.compile("dyn(m1) == dyn(m2)").evaluate(args));
+    assertEquals(false, env.compile("dyn(m2) == dyn(m1)").evaluate(args));
+    // Self-comparison: a NaN-keyed host map is unequal to itself, matching scalar NaN behavior.
+    assertEquals(false, env.compile("dyn(m1) == dyn(m1)").evaluate(args));
+    // Negation is correspondingly true.
+    assertEquals(true, env.compile("dyn(m1) != dyn(m2)").evaluate(args));
+  }
+
+  /** Control: CEL {@code ==} between two {@code +Inf}-keyed host maps stays true after the fix. */
+  @Test
+  public void celEqualityTrueBetweenInfinityKeyedHostMaps() {
+    var m1 = new LinkedHashMap<Object, Object>();
+    m1.put(Double.POSITIVE_INFINITY, "v");
+    var m2 = new LinkedHashMap<Object, Object>();
+    m2.put(Double.POSITIVE_INFINITY, "v");
+    var env = Cel.newBuilder().inferVariables(true).build();
+    var args = Map.<String, Object>of("m1", m1, "m2", m2);
+    assertEquals(true, env.compile("dyn(m1) == dyn(m2)").evaluate(args));
+    assertEquals(true, env.compile("double('Infinity') in dyn(m1)").evaluate(args));
+    assertEquals("v", env.compile("dyn(m1)[double('Infinity')]").evaluate(args));
+  }
 }

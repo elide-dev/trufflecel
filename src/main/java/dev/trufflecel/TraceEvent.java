@@ -16,6 +16,11 @@ public record TraceEvent(
     @Nullable Object value,
     @Nullable CelException error,
     CelException.OffsetEncoding offsetEncoding) {
+  /** A successful intermediate result that exceeds the public value nesting limit. */
+  public enum Omitted {
+    DEPTH_LIMIT
+  }
+
   public TraceEvent {
     Objects.requireNonNull(offsetEncoding);
   }

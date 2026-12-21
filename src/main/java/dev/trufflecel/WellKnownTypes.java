@@ -78,7 +78,7 @@ final class WellKnownTypes {
             String.join(
                 ",",
                 ((List<?>) f.getOrDefault("paths", List.of()))
-                    .stream().map(Object::toString).toList()));
+                    .stream().map(e -> (String) e).toList()));
     builder.constant("google.protobuf.NullValue.NULL_VALUE", 0L);
   }
 

@@ -48,7 +48,11 @@ public record Attribute(String variable, List<Object> qualifiers) {
   }
 
   boolean prefixOf(Attribute path) {
-    if (!variable.equals(path.variable) || qualifiers.size() > path.qualifiers.size()) return false;
+    return variable.equals(path.variable) && qualifiersPrefixOf(path);
+  }
+
+  boolean qualifiersPrefixOf(Attribute path) {
+    if (qualifiers.size() > path.qualifiers.size()) return false;
     for (int i = 0; i < qualifiers.size(); i++)
       if (!same(qualifiers.get(i), path.qualifiers.get(i))) return false;
     return true;
