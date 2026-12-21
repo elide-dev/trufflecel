@@ -2,31 +2,31 @@
 module(name = "trufflecel")
 
 bazel_dep(name = "rules_java", version = "10.0.0")
-bazel_dep(name = "protobuf", version = "37.0")
+bazel_dep(name = "protobuf", version = "37.1")
 bazel_dep(name = "rules_shell", version = "0.10.0")
 bazel_dep(name = "rules_jvm_external", version = "7.3")
 
 maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
 maven.install(
     artifacts = [
-        "org.graalvm.truffle:truffle-api:25.7.0-elide.8",
-        "org.graalvm.truffle:truffle-dsl-processor:25.7.0-elide.8",
-        "org.graalvm.polyglot:polyglot:25.7.0-elide.8",
-        "org.graalvm.truffle:truffle-runtime:25.7.0-elide.8",
-        "org.graalvm.regex:regex:25.7.0-elide.8",
-        "org.graalvm.sdk:nativeimage:25.7.0-elide.8",
-        # Development tools only. The Maven patch depends on the .8 core.
-        "org.graalvm.nativeimage:truffle-checkpoint:25.7.0-elide.8",
-        "org.graalvm.truffle:truffle-replay:25.7.0-elide.8.1",
-        "org.graalvm.tools:dap-tool:25.7.0-elide.8.1",
+        "org.graalvm.truffle:truffle-api:25.7.0-elide.12",
+        "org.graalvm.truffle:truffle-dsl-processor:25.7.0-elide.12",
+        "org.graalvm.polyglot:polyglot:25.7.0-elide.12",
+        "org.graalvm.truffle:truffle-runtime:25.7.0-elide.12",
+        "org.graalvm.regex:regex:25.7.0-elide.12",
+        "org.graalvm.sdk:nativeimage:25.7.0-elide.12",
+        # Development tools only.
+        "org.graalvm.nativeimage:truffle-checkpoint:25.7.0-elide.12",
+        "org.graalvm.truffle:truffle-replay:25.7.0-elide.12",
+        "org.graalvm.tools:dap-tool:25.7.0-elide.12",
         "com.google.re2j:re2j:1.9",
         "dev.elide:truffledata-core:0.28.0",
         "dev.elide:truffledata-protobuf:0.28.0",
         "dev.elide:truffledata-protobuf-runtime:0.28.0",
         "dev.elide:truffledata-jdbc:0.28.0",
-        "org.graalvm.shadowed:json:25.7.0-elide.8",
-        "com.google.protobuf:protobuf-java:4.37.0",
-        "com.h2database:h2:2.5.252",
+        "org.graalvm.shadowed:json:25.7.0-elide.12",
+        "com.google.protobuf:protobuf-java:4.37.1",
+        "com.h2database:h2:2.6.260",
         "junit:junit:4.13.2",
         "com.google.code.gson:gson:2.15.0",
         "org.snakeyaml:snakeyaml-engine:3.2",
@@ -36,7 +36,7 @@ maven.install(
         "io.grpc:grpc-stub:1.86.0",
         "com.google.googlejavaformat:google-java-format:2.0.0",
     ],
-    repositories = ["https://repo.maven.apache.org/maven2", "https://maven.elide.dev", "https://maven.elide.dev/gvm-elide/25.7.0-elide.8", "https://maven.elide.dev/gvm-elide/replay/25.7.0-elide.8.1"],
+    repositories = ["https://repo.maven.apache.org/maven2", "https://maven.elide.dev", "https://maven.elide.dev/gvm-elide/25.7.0-elide.12", "https://maven.elide.dev/gvm-elide/replay/25.7.0-elide.12"],
     lock_file = "//:maven_install.json",
     version_conflict_policy = "pinned",
     fail_if_repin_required = True,
@@ -49,7 +49,7 @@ maven.install(
     name = "cel_java",
     lock_file = "//:cel_java_install.json",
     # Generated comparison fixtures need the runtime matching our protoc.
-    artifacts = ["dev.cel:cel:0.16.0", "com.google.protobuf:protobuf-java:4.37.0", "org.openjdk.jmh:jmh-core:1.37", "org.openjdk.jmh:jmh-generator-annprocess:1.37"],
+    artifacts = ["dev.cel:cel:0.16.0", "com.google.protobuf:protobuf-java:4.37.1", "org.openjdk.jmh:jmh-core:1.37", "org.openjdk.jmh:jmh-generator-annprocess:1.37"],
     repositories = ["https://repo.maven.apache.org/maven2"],
     fail_if_repin_required = True,
 )
@@ -88,6 +88,20 @@ bazel_dep(name = "rules_cc", version = "0.2.31")
 bazel_dep(name = "apple_support", version = "2.14.0", dev_dependency = True)
 register_toolchains("//bazel/platforms:cc_toolchain")
 
+# This revision includes JavaBuilder and the verified 1.7.0-rc.2 distribution hashes.
+bazel_dep(name = "rules_elide", version = "0.7.0")
+archive_override(
+    module_name = "rules_elide",
+    integrity = "sha256-uvktgCkQqH0RvoxYggF7Bn8Rze2spgO4MSzBtAFHI3g=",
+    strip_prefix = "rules_elide-18f8bcbb6c27773ae53da01f3610b00182000e09",
+    urls = ["https://github.com/elide-dev/rules_elide/archive/18f8bcbb6c27773ae53da01f3610b00182000e09.tar.gz"],
+)
+
+elide = use_extension("@rules_elide//elide:extensions.bzl", "elide")
+elide.install(version = "1.7.0-rc.2")
+use_repo(elide, "elide_linux_amd64", "elide_macos_arm64", "elide_toolchains")
+register_toolchains("@elide_toolchains//:all")
+
 # Pinned GraalVM JVM/Native Image toolchains for compilation gates and benchmarks.
 bazel_dep(name = "rules_graalvm", version = "0.12.0")
 git_override(
@@ -103,10 +117,10 @@ gvm.graalvm(
     distribution = "ce",
     java_version = "25",
     platform = "linux-x64",
-    version = "25.7.0-elide.8",
-    sha256s = {"linux-x64": "c1936f30d6d1062d209105e32932c32681a2077ce36f7ce00e73bbd98fd12be2"},
-    strip_prefixes = {"linux-x64": "graalvm-ce-25.7.0-elide.8-linux-amd64"},
-    urls = {"linux-x64": "https://maven.elide.dev/gvm-elide/25.7.0-elide.8/dist/graalvm-ce-25.7.0-elide.8-linux-amd64.tar.gz"},
+    version = "25.7.0-elide.12",
+    sha256s = {"linux-x64": "f5a491ea3f191e16f1cadad52939fae01e52a59c2eadc505fb013dec2ab3a914"},
+    strip_prefixes = {"linux-x64": "graalvm-ce-25.7.0-elide.12-linux-amd64"},
+    urls = {"linux-x64": "https://maven.elide.dev/gvm-elide/25.7.0-elide.12/dist/graalvm-ce-25.7.0-elide.12-linux-amd64.tar.gz"},
 )
 gvm.graalvm(
     name = "graalvm_macos_aarch64",
@@ -115,12 +129,13 @@ gvm.graalvm(
     distribution = "ce",
     java_version = "25",
     platform = "macos-aarch64",
-    version = "25.7.0-elide.8",
-    sha256s = {"macos-aarch64": "6ca52a7deadba95dc2916a06a82834993f42118c96aeae645eb7abfa131f5649"},
-    strip_prefixes = {"macos-aarch64": "graalvm-ce-25.7.0-elide.8-macos-aarch64"},
-    urls = {"macos-aarch64": "https://maven.elide.dev/gvm-elide/25.7.0-elide.8/dist/graalvm-ce-25.7.0-elide.8-macos-aarch64.tar.gz"},
+    version = "25.7.0-elide.12",
+    sha256s = {"macos-aarch64": "04cc2a3caec4bb5e9873eaed099885631fb4e395164c62a7ce8e3d5752947aee"},
+    strip_prefixes = {"macos-aarch64": "graalvm-ce-25.7.0-elide.12-macos-aarch64"},
+    urls = {"macos-aarch64": "https://maven.elide.dev/gvm-elide/25.7.0-elide.12/dist/graalvm-ce-25.7.0-elide.12-macos-aarch64.tar.gz"},
 )
 use_repo(gvm, "graalvm_linux_amd64", "graalvm_linux_amd64_toolchains", "graalvm_macos_aarch64", "graalvm_macos_aarch64_toolchains")
+register_toolchains("//bazel/toolchains:elide_java25_definition")
 register_toolchains("@graalvm_macos_aarch64_toolchains//:all")
 register_toolchains("@graalvm_linux_amd64_toolchains//:all")
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
@@ -156,12 +171,12 @@ http_file(
 )
 
 # Node.js LTS runs the doclet's bundled renderer. Digests from the release's GPG-signed SHASUMS256.txt.
-NODE_VERSION = "26.15.0"
+NODE_VERSION = "26.15.1"
 
 http_archive(
     name = "nodejs_linux_amd64",
     build_file_content = 'exports_files(["bin/node"])',
-    sha256 = "8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6",
+    sha256 = "382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae",
     strip_prefix = "node-v%s-linux-x64" % NODE_VERSION,
     urls = ["https://nodejs.org/dist/v{0}/node-v{0}-linux-x64.tar.xz".format(NODE_VERSION)],
 )
@@ -169,7 +184,7 @@ http_archive(
 http_archive(
     name = "nodejs_macos_aarch64",
     build_file_content = 'exports_files(["bin/node"])',
-    sha256 = "301ba5407ac685098145d542eebcba79937595064d4b65a57a94321821c2cf1f",
+    sha256 = "6c0bb15defe2f5ce840456c1fbb47a9e53a5783ae6a6da0014b73bb81f0d2d20",
     strip_prefix = "node-v%s-darwin-arm64" % NODE_VERSION,
     urls = ["https://nodejs.org/dist/v{0}/node-v{0}-darwin-arm64.tar.xz".format(NODE_VERSION)],
 )

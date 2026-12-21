@@ -13,7 +13,7 @@
 
     ["com.google.j2objc:j2objc-annotations:3.1","84d3a150518485f8140ea99b8a985656749629f6433c92b80c75b36aba3b099b",-714449419],
 
-    ["com.google.protobuf:protobuf-java:4.37.0","043e6078ef32c2d68f161e22740b6b5002800f4b850b6ed918381f241f49c781",-425036041,{"requests":[{}]}],
+    ["com.google.protobuf:protobuf-java:4.37.1","fd095d0dfc1823c6278def082433c7d644def7518d81f033f13592b1e3c143b3",-1216756160,{"requests":[{}]}],
 
     ["com.google.re2j:re2j:1.8","7b52c72156dd7f98b3237a5b35c1d34fba381b21048c89208913ad80a45dfbd7",509773792],
 

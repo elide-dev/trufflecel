@@ -12,7 +12,7 @@ upload convention. It produces four thin Maven artifacts under `dev.elide`:
 
 The protobuf and JSON adapters depend on the same version of `trufflecel-core`.
 The processor has no runtime dependencies; its generated adapters compile against matching core. Java 25 is
-required. Publications built from the current source tree pin TruffleData `0.28.0` and Elide GraalVM `25.7.0-elide.8`,
+required. Publications built from the current source tree pin TruffleData `0.28.0` and Elide GraalVM `25.7.0-elide.12`,
 matching `maven_install.json`. JARs contain owned classes only; test libraries, JDBC
 drivers, GraalVM and other runtime dependencies are not bundled.
 
@@ -90,7 +90,7 @@ manual recovery. No external CI secrets or bucket settings are modified by this 
 repositories {
     mavenCentral()
     maven("https://maven.elide.dev")
-    maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.8") // use 25.7.0-elide.7 for TruffleCEL 0.18.0
+    maven("https://maven.elide.dev/gvm-elide/25.7.0-elide.12") // use 25.7.0-elide.7 for TruffleCEL 0.18.0
 }
 dependencies {
     implementation("dev.elide:trufflecel-core:<published-version>")
