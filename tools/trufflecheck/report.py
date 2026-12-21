@@ -56,6 +56,23 @@ def build(workspace, configs, targets, run, extra):
     return result.returncode, result.stdout + result.stderr
 
 
+# The adapter extracts source jars and writes annotation outputs outside bazel-out.
+# Only classify known generated sources. A source jar may contain handwritten code.
+ELIDE_GENERATED = re.compile(
+    r"^/tmp/elide-javabuilder-(?:gensrc[0-9]+/|srcjars[0-9]+/[0-9]+/dev/cel/expr/conformance/)")
+
+
+def split_generated(findings):
+    source = []
+    generated = collections.Counter()
+    for item in findings:
+        if ELIDE_GENERATED.match(item["path"]):
+            generated[item["check"]] += 1
+        else:
+            source.append(item)
+    return source, generated
+
+
 def parse(log):
     findings = {}
     lines = log.splitlines()
@@ -172,6 +189,10 @@ def render(findings, probe, severity, meta):
         emit("| NullAway probe | **%d** findings across `dev.trufflecel` (may overlap with the profile) |" % len(probe))
     else:
         emit("| NullAway probe | not run (`--no-probe`) |")
+    for label, counts in meta.get("generated", {}).items():
+        if counts:
+            emit("| Generated Java (%s, separate) | %d diagnostics (%s) |" % (
+                label, sum(counts.values()), ", ".join("`%s` %d" % item for item in sorted(counts.items()))))
     if meta["failures"]:
         emit("| Build | ⚠️ %s |" % meta["failures"])
     emit("")
@@ -360,8 +381,9 @@ def main():
         "failures": "; ".join(failures),
         "probe": bool(probe_log),
     }
-    findings = parse(log)
-    probe = [item for item in parse(probe_log) if item["check"] == "NullAway"]
+    findings, generated = split_generated(parse(log))
+    probe, generated_probe = split_generated(item for item in parse(probe_log) if item["check"] == "NullAway")
+    meta["generated"] = {"profile": generated, "NullAway probe": generated_probe}
     severity = severities(workspace)
     if options.output:
         write(workspace / options.output, render(findings, probe, severity, meta))

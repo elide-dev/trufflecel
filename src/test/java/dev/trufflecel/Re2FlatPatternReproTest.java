@@ -8,6 +8,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.junit.Test;
 
@@ -27,7 +28,8 @@ import org.junit.Test;
  */
 public class Re2FlatPatternReproTest {
   @Test
-  public void matchTimeOverflowIsBounded() throws Exception {
+  public void matchTimeOverflowIsBounded()
+      throws InterruptedException, ExecutionException, TimeoutException {
     String pattern = "^".repeat(9000);
     var compiled = Regex.compile(pattern, 10000);
     checkOnSmallStack(true, () -> compiled.find("x"));
@@ -53,7 +55,8 @@ public class Re2FlatPatternReproTest {
     checkOnSmallStack(true, () -> matches.evaluate(bindings));
   }
 
-  private static void checkOnSmallStack(Object expected, Callable<Object> action) throws Exception {
+  private static void checkOnSmallStack(Object expected, Callable<Object> action)
+      throws InterruptedException, ExecutionException, TimeoutException {
     var task = new FutureTask<>(action);
     new Thread(null, task, "regex-small-stack", 512L * 1024L).start();
     try {

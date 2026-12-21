@@ -44,6 +44,17 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(len(self.parsed), 5)
         self.assertFalse(any(path.startswith("bazel-out/") for path, _, _ in self.findings))
 
+    def test_elide_generated_sources_are_counted_separately(self):
+        paths = [
+            "/tmp/elide-javabuilder-gensrc123/dev/trufflecel/InstrumentProvider.java",
+            "/tmp/elide-javabuilder-srcjars42/0/dev/cel/expr/conformance/proto2/TestAllTypes.java",
+            "/tmp/elide-javabuilder-srcjars42/0/dev/trufflecel/Checker.java",
+            "src/main/java/dev/trufflecel/Checker.java",
+        ]
+        source, counts = report.split_generated({"path": path, "check": "NullAway"} for path in paths)
+        self.assertEqual([item["path"] for item in source], paths[2:])
+        self.assertEqual(counts, {"NullAway": 2})
+
     def test_reads_column_from_caret(self):
         finding = self.findings[("src/main/java/dev/trufflecel/ExprNode.java", 41, "TruffleMissingBoundary")]
         self.assertEqual(finding["column"], 23)
