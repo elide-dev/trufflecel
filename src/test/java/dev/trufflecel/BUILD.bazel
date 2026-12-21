@@ -1246,6 +1246,8 @@ java_test(
 java_test(
     name = "re2FlatPatternRepro",
     srcs = ["Re2FlatPatternReproTest.java"],
+    # Keep the recursive RE2/J frames stable across warmup and coverage instrumentation.
+    jvm_flags = ["-Xint"],
     test_class = "dev.trufflecel.Re2FlatPatternReproTest",
     deps = [
         ":test_support",
