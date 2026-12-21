@@ -1,0 +1,27 @@
+load("@rules_elide//elide/java:toolchain.bzl", "elide_java_toolchain")
+
+alias(
+    name = "graalvm_jdk",
+    actual = select({
+        "@platforms//os:macos": "@graalvm_macos_aarch64//:jdk",
+        "@platforms//os:linux": "@graalvm_linux_amd64//:jdk",
+    }),
+    visibility = ["//visibility:public"],
+)
+
+# JavaBuilder routes supported requests to elide javac. Keep the same Java 25 system
+# modules and plugin checks on both paths, including the stock compiler used to bootstrap
+# the adapter. The explicit registration in MODULE.bazel gives the adapter priority.
+elide_java_toolchain(
+    name = "elide_java25",
+    elide = select({
+        "@platforms//os:linux": "@elide_linux_amd64//:elide",
+        "@platforms//os:macos": "@elide_macos_arm64//:elide",
+    }),
+    java_runtime = ":graalvm_jdk",
+    log_routes = True,
+    pass_system = True,
+    source_version = "25",
+    stock_error_prone = True,
+    target_version = "25",
+)

@@ -133,7 +133,7 @@ identity. A checkpoint may contain guest data. External effects, live handles an
 concurrent host state cannot be restored by this fixture. Ordinary CEL evaluations
 do not expose a pause function or persist state.
 
-The development targets use GraalVM and truffle-checkpoint 25.7.0-elide.8 with
-[replay and DAP 25.7.0-elide.8.1](https://github.com/elide-dev/graal/releases/tag/graal-replay-25.7.0-elide.8.1).
+The development targets use GraalVM and truffle-checkpoint 25.7.0-elide.12 with
+[replay and DAP 25.7.0-elide.12](https://github.com/elide-dev/graal/releases/tag/graal-replay-25.7.0-elide.12).
 They add no dependencies to the four published modules. See the
 [GraalVM deployment constraints](https://github.com/elide-dev/graal/blob/7d4fad2601d6c2a0057dfe9f6972e12b487ebff7/docs/tools/dap.md#resume-a-suspended-guest-in-native-image).

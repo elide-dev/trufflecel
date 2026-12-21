@@ -20,6 +20,17 @@ final class Checker {
   }
 
   CelType check(ExprNode n, Map<String, CelType> locals) {
+    return check(n, locals, false);
+  }
+
+  /**
+   * The proto.hasExt macro desugars to {@code has(SELECT(extensionSelect=true))}; its child SELECT
+   * shares the {@code extensionSelect} flag with standalone {@code proto.getExt} value reads. The
+   * {@code hasExtTarget} flag is set only for that immediate child so the {@code proto.getExt}
+   * allowlist/library gate in {@link #checkNode} fires for value reads but not for the operand of a
+   * presence test, whose policy is enforced by the MACRO arm's own {@code proto.hasExt} gate.
+   */
+  CelType check(ExprNode n, Map<String, CelType> locals, boolean hasExtTarget) {
     if (depth == 0) {
       issues = null;
       rootBindings = null;
@@ -31,7 +42,7 @@ final class Checker {
       result =
           n.fold != null && n.fold.error() == null
               ? Values.type(n.fold.value())
-              : checkNode(n, locals);
+              : checkNode(n, locals, hasExtTarget);
     } catch (CelException error) {
       if (error.code() == CelException.Code.RESOURCE_EXHAUSTED) throw error;
       for (var issue : error.issues()) report(n.issue(issue.code(), issue.message()));
@@ -86,10 +97,11 @@ final class Checker {
         : env.bindingLayout((Set<String>) rootBindings);
   }
 
-  private CelType checkNode(ExprNode n, Map<String, CelType> locals) {
+  private CelType checkNode(ExprNode n, Map<String, CelType> locals, boolean hasExtTarget) {
     // Resolves @CompilationFinal node state in place, before any call target exists.
     com.oracle.truffle.api.CompilerAsserts.neverPartOfCompilation();
-    if (n.extensionSelect) {
+    if (n.extensionSelect && !hasExtTarget) {
+      env.libraryPolicy.name("proto.getExt", n.offset);
       env.libraryPolicy.library("proto.getExt", CelType.DYN, n.offset);
     }
     String qualified = n.qualifiedName();
@@ -281,7 +293,9 @@ final class Checker {
           env.libraryPolicy.library("transformList", CelType.DYN, n.offset);
         if (n.name.equals("has")) {
           require(n, n.children[0].kind == ExprNode.Kind.SELECT, "has requires a field selection");
-          check(n.children[0], locals);
+          // The has macro's extensionSelect child is the operand of a proto.hasExt presence test,
+          // gated above as proto.hasExt; it must not be re-gated as a proto.getExt value read.
+          check(n.children[0], locals, n.children[0].extensionSelect);
           yield CelType.BOOL;
         }
         CelType range = check(n.children[0], locals);
@@ -364,15 +378,16 @@ final class Checker {
       String prefix = n.children[0].qualifiedName();
       if (prefix != null && prefix.startsWith(".")) prefix = prefix.substring(1);
       boolean namespace = false;
+      String expandedPrefix = null;
       if (prefix != null && !boundPrefix(prefix, locals)) {
         namespace = true;
-        prefix = env.expandAlias(prefix);
+        expandedPrefix = env.expandAlias(prefix);
       }
       if (namespace
-          && (ExtensionFunctions.namespaced(prefix, n.name)
-              || ("optional".equals(prefix)
+          && (ExtensionFunctions.namespaced(expandedPrefix, n.name)
+              || ("optional".equals(expandedPrefix)
                   && Set.of("of", "none", "ofNonZeroValue").contains(n.name)))) {
-        n.name = prefix + "." + n.name;
+        n.name = expandedPrefix + "." + n.name;
         n.children = Arrays.copyOfRange(n.children, 1, n.children.length);
         n.value = false;
       }

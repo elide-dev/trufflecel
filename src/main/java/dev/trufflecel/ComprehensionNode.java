@@ -34,10 +34,12 @@ final class ComprehensionNode extends ExprNode {
   Object executeComprehension(VirtualFrame frame, EvalContext ctx) {
     Object range = children[0].execute(frame, ctx);
     Attribute rangeAttribute = ctx.attribute();
+    boolean rangeWalked = ctx.walked();
     if (observe && range instanceof PartialState.Missing) return ctx.consume(range);
     if (range instanceof Unknown) return range;
     Object accumulator = children[1].execute(frame, ctx);
     Attribute accumulatorAttribute = ctx.attribute();
+    boolean accumulatorWalked = ctx.walked();
     Values.OwnedList items = HostCollections.range(range);
     if (!(range instanceof Values.OwnedList)) ctx.charge(items.size());
     String[] names = names();
@@ -47,20 +49,22 @@ final class ComprehensionNode extends ExprNode {
     for (int position = 0; position < items.size(); position++) {
       Object item = items.get(position);
       ctx.tick();
-      ctx.attribute(accumulatorAttribute);
+      ctx.attribute(accumulatorAttribute, accumulatorWalked);
       try {
         bindings[0].execute(frame, ctx, accumulator);
         ctx.attribute(
             range instanceof List<?> && names[2].isEmpty()
                 ? ctx.qualify(rangeAttribute, index)
-                : null);
+                : null,
+            rangeWalked);
         bindings[1].execute(
             frame,
             ctx,
             ctx.iterationValue(
                 range instanceof List<?> && !names[2].isEmpty() ? index : item, ctx.attribute()));
         if (bindings.length == 3) {
-          ctx.attribute(ctx.qualify(rangeAttribute, range instanceof Map<?, ?> ? item : index));
+          ctx.attribute(
+              ctx.qualify(rangeAttribute, range instanceof Map<?, ?> ? item : index), rangeWalked);
           bindings[2].execute(
               frame,
               ctx,
@@ -83,6 +87,7 @@ final class ComprehensionNode extends ExprNode {
           Object step = children[3].execute(frame, ctx);
           accumulator = step;
           accumulatorAttribute = ctx.attribute();
+          accumulatorWalked = ctx.walked();
           // A conditional can select an unknown branch. Keep that result as the next
           // accumulator and merge unknowns across iterations for the final report.
           if (step instanceof Unknown u && children[3].kind == Kind.CONDITIONAL) {
@@ -92,13 +97,14 @@ final class ComprehensionNode extends ExprNode {
           if (e.code() == CelException.Code.RESOURCE_EXHAUSTED) throw e;
           accumulator = e;
           accumulatorAttribute = null;
+          accumulatorWalked = false;
         }
       } finally {
         for (int i = bindings.length - 1; i >= 0; i--) bindings[i].clear(frame, ctx);
       }
     }
     if (unknown != null && !shortCircuited) return unknown;
-    ctx.attribute(accumulatorAttribute);
+    ctx.attribute(accumulatorAttribute, accumulatorWalked);
     try {
       bindings[0].execute(frame, ctx, accumulator);
       return children[4].execute(frame, ctx);

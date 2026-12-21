@@ -339,7 +339,7 @@ public class EnvironmentYamlTest {
 
           @Override
           public Map<String, CelType> fields() {
-            return Map.of("value", CelType.INT);
+            return Map.of("value", CelType.INT, ".absolute", CelType.INT);
           }
 
           @Override
@@ -366,6 +366,7 @@ public class EnvironmentYamlTest {
         "context_variable: {type_name: example.Context}\nvariables: [{name: extra, type: int, description: independent}]";
     var env = EnvironmentYaml.read(yaml, Cel.newBuilder().objectType(record));
     assertEquals(3L, env.compile("value + extra").evaluate(Map.of("value", 1, "extra", 2)));
+    assertEquals(4L, env.compile(".absolute").evaluate(Map.of("absolute", 4)));
     String shadowing = yaml.replace("name: extra", "name: value");
     var shadowingBuilder = Cel.newBuilder().objectType(record);
     assertThrows(

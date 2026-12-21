@@ -145,6 +145,9 @@ public class BoundaryTest {
 
   @Test
   public void activationAndDebugScopeContracts() throws Exception {
+    var single = new EvalContext(env, new Object[] {"x", 1L});
+    var singleScope = new CelNode.DebugScope(single.visibleBindings());
+    assertEquals(1L, InteropLibrary.getUncached().readMember(singleScope, "x"));
     var context = new EvalContext.Scoped(env, Map.of("x", 1L));
     context.push("x", 2L);
     context.push("y", 3L);
@@ -325,7 +328,15 @@ public class BoundaryTest {
             "google.protobuf.Duration{seconds: dyn('a')}",
             "google.protobuf.Timestamp{seconds: dyn(1u)}",
             "google.protobuf.Any{type_url: dyn(1)}",
-            "google.protobuf.FieldMask{paths: dyn(1)}")) {
+            "google.protobuf.FieldMask{paths: dyn(1)}",
+            // Ill-typed FieldMask list elements (dyn-typed lists) previously slipped through
+            // Object::toString and produced garbage strings instead of a CEL error.
+            "google.protobuf.FieldMask{paths: dyn([1, 2])}",
+            "google.protobuf.FieldMask{paths: dyn([1, true, null])}",
+            "google.protobuf.FieldMask{paths: dyn([null])}",
+            // Mixed static lists widen to list(dyn) in the checker and so also reach the factory.
+            "google.protobuf.FieldMask{paths: ['a', 1]}",
+            "google.protobuf.FieldMask{paths: ['a', null]}")) {
       assertEquals(
           source,
           CelException.Code.INVALID_ARGUMENT,
@@ -434,6 +445,7 @@ public class BoundaryTest {
     var inferred =
         Cel.newBuilder().inferVariables(true).constant("answer", 42L).objectType(type).build();
     assertEquals(42L, inferred.compile("answer").evaluate());
+    assertEquals(CelType.INT, inferred.compile("int").evaluate());
     assertEquals(CelType.of("Record"), inferred.compile("Record").evaluate());
     assertEquals(
         OptionalValue.none(), inferred.compile("optional.ofNonZeroValue(Record{})").evaluate());

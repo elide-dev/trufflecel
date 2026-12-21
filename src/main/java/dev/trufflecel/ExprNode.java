@@ -166,12 +166,19 @@ class ExprNode extends CelNode {
   }
 
   @Override
-  // The wrapper is new and not yet inserted, so no compiled code can have folded its flag.
+  // The wrapper is new and not yet inserted, so no compiled code has folded its fields.
   @SuppressWarnings("TruffleCompilationFinalWrite")
   public WrapperNode createWrapper(ProbeNode probe) {
     var wrapper = new ExprNodeWrapper(this, probe);
-    // Collection/object parents inspect this flag after executing a child through its probe.
+    // The generated wrapper delegates execute*/hasTag/getNodeObject to this node, but runtime code
+    // that reads an instrumented child's fields directly through the parent's @Children array (e.g.
+    // ComprehensionNode.executeComprehension reading children[3].kind) reads the wrapper's own
+    // copy, whose @CompilationFinal defaults come from the no-arg ExprNode() constructor. Propagate
+    // the construction-time metadata so such reads see the delegate's values, not the defaults.
     wrapper.optionalEntry = optionalEntry;
+    wrapper.kind = kind;
+    wrapper.name = name;
+    wrapper.value = value;
     return wrapper;
   }
 
@@ -727,6 +734,10 @@ class ExprNode extends CelNode {
           error = e;
         }
         Attribute parent = ctx.attribute();
+        // The INDEX key (children[1]) may be a root read that overwrites the receiver root's walk
+        // state. Pattern matching this hop needs the receiver's walk state, so carry it with the
+        // captured parent and restore both before qualifying and reading the attribute path.
+        boolean parentWalked = ctx.walked();
         Object b;
         try {
           b = children[1].execute(frame, ctx);
@@ -735,6 +746,7 @@ class ExprNode extends CelNode {
           b = null;
           error = e;
         }
+        ctx.attribute(parent, parentWalked);
         Attribute path = ctx.qualify(parent, b);
         Object override = ctx.attributeRead(path, false);
         if (override != PartialState.NONE)
@@ -939,6 +951,7 @@ class ExprNode extends CelNode {
   @com.oracle.truffle.api.nodes.ExplodeLoop
   private Object call(VirtualFrame frame, EvalContext ctx) {
     if (name.equals("@not_strictly_false")) {
+      if (children.length != 1) throw Values.overload(name);
       try {
         return !Boolean.FALSE.equals(children[0].execute(frame, ctx));
       } catch (CelException e) {
@@ -1097,7 +1110,13 @@ class ExprNode extends CelNode {
     private final EvalContext context;
     private final @Nullable Object[] results;
     private final long @Nullable [] costs;
-    private @Nullable Attribute @Nullable [] attributes;
+
+    // Carries each cached root read's attribute path together with its container-walk state, so a
+    // restored {@code cel.block} binding is pattern-matched with its initializer's walk state
+    // rather than whichever root read happened to run most recently.
+    private record CachedAttribute(Attribute path, boolean walked) {}
+
+    private @Nullable CachedAttribute @Nullable [] attributes;
     private int depth;
 
     BlockScope(
@@ -1176,11 +1195,12 @@ class ExprNode extends CelNode {
         results[index] = result;
         Attribute path = context.attribute();
         if (path != null) {
-          if (attributes == null) attributes = new Attribute[results.length];
-          attributes[index] = path;
+          if (attributes == null) attributes = new CachedAttribute[results.length];
+          attributes[index] = new CachedAttribute(path, context.walked());
         }
       }
-      context.attribute(attributes == null ? null : attributes[index]);
+      CachedAttribute cached = attributes == null ? null : attributes[index];
+      context.attribute(cached == null ? null : cached.path(), cached != null && cached.walked());
       if (result instanceof CelException error) throw error;
       return result;
     }
@@ -1192,6 +1212,9 @@ class ExprNode extends CelNode {
     private final com.oracle.truffle.api.frame.@Nullable MaterializedFrame frame;
     private @Nullable Object result;
     private @Nullable Attribute attribute;
+    // The walk state of the root read that produced {@link #attribute}; restored with it so the
+    // binding's body is pattern-matched with the initializer's walk state.
+    private boolean attributeWalked;
 
     // Plan-time folding evaluates without a frame (see Optimizer), so frame may be null.
     LazyBinding(
@@ -1217,11 +1240,12 @@ class ExprNode extends CelNode {
         try {
           result = frame == null ? initializer.execute(caller, context) : readCaptured(initializer);
           attribute = context.attribute();
+          attributeWalked = context.walked();
         } catch (CelException error) {
           result = error;
         }
       }
-      context.attribute(attribute);
+      context.attribute(attribute, attributeWalked);
       if (result instanceof CelException error) throw error;
       return result;
     }
@@ -1261,6 +1285,7 @@ class ExprNode extends CelNode {
     }
     Object range = children[0].execute(frame, ctx);
     Attribute rangeAttribute = ctx.attribute();
+    boolean rangeWalked = ctx.walked();
     if (observe && range instanceof PartialState.Missing) return ctx.consume(range);
     if (range instanceof Unknown) return range;
     String[] variables = names();
@@ -1299,11 +1324,13 @@ class ExprNode extends CelNode {
       ctx.attribute(
           range instanceof List<?> && variables.length == 1
               ? ctx.qualify(rangeAttribute, index)
-              : null);
+              : null,
+          rangeWalked);
       try {
         bindings[0].execute(frame, ctx, ctx.iterationValue(key, ctx.attribute()));
         if (variables.length == 2) {
-          ctx.attribute(ctx.qualify(rangeAttribute, range instanceof Map<?, ?> ? item : index));
+          ctx.attribute(
+              ctx.qualify(rangeAttribute, range instanceof Map<?, ?> ? item : index), rangeWalked);
           bindings[1].execute(
               frame,
               ctx,
@@ -1319,7 +1346,8 @@ class ExprNode extends CelNode {
         }
         if (sorting) {
           HostCollections.add(sortKeys, predicate);
-          ctx.attribute(range instanceof List<?> ? ctx.qualify(rangeAttribute, position) : null);
+          ctx.attribute(
+              range instanceof List<?> ? ctx.qualify(rangeAttribute, position) : null, rangeWalked);
           Object selected = ctx.consume(ctx.iterationValue(item, ctx.attribute()));
           if (selected instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
           else HostCollections.add(result, selected);
@@ -1349,7 +1377,9 @@ class ExprNode extends CelNode {
         if (b) {
           count++;
           if (filtering && !countResult) {
-            ctx.attribute(range instanceof List<?> ? ctx.qualify(rangeAttribute, position) : null);
+            ctx.attribute(
+                range instanceof List<?> ? ctx.qualify(rangeAttribute, position) : null,
+                rangeWalked);
             Object selected = ctx.consume(ctx.iterationValue(item, ctx.attribute()));
             if (selected instanceof Unknown u) unknown = unknown == null ? u : unknown.merge(u);
             else HostCollections.add(result, selected);

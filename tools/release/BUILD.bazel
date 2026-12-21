@@ -9,7 +9,7 @@ release_version(
     visibility = ["//visibility:public"],
 )
 
-GRAALVM_VERSION = "25.7.0-elide.8"
+GRAALVM_VERSION = "25.7.0-elide.12"
 
 DEPENDENCIES = {
     "processor": ["org.jspecify:jspecify:1.0.1"],
@@ -29,7 +29,7 @@ DEPENDENCIES = {
         "dev.elide:truffledata-core:0.28.0",
         "dev.elide:truffledata-protobuf:0.28.0",
         "dev.elide:truffledata-protobuf-runtime:0.28.0",
-        "com.google.protobuf:protobuf-java:4.37.0",
+        "com.google.protobuf:protobuf-java:4.37.1",
     ],
     "json": [
         "dev.elide:trufflecel-core:{version}",

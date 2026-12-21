@@ -98,7 +98,7 @@ public abstract class PojoType<T> implements ObjectType {
   }
 
   /** Immutable named object value, suitable for activation snapshots and concurrent evaluation. */
-  public static final class Value {
+  public static final class Value implements Values.NamedValue {
     private final String type;
     private final Map<String, Object> fields;
 
@@ -107,6 +107,7 @@ public abstract class PojoType<T> implements ObjectType {
       this.fields = Map.copyOf(fields);
     }
 
+    @Override
     public String typeName() {
       return type;
     }

@@ -1084,3 +1084,194 @@ java_test(
         "@maven//:junit_junit",
     ],
 )
+
+java_test(
+    name = "aliasNamespaceRepro",
+    srcs = ["AliasNamespaceReproTest.java"],
+    test_class = "dev.trufflecel.AliasNamespaceReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "bytesInteropDoSRegression",
+    srcs = ["BytesInteropDoSRegressionTest.java"],
+    jvm_flags = ["-Xint"],
+    test_class = "dev.trufflecel.BytesInteropDoSRegressionTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+java_test(
+    name = "containerQualifiedResolveRepro",
+    srcs = ["ContainerQualifiedResolveReproTest.java"],
+    test_class = "dev.trufflecel.ContainerQualifiedResolveReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "defaultEqualRepro",
+    srcs = ["DefaultEqualReproTest.java"],
+    test_class = "dev.trufflecel.DefaultEqualReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "engineResultPolyglotBinding",
+    srcs = ["EngineResultPolyglotBindingTest.java"],
+    test_class = "dev.trufflecel.EngineResultPolyglotBindingTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+        "@maven//:org_graalvm_polyglot_polyglot",
+    ],
+)
+
+java_test(
+    name = "extAllowlistRepro",
+    srcs = ["ExtAllowlistReproTest.java"],
+    test_class = "dev.trufflecel.ExtAllowlistReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "formatMapSortRepro",
+    srcs = ["FormatMapSortReproTest.java"],
+    test_class = "dev.trufflecel.FormatMapSortReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "instrumentedConditionalStepUnknownRepro",
+    srcs = ["InstrumentedConditionalStepUnknownReproTest.java"],
+    jvm_flags = ["--enable-native-access=ALL-UNNAMED"],
+    plugins = [":instrument_processor"],
+    test_class = "dev.trufflecel.InstrumentedConditionalStepUnknownReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+        "@maven//:org_graalvm_polyglot_polyglot",
+        "@maven//:org_graalvm_truffle_truffle_api",
+    ],
+)
+
+java_test(
+    name = "nestedMacroRepro",
+    srcs = ["NestedMacroReproTest.java"],
+    test_class = "dev.trufflecel.NestedMacroReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "partialWalkStateRepro",
+    srcs = ["PartialWalkStateReproTest.java"],
+    test_class = "dev.trufflecel.PartialWalkStateReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "pojoDepthResetRepro",
+    srcs = ["PojoDepthResetReproTest.java"],
+    test_class = "dev.trufflecel.PojoDepthResetReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+        "@maven//:org_jspecify_jspecify",
+    ],
+)
+
+java_test(
+    name = "pojoSnapshotHostFunctionRepro",
+    srcs = ["PojoSnapshotHostFunctionReproTest.java"],
+    test_class = "dev.trufflecel.PojoSnapshotHostFunctionReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "protoHostFunctionOverload",
+    srcs = ["ProtoHostFunctionOverloadTest.java"],
+    test_class = "dev.trufflecel.ProtoHostFunctionOverloadTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "//:trufflecel-protobuf",
+        "@maven//:com_google_protobuf_protobuf_java",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "re2FlatPatternRepro",
+    srcs = ["Re2FlatPatternReproTest.java"],
+    test_class = "dev.trufflecel.Re2FlatPatternReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "timestampDurationHostOverloadRepro",
+    srcs = ["TimestampDurationHostOverloadReproTest.java"],
+    test_class = "dev.trufflecel.TimestampDurationHostOverloadReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)
+
+java_test(
+    name = "unknownPresenceContainerRepro",
+    srcs = ["UnknownPresenceContainerReproTest.java"],
+    test_class = "dev.trufflecel.UnknownPresenceContainerReproTest",
+    deps = [
+        ":test_support",
+        "//:trufflecel",
+        "@maven//:junit_junit",
+    ],
+)

@@ -756,10 +756,12 @@ final class ExtensionFunctions {
       return "[" + String.join(", ", parts) + "]";
     }
     if (v instanceof Map<?, ?> map) {
-      var parts = new ArrayList<String>();
-      for (var entry : map.entrySet())
-        parts.add(text(entry.getKey(), ctx) + ": " + text(entry.getValue(), ctx));
-      Collections.sort(parts);
+      record Entry(String key, String value) {}
+      var entries = new ArrayList<Entry>();
+      for (var e : map.entrySet())
+        entries.add(new Entry(text(e.getKey(), ctx), text(e.getValue(), ctx)));
+      entries.sort(Comparator.comparing(Entry::key));
+      var parts = entries.stream().map(e -> e.key + ": " + e.value).toList();
       return "{" + String.join(", ", parts) + "}";
     }
     throw Values.overload("format");

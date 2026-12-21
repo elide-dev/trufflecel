@@ -36,6 +36,6 @@ public interface ObjectType {
   }
 
   default boolean equal(Object a, Object b) {
-    return a.equals(b);
+    return accepts(a) && accepts(b) && Values.equal(a, b);
   }
 }

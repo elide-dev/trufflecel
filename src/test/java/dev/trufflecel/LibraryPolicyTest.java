@@ -277,4 +277,30 @@ public class LibraryPolicyTest {
     var noLibraries = Cel.newBuilder().libraries(Map.of()).build();
     assertThrows(CelException.class, () -> CanonicalAst.program(noLibraries, ast));
   }
+
+  @Test
+  public void extensionSelectsRespectFunctionAllowlistOnRecheck() {
+    // Source compiles are gated by the parser's desugaring gate; an imported Ast carrying an
+    // extensionSelect flag (the desugared proto.getExt) must consult the same allowlist when
+    // rechecked, mirroring the cel.block/cel.index paired-gate fix. The canonical cel.expr Reader
+    // never restores the flag, so the recheck path is exercised through Ast.prepare/Ast.compile.
+    var allowHasExt = Cel.newBuilder().allowedFunctions(Set.of("proto.hasExt")).build();
+    disabled(allowHasExt, "proto.getExt({}, ext.nope)");
+    var getExt = Ast.parse(Cel.newBuilder().build(), "proto.getExt(m, ext.ext_x)");
+    var getExtError = assertThrows(CelException.class, () -> getExt.compile(allowHasExt));
+    assertEquals(CelException.Code.UNDECLARED, getExtError.code());
+    assertTrue(getExtError.offset() >= 0);
+    // proto.hasExt is permitted here, so its imported Ast rechecks without an allowlist failure;
+    // the
+    // MACRO arm gates proto.hasExt directly and the extensionSelect child is rechecked as a
+    // presence-test operand (hasExtTarget). Without a registered message type it then reports a
+    // type error, not the allowlist code, confirming the gate is specific to the getExt value read.
+    var hasExt = Ast.parse(Cel.newBuilder().build(), "proto.hasExt(m, ext.ext_x)");
+    var hasExtResult = assertThrows(CelException.class, () -> hasExt.compile(allowHasExt));
+    assertFalse(CelException.Code.UNDECLARED == hasExtResult.code());
+    // When proto.getExt is permitted, the allowlist gate no longer blocks the recheck.
+    var allowGetExt = Cel.newBuilder().allowedFunctions(Set.of("proto.getExt")).build();
+    var pastAllowlist = assertThrows(CelException.class, () -> getExt.compile(allowGetExt));
+    assertFalse(CelException.Code.UNDECLARED == pastAllowlist.code());
+  }
 }

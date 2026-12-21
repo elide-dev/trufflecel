@@ -5,7 +5,9 @@ import java.time.Instant;
 import java.util.*;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import dev.elide.truffledata.AbstractRow;
 import dev.elide.truffledata.DataArray;
+import dev.elide.truffledata.DataLibrary;
 import org.jspecify.annotations.Nullable;
 
 final class Values {
@@ -101,6 +103,17 @@ final class Values {
 
   /** Already-canonical immutable container that needs no host-ingestion snapshotting. */
   interface Owned {}
+
+  /**
+   * Runtime value produced by a registered {@link ObjectType} adapter that carries its own declared
+   * CEL type name, so {@link #type} classifies it by that name (like {@code NetworkValue.Address})
+   * instead of collapsing it to {@code dyn}. Implemented by {@link PojoType.Value} and {@code
+   * ProtobufType.Value}; the single-global host dispatch path relies on this so a fully registered
+   * adapter snapshot is never remapped to {@code "@unregistered"}.
+   */
+  interface NamedValue {
+    String typeName();
+  }
 
   /**
    * Package-private marker wrapping a payload already converted to host form by {@link #out}; the
@@ -512,6 +525,7 @@ final class Values {
     if (v instanceof CelType) return CelType.TYPE;
     if (v instanceof NetworkValue.Address) return CelType.of("net.IP");
     if (v instanceof NetworkValue.Prefix) return CelType.of("net.CIDR");
+    if (v instanceof NamedValue named) return CelType.of(named.typeName());
     if (v instanceof OptionalValue) return CelType.of("optional_type");
     return CelType.DYN;
   }
@@ -573,14 +587,29 @@ final class Values {
       }
       return true;
     }
+    if (a instanceof AbstractRow x && b instanceof AbstractRow y) {
+      // Nested RECORD cells retain row identity. Compare their fields under the same schema.
+      var xs = x.schema();
+      var ys = y.schema();
+      if (xs != ys) return false;
+      var lib = DataLibrary.factory().getUncached();
+      for (int i = 0; i < xs.size(); i++) {
+        boolean present = lib.isPresent(x, i);
+        if (present != lib.isPresent(y, i)) return false;
+        if (present
+            && !equal(DataValues.from(lib.read(x, i)), DataValues.from(lib.read(y, i)), depth + 1))
+          return false;
+      }
+      return true;
+    }
     if (a instanceof PojoType.Value x && b instanceof PojoType.Value y) {
       if (!x.typeName().equals(y.typeName())) return false;
       var xf = x.fields();
       var yf = y.fields();
       if (xf.size() != yf.size()) return false;
       for (var entry : xf.entrySet())
-        if (!yf.containsKey(entry.getKey()) || !equal(entry.getValue(), yf.get(entry.getKey()), 0))
-          return false;
+        if (!yf.containsKey(entry.getKey())
+            || !equal(entry.getValue(), yf.get(entry.getKey()), depth + 1)) return false;
       return true;
     }
     return a.equals(b);
@@ -662,8 +691,9 @@ final class Values {
     if (a instanceof PojoType.Value x && b instanceof PojoType.Value y) {
       // PojoType.Value fields are built through Values.in with scalar-validated leaves, so they
       // never contain an Unknown sentinel; delegate to the boolean structural equality, which
-      // also recurses through nested pojo/list/map fields via the unchanged Values.equal.
-      return equal(x, y);
+      // also recurses through nested pojo/list/map fields via the unchanged Values.equal, carrying
+      // the accumulated depth so a deep pojo chain still trips VALUES_DEPTH_LIMIT.
+      return equal(x, y, depth);
     }
     return equal(a, b);
   }
@@ -685,7 +715,9 @@ final class Values {
 
   @com.oracle.truffle.api.CompilerDirectives.TruffleBoundary
   static @Nullable Object key(Map<?, ?> map, Object key) {
-    if (map.containsKey(key)) return key;
+    // Host Map.containsKey uses NaN-reflexive Double.equals, so a Double.NaN probe must skip this
+    // fast path and fall through to the CEL-equality scan (Values.equal: NaN != NaN).
+    if (map.containsKey(key) && !(key instanceof Double d && Double.isNaN(d))) return key;
     if (!numeric(key)) return null;
     // Preserve exact numeric integer matches ahead of the lossy double comparison.
     if (map instanceof Lookup lookup && !(key instanceof Double) && lookup.hasNumericIndex()) {

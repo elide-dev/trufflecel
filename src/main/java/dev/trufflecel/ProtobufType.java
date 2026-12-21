@@ -23,7 +23,7 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
   private final ExtensionRegistry registry;
 
   /** A lossless native protobuf value; no protobuf Message is retained. */
-  public static final class Value {
+  public static final class Value implements Values.NamedValue {
     private final ProtobufType type;
     private final ProtoRow row;
 
@@ -82,6 +82,15 @@ public final class ProtobufType implements ObjectType, FieldPlan.Provider {
 
     public ProtoRow row() {
       return row;
+    }
+
+    /**
+     * The registered protobuf type name this snapshot carries; mirrors {@link
+     * PojoType.Value#typeName}.
+     */
+    @Override
+    public String typeName() {
+      return type.name();
     }
   }
 

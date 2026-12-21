@@ -115,6 +115,26 @@ public class DeepNestingReproTest {
     return message("cel.expr.ParsedExpr", "expr", expr);
   }
 
+  @Test
+  public void tracingDeepIntermediatesPreservesTheResultAndFinalDepthLimit() {
+    Message range = rangeList(Values.VALUES_DEPTH_LIMIT / 2 + 2);
+    var bindings = Map.of("cond", true);
+    var shallow = program(environment(), parsed(range, ident("cond"), lit(1L)));
+    assertEquals(1L, shallow.evaluate(bindings));
+    var omitted = new AtomicLong();
+    TraceListener listener =
+        event -> {
+          assertNull(event.error());
+          if (event.value() == TraceEvent.Omitted.DEPTH_LIMIT) omitted.incrementAndGet();
+        };
+    assertEquals(1L, shallow.trace(listener).evaluate(bindings));
+    assertTrue(omitted.get() > 0);
+    var deep = program(environment(), parsed(range, ident("cond"), ident("a")));
+    assertEquals(
+        CelException.Code.RESOURCE_EXHAUSTED,
+        assertThrows(CelException.class, () -> deep.trace(listener).evaluate(bindings)).code());
+  }
+
   private static Environment environment() {
     return Cel.newBuilder().variable("cond", CelType.BOOL).build();
   }

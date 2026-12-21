@@ -133,6 +133,8 @@ public class InteropTest {
     assertEquals("cel", lib.getLanguageId(scope));
     assertTrue(lib.isScope(scope));
     assertThrows(CelException.class, () -> GuestValue.unwrap(1L, 101));
+    var records = List.of(OptionalValue.of(1L), Unknown.of("x"), new UInt(2L));
+    for (Object record : records) assertEquals(record, GuestValue.unwrap(record, 0));
     assertEquals(CelNull.INSTANCE, GuestValue.unwrap(GuestValue.wrap(CelNull.INSTANCE), 0));
     for (long bits :
         new long[] {

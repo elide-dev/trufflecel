@@ -187,7 +187,7 @@ continue through the generic adapter.
 
 The lockfile pins `dev.elide:truffledata-core`, `truffledata-protobuf`, and `truffledata-jdbc`
 at `0.28.0` from `https://maven.elide.dev`. Compilation and JVM testing use Java 25;
-Truffle/Polyglot are aligned in the current source tree to `25.7.0-elide.8` Elide GraalVM artifacts.
+Truffle/Polyglot are aligned in the current source tree to `25.7.0-elide.12` Elide GraalVM artifacts.
 The protobuf adapter also directly depends on `truffledata-protobuf-runtime` at `0.28.0`,
 which contains the native plans and codecs split from the protobuf-java bridge.
 No sibling checkout or local Maven cache is required.
@@ -491,6 +491,8 @@ actual evaluation order; short-circuited expressions emit nothing. Every event e
 `offsetEncoding()` for its offset and column, including successful events without an error:
 source events use `UTF16`, canonical events use `CODE_POINT`. Values in events are owned
 public values, so a listener may retain them without retaining mutable evaluation state.
+If an intermediate result exceeds the public nesting limit, its event carries
+`TraceEvent.Omitted.DEPTH_LIMIT`. The final result still obeys the nesting limit.
 Listeners run synchronously on the evaluation thread and their exceptions propagate. A shared
 listener must provide its own thread safety. `EvaluationOptions.trace(listener)` also supports
 tracing together with per-call budgets and late-bound functions.

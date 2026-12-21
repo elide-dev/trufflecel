@@ -8,12 +8,12 @@ case "$(uname -s)/$(uname -m)" in
   Linux/x86_64)
     platform=linux-amd64
     sha=37c6c243a5a0d2cb6a16a74012c108c47ae9eb5c0455251881e66e7f393a4ce1
-    banda_sha=58fefe25a874cbe651d789e3f835f5a0eb5c6f7bd500730079eb6f524340ef5d
+    banda_sha=e20db4c387f647b6e90b9c2ca334cf6b3b3a45743309e253a846699e0d595017
     ;;
   Linux/aarch64|Linux/arm64)
     platform=linux-arm64
     sha=202bd85dfd6b427187ffa0cf4892dbae7796ddd37a66f69c75519260492c4aaf
-    banda_sha=3160e45a9b279e931e080613079d1de2f23f6606acdc59434ee865561e418a87
+    banda_sha=46410fdefb56cb2c82c8d7a9aa906265d8fff61d57cafe38957d28b73cecb36b
     ;;
   *) echo "Unsupported platform: $(uname -s)/$(uname -m)" >&2; exit 1 ;;
 esac

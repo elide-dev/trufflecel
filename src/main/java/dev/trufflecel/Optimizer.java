@@ -314,7 +314,8 @@ final class Optimizer {
       }
       default -> {}
     }
-    if (strict && literalConversion(n)) {
+    // A host overload can handle a constant that the builtin converter would reject.
+    if (strict && literalConversion(n) && !hostOverloadAcceptsConstant(n)) {
       try {
         Functions.apply(n.name, new Object[] {n.children[0].value}, env);
       } catch (CelException e) {
@@ -493,6 +494,11 @@ final class Optimizer {
     // all-constant list, map or select, or a matches call whose receiver threw) that captured the
     // inner node's fresh exception on its own Fold. Dedupe the ancestor by code and message,
     // since the fold-time exception is a fresh instance with no shared identity.
+    //
+    // The literal conversion validator above runs precisely for the foldable timestamp/duration
+    // calls that reach this dedupe (a host overload on the name makes the call impure, so it is
+    // never folded and never reaches report; without a host overload the validator always ran), so
+    // literalConversion(n) still suppresses only defects the validator already reported.
     if ((n instanceof MatchesNode matches && matches.error == error)
         || literalConversion(n)
         || alreadyReported(error)) return;
@@ -506,6 +512,16 @@ final class Optimizer {
         && n.children.length == 1
         && n.children[0].kind == ExprNode.Kind.CONSTANT
         && n.children[0].value instanceof String;
+  }
+
+  private boolean hostOverloadAcceptsConstant(ExprNode n) {
+    return env.overloads.containsKey(n.name)
+        && FunctionOverloads.select(
+                env,
+                n.name,
+                Boolean.TRUE.equals(n.value),
+                new Object[] {Objects.requireNonNull(n.children[0].value)})
+            != null;
   }
 
   /** Remember a validator finding so a captured fold failure with the same defect is suppressed. */
