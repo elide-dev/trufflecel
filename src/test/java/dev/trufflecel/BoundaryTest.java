@@ -145,6 +145,9 @@ public class BoundaryTest {
 
   @Test
   public void activationAndDebugScopeContracts() throws Exception {
+    var single = new EvalContext(env, new Object[] {"x", 1L});
+    var singleScope = new CelNode.DebugScope(single.visibleBindings());
+    assertEquals(1L, InteropLibrary.getUncached().readMember(singleScope, "x"));
     var context = new EvalContext.Scoped(env, Map.of("x", 1L));
     context.push("x", 2L);
     context.push("y", 3L);
@@ -442,6 +445,7 @@ public class BoundaryTest {
     var inferred =
         Cel.newBuilder().inferVariables(true).constant("answer", 42L).objectType(type).build();
     assertEquals(42L, inferred.compile("answer").evaluate());
+    assertEquals(CelType.INT, inferred.compile("int").evaluate());
     assertEquals(CelType.of("Record"), inferred.compile("Record").evaluate());
     assertEquals(
         OptionalValue.none(), inferred.compile("optional.ofNonZeroValue(Record{})").evaluate());

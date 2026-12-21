@@ -166,6 +166,7 @@ public final class AstValidationTest {
             Ast.Node.call("has", Ast.Node.select(ONE, "x", false)),
             Ast.Node.call("cel.index", ONE),
             Ast.Node.call("a.b", ONE),
+            Ast.Node.call("optional.missing", ONE),
             Ast.Node.call(".a.b", ONE),
             Ast.Node.call(".proto.getExt", ONE, ONE),
             Ast.Node.receiverCall(ONE, "map", Ast.Node.identifier("v"), ONE),
@@ -176,6 +177,8 @@ public final class AstValidationTest {
       var tree = Ast.of(node);
       assertThrows(IllegalArgumentException.class, tree::unparse);
     }
+    String builtin = Ast.of(Ast.Node.call("math.abs", Ast.Node.literal(-2L))).unparse();
+    assertEquals(2L, Cel.compile(builtin).evaluate());
     assertEquals(".f(1)", Ast.of(Ast.Node.call(".f", ONE)).unparse());
     assertEquals("has()", Ast.of(Ast.Node.call("has")).unparse());
     assertEquals(
