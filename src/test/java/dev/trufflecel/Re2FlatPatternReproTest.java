@@ -23,8 +23,8 @@ import org.junit.Test;
  * N+2, so it passes every compile-side guard but still drives {@code Machine.add} N frames deep at
  * {@code find()} time.
  *
- * <p>The JVM can round up thread stack sizes and optimize recursive frames. Check the exact result
- * if a match fits, or the CEL resource error if it exhausts the stack.
+ * <p>This test runs with -Xint so the JIT cannot shrink recursive matcher frames. On a bounded
+ * stack the long chain must exercise both match-time error conversions.
  */
 public class Re2FlatPatternReproTest {
   @Test
@@ -32,35 +32,34 @@ public class Re2FlatPatternReproTest {
       throws InterruptedException, ExecutionException, TimeoutException {
     String pattern = "^".repeat(9000);
     var compiled = Regex.compile(pattern, 10000);
-    checkOnSmallStack(true, () -> compiled.find("x"));
+    expectExhaustion(() -> compiled.find("x"));
     var env = Cel.newBuilder().variable("s", CelType.STRING).variable("p", CelType.STRING).build();
     var bindings = Map.<String, Object>of("s", "x", "p", pattern);
     var extract = env.compile("regex.extract(s, p)");
-    checkOnSmallStack(OptionalValue.of(""), () -> extract.evaluate(bindings));
-    checkOnSmallStack(
-        OptionalValue.of(""),
-        () -> {
-          try {
-            return extract.evalAsync(bindings, Runnable::run).get(30, TimeUnit.SECONDS);
-          } catch (ExecutionException failure) {
-            if (failure.getCause() instanceof CelException error) throw error;
-            throw failure;
-          }
-        });
+    expectExhaustion(() -> extract.evaluate(bindings));
+    expectExhaustion(() -> {
+      try {
+        return extract.evalAsync(bindings, Runnable::run).get(30, TimeUnit.SECONDS);
+      } catch (ExecutionException failure) {
+        if (failure.getCause() instanceof CelException error) throw error;
+        throw failure;
+      }
+    });
     var all = env.compile("regex.extractAll(s, p)");
-    checkOnSmallStack(List.of(""), () -> all.evaluate(bindings));
+    expectExhaustion(() -> all.evaluate(bindings));
     var replace = env.compile("regex.replace(s, p, 'x')");
-    checkOnSmallStack("xx", () -> replace.evaluate(bindings));
+    expectExhaustion(() -> replace.evaluate(bindings));
     var matches = env.compile("s.matches(p)");
-    checkOnSmallStack(true, () -> matches.evaluate(bindings));
+    expectExhaustion(() -> matches.evaluate(bindings));
   }
 
-  private static void checkOnSmallStack(Object expected, Callable<Object> action)
+  private static void expectExhaustion(Callable<Object> action)
       throws InterruptedException, ExecutionException, TimeoutException {
     var task = new FutureTask<>(action);
     new Thread(null, task, "regex-small-stack", 512L * 1024L).start();
     try {
-      assertEquals(expected, task.get(30, TimeUnit.SECONDS));
+      task.get(30, TimeUnit.SECONDS);
+      fail("Expected the matcher to exhaust the bounded stack");
     } catch (ExecutionException failure) {
       if (!(failure.getCause() instanceof CelException error)) throw failure;
       assertEquals(CelException.Code.RESOURCE_EXHAUSTED, error.code());
