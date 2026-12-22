@@ -17,7 +17,7 @@ DEPENDENCIES = {
         "org.graalvm.polyglot:polyglot:" + GRAALVM_VERSION,
         "org.graalvm.truffle:truffle-api:" + GRAALVM_VERSION,
         "org.graalvm.regex:regex:" + GRAALVM_VERSION,
-        "dev.elide:truffledata-core:0.28.0",
+        "dev.elide:truffledata-core:0.28.3",
         "com.google.re2j:re2j:1.9",
         "com.google.code.gson:gson:2.15.0",
         "org.snakeyaml:snakeyaml-engine:3.2",
@@ -26,9 +26,9 @@ DEPENDENCIES = {
     "protobuf": [
         "dev.elide:trufflecel-core:{version}",
         "org.graalvm.truffle:truffle-api:" + GRAALVM_VERSION,
-        "dev.elide:truffledata-core:0.28.0",
-        "dev.elide:truffledata-protobuf:0.28.0",
-        "dev.elide:truffledata-protobuf-runtime:0.28.0",
+        "dev.elide:truffledata-core:0.28.3",
+        "dev.elide:truffledata-protobuf:0.28.3",
+        "dev.elide:truffledata-protobuf-runtime:0.28.3",
         "com.google.protobuf:protobuf-java:4.37.1",
     ],
     "json": [
