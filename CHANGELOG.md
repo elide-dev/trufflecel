@@ -2,23 +2,22 @@
 
 ## [0.19.0](https://github.com/elide-dev/trufflecel/compare/v0.18.0...v0.19.0) (2026-12-22)
 
+### Debugging and dependencies
 
-### Features
+* Step backward through deterministic CEL expressions with a loopback DAP launcher. A separate Linux AMD64 example saves a paused evaluation and resumes it in fresh processes. Both are development tools. See the [debugging guide](https://github.com/elide-dev/trufflecel/blob/v0.19.0/docs/INSTRUMENTATION.md) for replay and checkpoint constraints.
+* Update GraalVM, Truffle, replay and DAP to 25.7.0-elide.12, TruffleData to 0.28.3, Protobuf Java to 4.37.1 and the API doclet to 0.10.0. Use the [matching GraalVM Maven repository](https://maven.elide.dev/gvm-elide/25.7.0-elide.12/) ([#391](https://github.com/elide-dev/trufflecel/pull/391)).
 
-* add CEL replay and native checkpoints on GraalVM elide.8 ([29f3144](https://github.com/elide-dev/trufflecel/commit/29f314496263c7a78e802bf72373ae146061a896))
-* add CEL replay and native checkpoints on GraalVM elide.8 ([#344](https://github.com/elide-dev/trufflecel/issues/344)) ([fbc662b](https://github.com/elide-dev/trufflecel/commit/fbc662b1bfb23a61fb8ace07e0e008899164afc4))
+### Bug fixes and compatibility
 
-
-### Bug Fixes
-
-* bound counted repetition work before RE2/J compilation ([01fd94c](https://github.com/elide-dev/trufflecel/commit/01fd94cf5892423e5c1d4b6854b8b7a1f25c49ee)), refs [#168](https://github.com/elide-dev/trufflecel/issues/168)
-* diagnose a missing DAP instrument before launching replay ([e6fdf3a](https://github.com/elide-dev/trufflecel/commit/e6fdf3a4fba11720534bd6664a1a8fbf06a4f447))
-* honor nullability for unsigned TruffleData array elements ([1a9bd3b](https://github.com/elide-dev/trufflecel/commit/1a9bd3ba11656d271ab0e84a30e527411a6c129e)), refs [#281](https://github.com/elide-dev/trufflecel/issues/281)
-* initialize CEL providers in the checkpoint image and mark debugger nullness ([260ed38](https://github.com/elide-dev/trufflecel/commit/260ed38f3ffa266839c5182407b08d58206591e8))
-* integrate CEL bug fixes and refresh the Truffle toolchain ([#388](https://github.com/elide-dev/trufflecel/issues/388)) ([10e6106](https://github.com/elide-dev/trufflecel/commit/10e610649c48f1f152588c58df75c2d6782f572d))
-* preserve extension semantics in parsed and checked protobuf exports ([86b7e3b](https://github.com/elide-dev/trufflecel/commit/86b7e3b50d007a1d308c9000a42cb2bd87c0aed6))
-* propagate trace listener failures across CEL error handlers ([15ff549](https://github.com/elide-dev/trufflecel/commit/15ff5492b724e0c59c9091f0608289cfe571c3f5)), refs [#176](https://github.com/elide-dev/trufflecel/issues/176)
-* reject lossy protobuf extension exports and AST macro collisions ([d3bee57](https://github.com/elide-dev/trufflecel/commit/d3bee57589e3597a4b4e5320e5da47c68b68341b))
+* Cap counted regex expansion at 100,000 units before RE2/J compilation ([#168](https://github.com/elide-dev/trufflecel/issues/168)).
+* Propagate trace listener failures through CEL error handlers ([#176](https://github.com/elide-dev/trufflecel/issues/176)).
+* Accept null elements in nullable unsigned TruffleData arrays ([#281](https://github.com/elide-dev/trufflecel/issues/281)).
+* Preserve protobuf map defaults and extension field reads and presence checks. External consumers of exported extension expressions need support for `proto.@getExt` and `proto.@hasExt` ([#285](https://github.com/elide-dev/trufflecel/issues/285)).
+* Reject duplicate object fields and calls that would reparse as standard macros. Reject ambiguous dotted global calls that would reparse as receiver calls ([#170](https://github.com/elide-dev/trufflecel/issues/170)).
+* Preserve nested macro metadata on canonical AST round trips and enforce extension allowlists during rechecking. Reject invalid optional member calls during parsing and unpaired surrogates on source export ([#388](https://github.com/elide-dev/trufflecel/pull/388)).
+* Preserve container-qualified unknowns and resolutions in partial evaluation. Correct equality for nested records, custom adapters and numeric map keys. Honor host overloads for registered objects and timestamp and duration conversions ([#388](https://github.com/elide-dev/trufflecel/pull/388)).
+* Report `TraceEvent.Omitted.DEPTH_LIMIT` for intermediate trace values that exceed the nesting limit. The final result still obeys the limit ([#365](https://github.com/elide-dev/trufflecel/issues/365)).
+* Convert RE2/J matcher stack exhaustion to a CEL resource error and avoid cloning the full bytes value on each interop element read ([#388](https://github.com/elide-dev/trufflecel/pull/388)).
 
 ## [0.18.0](https://github.com/elide-dev/trufflecel/compare/v0.17.0...v0.18.0) (2026-12-17)
 
