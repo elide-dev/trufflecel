@@ -1,4 +1,5 @@
 {
   "from_version": "0.18.1",
-  "truffledata": "0.28.3"
+  "truffledata": "0.30.0",
+  "truffledata_commit": "7750c410277951b93d6c1f8c03dd091077398481"
 }

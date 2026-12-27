@@ -122,10 +122,12 @@ public class RegexAccelerationTest {
           assertFalse(matcher.isAccelerated());
         }
         assertEquals(0, requireNonNull(CelLanguage.currentScope()).regexCount());
-        Program unsupported = program(".{0,1000}x");
-        assertEquals(true, unsupported.evaluate(Map.of("s", "abcx")));
+        // Many distinct capture groups exceed the automaton limit in boolean mode.
+        String groups = "(a|bc)".repeat(550);
+        Program unsupported = program(groups);
+        assertEquals(true, unsupported.evaluate(Map.of("s", "a".repeat(550))));
         assertFalse(matcher(unsupported).isAccelerated());
-        assertNull(requireNonNull(CelLanguage.currentScope()).regex(".{0,1000}x"));
+        assertNull(requireNonNull(CelLanguage.currentScope()).regex(groups));
         assertEquals(1, requireNonNull(CelLanguage.currentScope()).regexCount());
         assertEquals(
             CelException.Code.RESOURCE_EXHAUSTED,
@@ -147,6 +149,21 @@ public class RegexAccelerationTest {
         assertNull(requireNonNull(CelLanguage.currentScope()).regex("["));
         assertNull(requireNonNull(CelLanguage.currentScope()).regex("["));
         assertEquals(2, requireNonNull(CelLanguage.currentScope()).regexCount());
+      } finally {
+        context.leave();
+      }
+    }
+  }
+
+  @Test
+  public void largeCountedRepetitionUsesTruffleRegex() {
+    try (var context = context()) {
+      context.enter();
+      try {
+        Program counted = program("^.{0,1000}x$");
+        assertTrue(counted.test(Map.of("s", "a".repeat(1000) + "x")));
+        assertTrue(matcher(counted).isAccelerated());
+        assertFalse(counted.test(Map.of("s", "a".repeat(1001) + "x")));
       } finally {
         context.leave();
       }

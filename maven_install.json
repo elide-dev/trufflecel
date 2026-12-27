@@ -29,13 +29,13 @@
 
     ["com.h2database:h2:2.6.260","f56d88d44918981255857ae400f0df7f81cc4b085dd93b0aedccd76f76b9dbc7",438195495,{"requests":[{"force_version":true}]}],
 
-    ["dev.elide:truffledata-core:0.28.3","108c3a12475891399b342bbca9a4f39362e718f865127900f1c4014d81f8b21a",-1761783811,{"requests":[{"force_version":true}]}],
+    ["dev.elide:truffledata-core:0.30.0","108c3a12475891399b342bbca9a4f39362e718f865127900f1c4014d81f8b21a",-793960151,{"requests":[{"force_version":true}]}],
 
-    ["dev.elide:truffledata-jdbc:0.28.3","eb0825de0343f51e856cf50f70b85b48de80f9bdb2592ce30de277af93c6dcd0",-971266190,{"requests":[{"force_version":true}]}],
+    ["dev.elide:truffledata-jdbc:0.30.0","eb0825de0343f51e856cf50f70b85b48de80f9bdb2592ce30de277af93c6dcd0",-1802046010,{"requests":[{"force_version":true}]}],
 
-    ["dev.elide:truffledata-protobuf-runtime:0.28.3","68dd340881533a566bd727398a48ff304ca98b2570e23a07ba5ac0c2e7ac6c64",-481181856,{"requests":[{"force_version":true}]}],
+    ["dev.elide:truffledata-protobuf-runtime:0.30.0","68dd340881533a566bd727398a48ff304ca98b2570e23a07ba5ac0c2e7ac6c64",-724781132,{"requests":[{"force_version":true}]}],
 
-    ["dev.elide:truffledata-protobuf:0.28.3","4fca82abe6e476483845f5712e42fc8837c4f93f203096a9708a62f3f6981da6",538896196,{"requests":[{"force_version":true}]}],
+    ["dev.elide:truffledata-protobuf:0.30.0","4fca82abe6e476483845f5712e42fc8837c4f93f203096a9708a62f3f6981da6",-15004008,{"requests":[{"force_version":true}]}],
 
     ["io.grpc:grpc-api:1.86.0","3e048f3dc30deafb3e0439c6fdcedd52147aa410085d34284200a2f561938817",-526455619],
 
@@ -65,35 +65,35 @@
 
     ["org.commonmark:commonmark:0.29.0","4c9b0fa481e36d7176f38e572c134656424cf9601bc190855d0f89478df901c6",1650292343],
 
-    ["org.graalvm.nativeimage:truffle-checkpoint:25.7.0-elide.12","dc28fe3619a1c55d71cf9b88fbdf73ad6a0e40d4291d8da128ddab3449f6e530",1500591133,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.nativeimage:truffle-checkpoint:25.7.0-elide.17","044717ba7e6ba4978df8ecb1d053cec4a3c9a11f4e3eca3bc1e5a23273c364ff",1591911517,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.polyglot:polyglot:25.7.0-elide.12","b8a72a374f020f278b286ca2eec789cde2974f3087b256c34c163ac2fe59afcc",557302583,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.polyglot:polyglot:25.7.0-elide.17","26d7eed8a8f95ff2170eb3804b1bbe5f811d5c413a1e8b8d28ba25ba616d31ac",-705918219,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.regex:regex:25.7.0-elide.12","545c8ffa3cc874c91495ff9493decdd17cb68f25d8a04faa8319516ea12b359d",320282272,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.regex:regex:25.7.0-elide.17","dc86a5fbe789a075c0c11facbe63948d18ec26ffade6170f1d3bd33048a0462b",-452661083,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.sdk:collections:25.7.0-elide.12","dd526a0a584de7ee5c7bbc99eb1ed95e87140fa1226a82e0904cf0ca66eb92a1",-618419488],
+    ["org.graalvm.sdk:collections:25.7.0-elide.17","4778f6ddb03b276c0e58dfea8e3e11f2b6824af10af843aba3d59924642960c3",-1502095230],
 
-    ["org.graalvm.sdk:nativeimage:25.7.0-elide.12","aeb0373bc2fcb55b26c460600c1aea40aecf88cde4e03edc24a2fdd4d1de4d31",1823851684,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.sdk:nativeimage:25.7.0-elide.17","8c5b8c603cca3e18171d6a323c13ab5cb97d41545401e4a318f33198628edcc7",1345366136,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.sdk:word:25.7.0-elide.12","3a52f50a4ba5df19d8b7fa25e3eed6745d1a18dd11c6b4dbb50eceb2ca20f0d5",659001080],
+    ["org.graalvm.sdk:word:25.7.0-elide.17","835a86827b72975a00a67840e54b66890044ec987747930cc0914996b0dd6f66",351302000],
 
-    ["org.graalvm.shadowed:icu4j:25.7.0-elide.12","bd7be66604a2448e4c7e6f4af3bb3e8e7547b52db96906c761664240f3e7c352",1915739433],
+    ["org.graalvm.shadowed:icu4j:25.7.0-elide.17","c911b73ad400807ff7a7a78e2c9b8aa146ecd939ed82eb21be0fef2c5cf9b8e3",-44290910],
 
-    ["org.graalvm.shadowed:json:25.7.0-elide.12","3f39e1241df112733b18a7766509cd808213266a923e1e8047a587cd76f23115",-1565469858,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.shadowed:json:25.7.0-elide.17","218b390488204c1b2ddcb68d0c239a54da02255e4989166b7c9a3ccd9aed9f8e",-293847701,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.shadowed:xz:25.7.0-elide.12","a96438891b38dd05a70824c757e8298f233a7601f68fdff63fdfe2c752f77c62",1385751614],
+    ["org.graalvm.shadowed:xz:25.7.0-elide.17","aaa9034f3c051671c89bd33b50059f3cfa43bc2913855183b26dc69ec78ca0c5",-1517627704],
 
-    ["org.graalvm.tools:dap-tool:25.7.0-elide.12","6b8a5c6b959026061db696eddd9751a1b624b24a10fd1959f408283b3b41f8a7",-94202620,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.tools:dap-tool:25.7.0-elide.17","ec1dbab0bcd760ea3d6b6fdace07a46b17d4bfb7dbe278d8b9bffbf677b63791",-1582384917,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.truffle:truffle-api:25.7.0-elide.12","18c81129edf937bcd0cf16c7caa3aac115e18f270298bd3164821695cffa312b",1969441004,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.truffle:truffle-api:25.7.0-elide.17","0b70c4cd510c02b83e7f2de25e8862f22d26adfa542772684ca5805e64078c85",1763219239,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.truffle:truffle-compiler:25.7.0-elide.12","c7a54576c22f91423af0200b67994ab677f7a857a81d6d4a00457cd52578ae5b",-649785676],
+    ["org.graalvm.truffle:truffle-compiler:25.7.0-elide.17","77a3685f4c90f636bb1be9ee214f367d5685cb931446078ab8759b310265827e",1697447030],
 
-    ["org.graalvm.truffle:truffle-dsl-processor:25.7.0-elide.12","535b4280b27a0e7b04af892eb861a7b3bd8aef57e7bb3e675308edea53d608be",1752906187,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.truffle:truffle-dsl-processor:25.7.0-elide.17","8df8b9cb4929a44df9196d437f3b74a636f5b857e8edf97b8c2820f933c3afc1",1372830005,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.truffle:truffle-replay:25.7.0-elide.12","df64f1a3537bef31660efc28ed6a6bbd17517892fff716eed34794f930cd4d26",1602749463,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.truffle:truffle-replay:25.7.0-elide.17","dafaa5cbf60a2a4394bb03e2ffa3787de6847c943036fba294da4333a30cc9fd",885437327,{"requests":[{"force_version":true}]}],
 
-    ["org.graalvm.truffle:truffle-runtime:25.7.0-elide.12","fbd8095d0ff768579563e677bf186c1e0e6d217bd6401adbfe60ba34b753bbe8",1609804772,{"requests":[{"force_version":true}]}],
+    ["org.graalvm.truffle:truffle-runtime:25.7.0-elide.17","4dc47eac8030832b9a3c2ee1211244c68cbd8ce5b18b4c620c90dd099d0748f1",-1395312225,{"requests":[{"force_version":true}]}],
 
     ["org.hamcrest:hamcrest-core:1.3","66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9",-49979184],
 
@@ -353,7 +353,7 @@
       "org.jspecify:jspecify",
       "org.snakeyaml:snakeyaml-engine"
     ],
-    "https://maven.elide.dev/gvm-elide/25.7.0-elide.12/": [
+    "https://maven.elide.dev/gvm-elide/25.7.0-elide.17/": [
       "com.google.android:annotations",
       "com.google.api.grpc:proto-google-common-protos",
       "com.google.code.findbugs:jsr305",
@@ -405,7 +405,7 @@
       "org.jspecify:jspecify",
       "org.snakeyaml:snakeyaml-engine"
     ],
-    "https://maven.elide.dev/gvm-elide/replay/25.7.0-elide.12/": [
+    "https://maven.elide.dev/gvm-elide/replay/25.7.0-elide.17/": [
       "com.google.android:annotations",
       "com.google.api.grpc:proto-google-common-protos",
       "com.google.code.findbugs:jsr305",
@@ -508,6 +508,9 @@
       ]
     },
     "org.graalvm.regex:regex": {
+      "com.oracle.truffle.api.instrumentation.provider.TruffleInstrumentProvider": [
+        "com.oracle.truffle.regex.RE2InstrumentProvider"
+      ],
       "com.oracle.truffle.api.provider.TruffleLanguageProvider": [
         "com.oracle.truffle.regex.RegexLanguageProvider"
       ]

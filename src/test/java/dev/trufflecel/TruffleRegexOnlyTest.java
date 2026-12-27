@@ -50,7 +50,15 @@ public class TruffleRegexOnlyTest {
         assertEquals(
             CelException.Code.INVALID_ARGUMENT,
             assertThrows(CelException.class, () -> environment.compile("s.matches('[')")).code());
-        assertThrows(CelException.class, () -> environment.compile("s.matches('.{0,1000}x')"));
+        var counted = environment.compile("s.matches('.{0,1000}x')");
+        assertTrue(counted.test(Map.of("s", "abcx")));
+        assertFalse(counted.test(Map.of("s", "abc")));
+        String groups = "(a|bc)".repeat(550);
+        assertEquals(
+            CelException.Code.INVALID_ARGUMENT,
+            assertThrows(
+                    CelException.class, () -> environment.compile("s.matches('" + groups + "')"))
+                .code());
         var tinyParserTree =
             Cel.newBuilder().validation(Environment.Validation.STRICT).truffleRegexOnly(1).build();
         assertThrows(CelException.class, () -> tinyParserTree.compile("'abc'.matches('(a|b)+c')"));
