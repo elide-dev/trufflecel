@@ -21,7 +21,9 @@ UNSUPPORTED = {"ValueClassIdentity"}
 EXTRA = [
     # Replaces the profile's exclusion: Bazel puts annotation-processor (Truffle DSL, JMH) and srcjar (protobuf) sources
     # under bazel-out/, which the profile's `generated` pattern does not match. Generated code is not ours to fix.
-    "-XepExcludedPaths:.*/(generated|third_party|bazel-out)/.*",
+    # Elide javac puts the -s tree under java.io.tmpdir. Source jars live in a different directory and may
+    # contain handwritten code, so keep checking those.
+    "-XepExcludedPaths:.*/(generated|third_party|bazel-out|elide-javabuilder-gensrc[0-9]+)/.*",
     # Policy (and the class-init lists it names) are inputs of every compile via //tools/trufflecheck:errorprone data.
     "-XepOpt:Trufflecheck:Policy=tools/trufflecheck/trufflecheck.properties",
     # javac stops printing after 100 diagnostics per compilation by default; the report needs all of them.

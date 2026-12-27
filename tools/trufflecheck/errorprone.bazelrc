@@ -400,7 +400,7 @@ build:trufflecheck --javacopt=-Xep:AssignmentExpression:OFF
 build:trufflecheck --javacopt=-Xep:BooleanLiteral:OFF
 build:trufflecheck --javacopt=-Xep:ParameterMissingNullable:OFF
 build:trufflecheck --javacopt=-Xep:FieldCanBeFinal:OFF
-build:trufflecheck --javacopt=-XepExcludedPaths:.*/(generated|third_party|bazel-out)/.*
+build:trufflecheck --javacopt=-XepExcludedPaths:.*/(generated|third_party|bazel-out|elide-javabuilder-gensrc[0-9]+)/.*
 build:trufflecheck --javacopt=-XepOpt:Trufflecheck:Policy=tools/trufflecheck/trufflecheck.properties
 build:trufflecheck --javacopt=-Xmaxwarns
 build:trufflecheck --javacopt=100000
