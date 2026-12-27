@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/elide-dev/trufflecel/compare/v0.19.0...v0.20.0) (2026-12-27)
+
+
+### Features
+
+* **deps:** support TruffleData 0.30.0 and GraalVM 25.7.0-elide.17 ([#392](https://github.com/elide-dev/trufflecel/issues/392)) ([e735c27](https://github.com/elide-dev/trufflecel/commit/e735c2796504af40c4e82e6af5aeb944fd99df38))
+
 ## [0.19.0](https://github.com/elide-dev/trufflecel/compare/v0.18.0...v0.19.0) (2026-12-22)
 
 ### Debugging and dependencies
