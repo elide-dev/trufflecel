@@ -148,6 +148,10 @@ The 0.15.0 release wave requires TruffleData 0.18.0 (built with Myna 0.23.0) and
 Elide GraalVM 25.5.5-elide.33. TruffleData 0.16.0 and 0.17.0 were not adopted separately.
 
 TruffleCEL 0.18.0 requires stable [TruffleData 0.24.0](https://github.com/elide-dev/truffledata/releases/tag/v0.24.0).
-For the next release we require stable [TruffleData 0.28.3](https://github.com/elide-dev/truffledata/releases/tag/v0.28.3).
-Its build uses Myna 0.29.0 and Elide Toolchain 2026.12.3. TruffleCEL directly pins the
-GraalVM 25.7.0-elide.12 distribution and keeps its own Bazel execution platforms.
+TruffleCEL 0.19.0 uses TruffleData 0.28.3 and Elide GraalVM 25.7.0-elide.12.
+
+For the next release we require stable [TruffleData 0.30.0](https://github.com/elide-dev/truffledata/releases/tag/v0.30.0).
+The gate resolves the annotated tag to [commit `7750c410277951b93d6c1f8c03dd091077398481`](https://github.com/elide-dev/truffledata/commit/7750c410277951b93d6c1f8c03dd091077398481)
+and compares it with `truffledata_commit` in the release policy. Update both fields together.
+Its build uses Myna 0.30.0 and Elide Toolchain 2026.12.5. TruffleCEL directly pins the
+GraalVM 25.7.0-elide.17 distribution and keeps its own Bazel execution platforms.

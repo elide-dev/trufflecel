@@ -186,9 +186,9 @@ continue through the generic adapter.
 ## Published TruffleData integration
 
 The lockfile pins `dev.elide:truffledata-core`, `truffledata-protobuf`, and `truffledata-jdbc`
-at `0.28.3` from `https://maven.elide.dev`. Compilation and JVM testing use Java 25;
-Truffle/Polyglot are aligned in the current source tree to `25.7.0-elide.12` Elide GraalVM artifacts.
-The protobuf adapter also directly depends on `truffledata-protobuf-runtime` at `0.28.3`,
+at `0.30.0` from `https://maven.elide.dev`. Compilation and JVM testing use Java 25;
+Truffle/Polyglot are aligned in the current source tree to `25.7.0-elide.17` Elide GraalVM artifacts.
+The protobuf adapter also directly depends on `truffledata-protobuf-runtime` at `0.30.0`,
 which contains the native plans and codecs split from the protobuf-java bridge.
 No sibling checkout or local Maven cache is required.
 
@@ -316,7 +316,22 @@ boolean result = Cel.compile("input.age >= 18").test(Map.of("input", JsonValues.
 null, preserves signed integer identity, maps decimal numbers to CEL doubles, and rejects
 integer overflow and non-finite decimal overflow. Traversal is capped at depth 100 and one
 million values, including cycle protection through the depth bound. This boundary accepts
-already parsed JSON; text parsing and its limits belong to the caller/Oracle JSON library.
+already parsed JSON. The caller and the Oracle JSON library control parsing limits.
+
+#### TruffleData JSON ownership
+
+[TruffleData 0.30.0](https://github.com/elide-dev/truffledata/blob/7750c410277951b93d6c1f8c03dd091077398481/docs/JSON.md)
+offers borrowed tape views. A [JsonMessage](https://github.com/elide-dev/truffledata/blob/7750c410277951b93d6c1f8c03dd091077398481/json/src/main/java/dev/elide/truffledata/json/JsonMessage.java)
+belongs to one thread and closing it invalidates its views. Returning a borrowed child
+from an expression such as `input.items[0]` would let that child outlive the message.
+Even a scalar result can escape indirectly if a host function saves its argument.
+
+Keep the snapshot contract for `JsonValues.from`. A detached TruffleData tape would still
+need CEL numeric checks and traversal limits, and would add tape and JSON dependencies
+to the adapter. [Issue #26](https://github.com/elide-dev/trufflecel/issues/26) tracks
+a separate integration. Before adopting it, compare detached export and scoped evaluation
+on the same documents, include materialization of escaping values, and test closed owners,
+cross-thread reuse, integer overflow and depth limits on both JVM and Native Image.
 
 ## Native Image
 

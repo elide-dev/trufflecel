@@ -39,14 +39,26 @@ def check(root, version, fetch):
                 continue
             if not pins or any(pin != required for pin in pins):
                 raise ValueError(f'Release held: {coordinate} must use {required} in {label}')
-    release = fetch(required)
+    expected = policy.get('truffledata_commit', '')
+    if not re.fullmatch(r'[0-9a-f]{40}', expected):
+        raise ValueError('Release held: expected a full TruffleData commit SHA')
+    release, commit = fetch(required)
     if (release.get('tag_name') != 'v' + required or release.get('draft') is not False
             or release.get('prerelease') is not False or not release.get('published_at')):
         raise ValueError('Release held: TruffleData ' + required + ' is not a published stable release')
+    if commit != expected:
+        raise ValueError(f'Release held: TruffleData v{required} must resolve to {expected}')
 
 
 def fetch_release(version):
-    url = 'https://api.github.com/repos/elide-dev/truffledata/releases/tags/v' + version
+    # Resolve the tag itself, including annotated tags. target_commitish can be a branch.
+    base = 'https://api.github.com/repos/elide-dev/truffledata/'
+    release = fetch_json(base + 'releases/tags/v' + version, version)
+    commit = fetch_json(base + 'commits/refs/tags/v' + version, version)
+    return release, commit.get('sha')
+
+
+def fetch_json(url, version):
     request = urllib.request.Request(url, headers={'User-Agent': 'TruffleCEL-release-gate'})
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
