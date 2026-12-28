@@ -52,7 +52,10 @@ Bazel can reuse extracted repositories from the active BuildBuddy instance.
 A miss falls back to normal repository fetching. The untrusted PR instance
 remains separate. Normal remote builds disable local result uploads.
 
-After a toolchain update or eviction, a maintainer with cache write access
+The first step on main refreshes this cache on a cold runner. A local hit
+skips the upload. PRs never run this step.
+
+For a manual refresh after a pin change or eviction, a maintainer with cache write access
 can seed the Linux x86-64 dependencies from a clean, trusted main checkout.
 Use a fresh output base and local repository contents cache so a local hit
 doesn't bypass the upload. This command analyzes the targets without running

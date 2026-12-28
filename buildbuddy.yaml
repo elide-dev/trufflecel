@@ -14,6 +14,8 @@ actions:
       push:
         branches: [main]
     steps:
+      # Only trusted main can refresh extracted repositories. No build actions run here.
+      - run: bazel build --config=workflows --nobuild --remote_upload_local_results @nodejs_linux_amd64//:bin/node @graalvm_linux_amd64//:BUILD.bazel
       - run: bazel run //bazel/gazelle:check --config=workflows
       - run: bazel run //tools:format --config=workflows -- --check
       - run: bazel test //... --config=workflows
