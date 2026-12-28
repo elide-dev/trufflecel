@@ -1,6 +1,6 @@
 # Shared GCP build cache
 
-Trusted Linux amd64 correctness CI can use the GCP runner pool and 128 GiB Spot
+Trusted Linux amd64 correctness CI can use the GCP runner pool and self-hosted
 remote executors. Workers have a local file cache, then the shared Buildbarn NVMe
 CAS, then authoritative BuildBuddy storage. BuildBuddy continues to schedule
 remote execution and receive build events. Bazel client action-cache requests and
@@ -17,8 +17,10 @@ Repository variables control rollout:
 CI calls the full-SHA-pinned `elide-tools/buildcache` action.
 Only successful network and GitHub OIDC identity verification exports
 `ELIDE_BUILD_CACHE_ENABLED=true`; credential setup then selects
-`--config=shared_cache`. That profile requests OCI isolation and pool
-`bb-native-128`, inheriting the existing pinned image and toolchains. The action
+`--config=shared_cache`. Both profiles use OCI isolation with the pinned image and
+request `bb-native-standard` explicitly for Linux amd64 actions. The execution
+gateway at `grpcs://rbe.elide.dev` can route eligible actions to `bb-short-spot`.
+Use `--config=bb-direct` to bypass it and stay on Standard. The action
 also configures Gradle HTTP and sccache WebDAV for jobs that use those clients;
 these protocols share the same CAS and backing store, with repository/ref-isolated
 indexes. The HTTP gateway validates short-lived GitHub identity tokens; no
@@ -36,10 +38,9 @@ approval for every outside contributor's workflow run. Before approving, review
 workflow changes and reject attempts to request private runners or privileged
 contexts; the private runner group does not itself restrict workflow files.
 ARM and explicit local/benchmark profiles retain their existing execution policy. No
-organization-wide BuildBuddy default is changed. If setup fails, trusted jobs use
-the existing hosted BuildBuddy profile. Clearing `BUILD_CACHE_ENABLED` rolls back
-new jobs; no running job needs interruption. Local users can explicitly select
-`--config=shared_cache` with their existing BuildBuddy credentials once enabled.
+organization-wide BuildBuddy default is changed. If setup fails, trusted jobs keep the default self-hosted RBE
+profile. Clearing `BUILD_CACHE_ENABLED` disables the extra cache integration
+for new jobs without changing executor selection.
 
 The cloud deployment and shared action must be available before enabling these
 variables. Deployment and telemetry are managed in the cloud infrastructure repo.

@@ -61,11 +61,16 @@ common:ci --build_metadata=ROLE=CI
 # Keep `build`/`run` downloads unchanged for jobs that package or execute their outputs locally.
 test:ci --remote_download_minimal
 
-# Remote execution (--config=remote, implies buildbuddy): every action on BuildBuddy's Linux executors in Firecracker
-# microVMs from the pinned builder image (//bazel/platforms:rbe_linux_amd64), with the build's own
+# Remote execution (--config=remote, implies buildbuddy): every action on self-hosted Linux amd64 executors in OCI
+# containers from the pinned builder image (//bazel/platforms:rbe_linux_amd64), with the build's own
 # hermetic toolchains as inputs. Targets build for that platform; host-sensitive gates stay local (no-remote-exec).
 common:remote --config=buildbuddy
-common:remote --remote_executor=grpcs://remote.buildbuddy.io
+# Request the action pool explicitly, independent of the BuildBuddy organization default.
+common:remote --remote_executor=grpcs://rbe.elide.dev
+# Apply after the RBE profile to bypass the gateway while keeping self-hosted execution.
+common:bb-direct --remote_executor=grpcs://remote.buildbuddy.io
+common:remote --remote_exec_header=x-buildbuddy-platform.use-self-hosted-executors=true
+common:remote --remote_exec_header=x-buildbuddy-platform.Pool=bb-native-standard
 common:remote --platforms=//bazel/platforms:rbe_linux_amd64
 common:remote --host_platform=//bazel/platforms:rbe_linux_amd64
 common:remote --jobs=100
@@ -79,9 +84,7 @@ common:remote --nobuild_runfile_links
 common:remote --verbose_failures
 
 
-# Nearby GCP execution; selected by trusted CI only after shared-cache setup succeeds.
-# --config=remote retains hosted BuildBuddy execution; --config=local remains host-local.
-common:shared_cache --remote_executor=grpcs://elide-dev.buildbuddy.io:443
+# Compatibility profile for trusted CI. Keep the same executor as the default remote profile.
 common:shared_cache --platforms=//bazel/platforms:rbe_linux_amd64_shared
 common:shared_cache --host_platform=//bazel/platforms:rbe_linux_amd64_shared
 
@@ -98,14 +101,15 @@ common:local --spawn_strategy=worker,sandboxed,local
 common:local --build_runfile_links
 common:local --jobs=auto
 common:local --noremote_upload_local_results
-# BuildBuddy Workflows inject credentials and matching endpoints in the runner rc.
-# Select that configuration after the repository's default remote profile.
+# Use the injected credentials, BES and cache settings. Keep execution on the gateway.
 common:workflows --config=buildbuddy_bes_backend
 common:workflows --config=buildbuddy_bes_results_url
 common:workflows --config=buildbuddy_remote_cache
 common:workflows --config=buildbuddy_experimental_remote_downloader
-common:workflows --config=buildbuddy_remote_executor
 common:workflows --build_metadata=ROLE=CI
+# Override the parent runner pool for child actions.
+common:workflows --remote_exec_header=x-buildbuddy-platform.use-self-hosted-executors=true
+common:workflows --remote_exec_header=x-buildbuddy-platform.Pool=bb-native-standard
 test:workflows --remote_download_minimal
 # Untrusted builds (pull requests holding a write-capable key): their own cache namespace, isolated from main's.
 common:untrusted --remote_instance_name=elide-dev/trufflecel/untrusted/v1
