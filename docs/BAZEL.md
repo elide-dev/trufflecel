@@ -46,6 +46,27 @@ repository download caching with direct fallback, action-path stripping, lost-in
 rewinding, and detailed timing profiles follow Komodo's configuration. Test logs and
 XML remain available with minimal downloads. Cache namespace: `elide-dev/trufflecel/v1`.
 
+## Repository cache
+
+Bazel can reuse extracted repositories from the active BuildBuddy instance.
+A miss falls back to normal repository fetching. The untrusted PR instance
+remains separate. Normal remote builds disable local result uploads.
+
+After a toolchain update or eviction, a maintainer with cache write access
+can seed the Linux x86-64 dependencies from a clean, trusted main checkout.
+Use a fresh output base and local repository contents cache so a local hit
+doesn't bypass the upload. This command analyzes the targets without running
+build actions.
+
+```sh
+base="$(mktemp -d)"
+bazel --output_base="$base" build --repo_contents_cache="$base/contents" \
+  --nobuild --remote_upload_local_results @nodejs_linux_amd64//:bin/node @graalvm_linux_amd64//:BUILD.bazel
+bazel --output_base="$base" shutdown
+```
+
+Remove the temporary directory after shutdown.
+
 ## Commands
 
 ```sh

@@ -18,6 +18,8 @@ test --remote_download_regex=.*/testlogs/.*
 # ---- BuildBuddy best practices (docs/BAZEL.md; after BuildBuddy's own shared.bazelrc).
 # BLAKE3 digests: faster hashing of inputs (BuildBuddy's caches accept them).
 startup --digest_function=BLAKE3
+# Reuse extracted repositories in the selected BuildBuddy instance.
+startup --experimental_remote_repo_contents_cache
 # Repository annotations on every invocation (repo URL, commit, branch, tree status).
 common --enable_platform_specific_config
 common:linux --workspace_status_command=$(pwd)/tools/workspace_status.sh
