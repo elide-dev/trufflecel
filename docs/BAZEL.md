@@ -13,8 +13,8 @@ BuildBuddy Workflows use Bazelisk through `bazel_use_cli: false`.
 
 ## Execution profiles
 
-The default is `--config=remote`: Linux amd64 actions on BuildBuddy's hosted Firecracker
-executors, using the same digest-pinned Ubuntu image as Komodo. Actions have networking
+The default is `--config=remote`: Linux amd64 actions on self-hosted BuildBuddy OCI
+executors in `bb-native-standard`, using the same digest-pinned Ubuntu image as Komodo. Actions have networking
 disabled. JDKs, Go SDKs, and Maven artifacts are declared build inputs; Bazel's ZIP helper
 uses the C++ tools in the pinned image. Local fallback is disabled, so a broken remote
 setup cannot silently pass by executing on the developer machine.

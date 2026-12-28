@@ -4,6 +4,8 @@ actions:
   - name: JVM (main)
     bazel_use_cli: false
     container_image: ubuntu-24.04
+    self_hosted: true
+    pool: bb-workflows
     resource_requests:
       cpu: 8
       memory: 16GB
@@ -21,6 +23,8 @@ actions:
   - name: JVM (pull request)
     bazel_use_cli: false
     container_image: ubuntu-24.04
+    self_hosted: true
+    pool: bb-workflows
     resource_requests:
       cpu: 8
       memory: 16GB
