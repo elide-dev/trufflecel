@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.20.1](https://github.com/elide-dev/trufflecel/compare/v0.20.0...v0.20.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **ci:** route Bazel actions to self-hosted BuildBuddy executors ([15174cf](https://github.com/elide-dev/trufflecel/commit/15174cf606b54a5c836dfc77f706aacf99a21d5e))
+
+
+### Performance Improvements
+
+* **ci:** reuse extracted repositories from BuildBuddy ([#397](https://github.com/elide-dev/trufflecel/issues/397)) ([3faf9a1](https://github.com/elide-dev/trufflecel/commit/3faf9a10dc2c2910e9035bf9f838c67f88bb171c))
+
 ## [0.20.0](https://github.com/elide-dev/trufflecel/compare/v0.19.0...v0.20.0) (2026-12-27)
 
 
