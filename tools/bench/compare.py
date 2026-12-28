@@ -170,10 +170,13 @@ def measure(args):
     args.output.mkdir(parents=True, exist_ok=True)
     before = source_digest()
     labels = ["//benchmarks/comparison:jvm", "//benchmarks/comparison:svm"]
-    run(["bazel", "build", "--build_runfile_links", "--remote_download_toplevel", *labels])
+    # We launch the binaries outside Bazel. With a remote repository hit the
+    # runfiles tree can point to a GraalVM that exists only in the remote cache.
+    bazel = ["bazel", "--noexperimental_remote_repo_contents_cache"]
+    run([*bazel, "build", "--build_runfile_links", "--remote_download_toplevel", *labels])
     paths = {}
     for runtime, label in zip(("jvm", "svm"), labels):
-        candidates = run(["bazel", "cquery", label, "--output=files"], capture_output=True, text=True).stdout.splitlines()
+        candidates = run([*bazel, "cquery", label, "--output=files"], capture_output=True, text=True).stdout.splitlines()
         paths[runtime] = next(ROOT / p for p in candidates if not p.endswith('.jar') and (ROOT / p).is_file() and os.access(ROOT / p, os.X_OK))
         run([str(paths[runtime]), "--smoke"], timeout=180)
     cpu = next((line.split(':', 1)[1].strip() for line in Path('/proc/cpuinfo').read_text().splitlines()
