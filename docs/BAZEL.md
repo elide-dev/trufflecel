@@ -3,12 +3,13 @@
 ## Bazelisk
 
 Run `bazel` through Bazelisk. `.bazelversion` pins Bazel 9.4.0 and `.bazeliskrc`
-selects the [Banda Preview 6](https://github.com/elide-dev/banda/releases/tag/v9.4.0-trufflestar.6)
-native launcher with TruffleStar. Check for `bazel 9.4.0-trufflestar.6` in
+selects the [Banda Preview 11](https://github.com/elide-dev/banda/releases/tag/v9.4.0-trufflestar.11)
+native launcher with TruffleStar. Check for `bazel 9.4.0-trufflestar.11` in
 `bazel --version`. GitHub Actions installs Bazelisk for both command names.
-The Java 25 toolchain uses the Elide `1.7.0-rc.2` JavaBuilder adapter with the
-pinned GraalVM SDK. The adapter delegates unsupported compiler requests to the
-stock JavaBuilder, including plugin checks that require it.
+The Java 25 toolchain uses the Elide `1.7.0-rc.4` JavaBuilder adapter with the
+pinned GraalVM SDK. The [adapter](https://github.com/elide-dev/rules_elide/blob/091d8906e7869c6ebd4e8ebb7fa43405a929babf/elide/java/toolchain.bzl)
+uses Elide for JNI header generation. It delegates unsupported requests such as
+JavaBuilder classpath reduction to the stock JavaBuilder.
 BuildBuddy Workflows use Bazelisk through `bazel_use_cli: false`.
 
 ## Execution profiles

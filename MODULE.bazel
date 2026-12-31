@@ -88,17 +88,17 @@ bazel_dep(name = "rules_cc", version = "0.2.31")
 bazel_dep(name = "apple_support", version = "2.14.0", dev_dependency = True)
 register_toolchains("//bazel/platforms:cc_toolchain")
 
-# This revision includes JavaBuilder and the verified 1.7.0-rc.2 distribution hashes.
+# JavaBuilder with JNI header support and verified Elide 1.7.0-rc.4 distributions.
 bazel_dep(name = "rules_elide", version = "0.7.0")
 archive_override(
     module_name = "rules_elide",
-    integrity = "sha256-uvktgCkQqH0RvoxYggF7Bn8Rze2spgO4MSzBtAFHI3g=",
-    strip_prefix = "rules_elide-18f8bcbb6c27773ae53da01f3610b00182000e09",
-    urls = ["https://github.com/elide-dev/rules_elide/archive/18f8bcbb6c27773ae53da01f3610b00182000e09.tar.gz"],
+    integrity = "sha256-BSkaIh5VloArnMfFAlGqJD5+NQtbxHW6qnlQCEp4sJM=",
+    strip_prefix = "rules_elide-091d8906e7869c6ebd4e8ebb7fa43405a929babf",
+    urls = ["https://github.com/elide-dev/rules_elide/archive/091d8906e7869c6ebd4e8ebb7fa43405a929babf.tar.gz"],
 )
 
 elide = use_extension("@rules_elide//elide:extensions.bzl", "elide")
-elide.install(version = "1.7.0-rc.2")
+elide.install(version = "1.7.0-rc.4")
 use_repo(elide, "elide_linux_amd64", "elide_macos_arm64", "elide_toolchains")
 register_toolchains("@elide_toolchains//:all")
 

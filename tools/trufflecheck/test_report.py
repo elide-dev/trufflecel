@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import pathlib
+import re
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -43,6 +44,15 @@ class ParseTest(unittest.TestCase):
     def test_deduplicates_and_skips_generated_sources(self):
         self.assertEqual(len(self.parsed), 5)
         self.assertFalse(any(path.startswith("bazel-out/") for path, _, _ in self.findings))
+
+    def test_compiler_profile_excludes_processor_output_but_checks_source_jars(self):
+        config = (HERE / "errorprone.bazelrc").read_text(encoding="utf-8")
+        pattern = re.findall(r"^build:trufflecheck --javacopt=-XepExcludedPaths:(.*)$", config, re.M)[-1]
+        for tmp in ("/tmp", "/private/var/folders/worker/T"):
+            self.assertRegex(f"{tmp}/elide-javabuilder-gensrc123/dev/trufflecel/CelLanguageOptionDescriptors.java", pattern)
+            self.assertNotRegex(f"{tmp}/elide-javabuilder-srcjars123/0/dev/trufflecel/Checker.java", pattern)
+        self.assertNotRegex("src/main/java/dev/trufflecel/Checker.java", pattern)
+        self.assertNotRegex("src/elide-javabuilder-gensrcExtra/Checker.java", pattern)
 
     def test_elide_generated_sources_are_counted_separately(self):
         paths = [
